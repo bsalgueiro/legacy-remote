@@ -18,9 +18,12 @@ Old device (browser)  ⇄  Wi-Fi  ⇄  Bridge on your Mac  ⇄  virtual MIDI  �
 
 ## Planned for v1
 
-- 8 channel strips: fader, pan, mute, solo, record arm, select, track name
+- 64 channel strips by default (up to 128 with `--extenders`): fader, pan, mute, solo, record arm, select, track name, meter
+- Swipe across the track names to scroll through the strips; master fader always visible
+- Only strips with a track in Logic are shown: the unused ones at the end are hidden
 - Bank / channel navigation
-- Transport: play, stop, record, rewind, fast-forward, cycle, click
+- Transport: go to beginning, rewind, fast-forward, stop, play, record, cycle, click
+- dB scale beside the faders
 - Timecode / bar display
 - Several devices connected at once, kept in sync
 
@@ -44,9 +47,13 @@ Even older devices (iPad 1, iOS 5 and earlier) may be supported later through a 
 
 1. **Start the bridge:** double-click `Start Legacy Remote.command`. The window shows the address to open on your device.
    The first time, macOS may ask whether to allow incoming connections: click **Allow**.
-2. **Connect Logic** (once): Logic usually detects the **Legacy Remote** port as a Mackie Control by itself.
-   If not: Logic Pro → Control Surfaces → Setup → New → Install → *Mackie Designs · Mackie Control* → Add,
-   then set its Input and Output ports to **Legacy Remote**.
+2. **Connect Logic** (once): Logic usually detects the ports by itself: **Legacy Remote** as a Mackie Control
+   and **Legacy Remote XT 1–7** as Mackie Control Extenders.
+   If not: Logic Pro → Control Surfaces → Setup → New → Install → *Mackie Designs · Mackie Control* (and
+   *Mackie Control XT* for each extender) → Add, then set each one's Input and Output ports to the matching port.
+   In the Setup window, arrange them left to right: Legacy Remote, XT 1, XT 2, … XT 7.
+
+   Need more than 64 strips? Start the bridge from Terminal with `--extenders` (up to 15 = 128 strips), see [bridge/README.md](bridge/README.md).
 3. **Open the address on your device** and add it to the Home Screen
    (Safari: Share → Add to Home Screen) so it opens full-screen like an app.
 

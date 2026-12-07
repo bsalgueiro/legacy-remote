@@ -4,8 +4,12 @@ between Logic's MIDI and the simple events the web page uses.
 Pure Python with no I/O, so it can be tested without Logic or CoreMIDI.
 """
 
-SYSEX_HEADER = [0xF0, 0x00, 0x00, 0x66, 0x14]  # Mackie, model 0x14 = Mackie Control
-SERIAL = [ord(c) for c in "LGCYRMT"]          # 7-byte serial number
+import time
+
+MODEL_MAIN = 0x14       # Mackie Control
+MODEL_EXTENDER = 0x15   # Mackie Control XT (8 more strips, no transport)
+SYSEX_HEADER = [0xF0, 0x00, 0x00, 0x66, MODEL_MAIN]
+SERIAL = [ord(c) for c in "LGCYRMT"]          # 7-byte serial number of the main unit
 CHALLENGE = [0x01, 0x02, 0x03, 0x04]
 FIRMWARE = "V1.02"
 
@@ -94,10 +98,16 @@ class MackieSurface(object):
     changes something. Methods named client_* return MIDI messages to send to Logic.
     """
 
-    def __init__(self, emit):
+    def __init__(self, emit, model=MODEL_MAIN, unit=0):
         self._emit = emit
+        self.model = model
+        self.header = [0xF0, 0x00, 0x00, 0x66, model]
+        # Each unit needs its own serial number; the last character is the unit number.
+        self.serial = SERIAL[:-1] + [ord("0") + unit] if unit else list(SERIAL)
         self.logic_online = False
-        self.faders = [0] * (STRIPS + 1)
+        # Fader positions; None until Logic has told us where a fader is.
+        self.faders = [None] * (STRIPS + 1)
+        self._last_refresh = 0.0
         self.leds = {}                      # led key -> 0 off, 1 on, 2 blink
         self.lcd = [[" "] * LCD_WIDTH, [" "] * LCD_WIDTH]
         self.vpots = [0] * STRIPS           # raw LED ring values
@@ -195,20 +205,20 @@ class MackieSurface(object):
         self._emit({"t": "meter", "ch": ch, "v": level})
 
     def _sysex(self, msg):
-        if msg[:5] != SYSEX_HEADER or len(msg) < 7:
+        if msg[:5] != self.header or len(msg) < 7:
             return []
         command = msg[5]
         body = msg[6:-1]
         if command == 0x00:
             # Device query: reply with serial number and challenge.
-            return [SYSEX_HEADER + [0x01] + SERIAL + CHALLENGE + [0xF7]]
+            return [self.header + [0x01] + self.serial + CHALLENGE + [0xF7]]
         if command == 0x02:
             # Host's answer to our challenge: accept and confirm the connection.
             self._set_online()
-            return [SYSEX_HEADER + [0x03] + SERIAL + [0xF7]]
+            return [self.header + [0x03] + self.serial + [0xF7]]
         if command == 0x13:
             # Firmware version request.
-            return [SYSEX_HEADER + [0x14] + [ord(c) for c in FIRMWARE] + [0xF7]]
+            return [self.header + [0x14] + [ord(c) for c in FIRMWARE] + [0xF7]]
         if command == 0x12 and body:
             # LCD text: offset, then characters.
             self._set_online()
@@ -227,6 +237,17 @@ class MackieSurface(object):
                 self._emit({"t": "logic", "on": False})
         return []
 
+    def refresh_request(self):
+        """A "host connection query", as a real surface sends at power-up.
+
+        Logic answers with the handshake and then sends its whole state again:
+        fader positions, LEDs and the display. Use it when we do not know
+        where a fader is (for example the master, which Logic only sends when
+        it moves).
+        """
+        self._last_refresh = time.time()
+        return [self.header + [0x01] + self.serial + CHALLENGE + [0xF7]]
+
     # ----- events from the web page -----
 
     def client_button(self, name, down, ch=None):
@@ -242,7 +263,11 @@ class MackieSurface(object):
     def client_touch(self, ch, down):
         if not 0 <= ch <= MASTER:
             return []
-        return [[0x90, FADER_TOUCH_NOTE + ch, 0x7F if down else 0x00]]
+        messages = [[0x90, FADER_TOUCH_NOTE + ch, 0x7F if down else 0x00]]
+        if down and self.faders[ch] is None and time.time() - self._last_refresh > 2:
+            # The page cannot move a fader whose position it does not know: ask Logic.
+            messages += self.refresh_request()
+        return messages
 
     def client_fader(self, ch, value):
         if not 0 <= ch <= MASTER:

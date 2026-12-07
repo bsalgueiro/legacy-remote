@@ -11,7 +11,7 @@ from legacy_remote.server import Bridge
 
 
 class FakePort(object):
-    def __init__(self, on_message):
+    def __init__(self, index, on_message):
         self.name = "fake"
         self.sent = []
 
@@ -69,15 +69,20 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         await page.connect(self.port)
         hello = (await page.receive())[0]
         self.assertEqual(hello["t"], "state")
-        self.assertEqual(len(hello["faders"]), 9)
+        self.assertEqual(len(hello["units"]), 1)
+        # Positions Logic has not sent yet are unknown, not 0
+        self.assertEqual(hello["units"][0]["faders"], [None] * 9)
 
         # Page -> Logic
+        self.bridge.surface._last_refresh = 0   # past the 2 s limit since start-up
         page.send({"t": "touch", "ch": 1, "down": True})
         page.send({"t": "fader", "ch": 1, "v": 8192})
         page.send({"t": "btn", "name": "play", "down": True})
         await asyncio.sleep(0.05)
         sent = self.bridge.port.sent
         self.assertIn([0x90, 0x69, 0x7F], sent)
+        # Touching a fader of unknown position asks Logic for its state again
+        self.assertEqual(sum(1 for m in sent if m[:6] == [0xF0, 0, 0, 0x66, 0x14, 0x01]), 2)
         self.assertIn([0xE1, 0x00, 0x40], sent)
         self.assertIn([0x90, 0x5E, 0x7F], sent)
 
@@ -87,8 +92,8 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         events = []
         while not any(e.get("t") == "led" for e in events):
             events += await asyncio.wait_for(page.receive(), 1)
-        self.assertIn({"t": "fader", "ch": 3, "v": 4096}, events)
-        self.assertIn({"t": "led", "name": "play", "ch": None, "v": 1}, events)
+        self.assertIn({"t": "fader", "ch": 3, "v": 4096, "u": 0}, events)
+        self.assertIn({"t": "led", "name": "play", "ch": None, "v": 1, "u": 0}, events)
 
         # Ping
         page.send({"t": "ping", "id": 7})
@@ -103,6 +108,45 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn([0x90, 0x69, 0x00], self.bridge.port.sent)
         self.assertIn([0x90, 0x5E, 0x00], self.bridge.port.sent)
         self.assertEqual(len(self.bridge.clients), 0)
+
+    async def test_extenders(self):
+        bridge = Bridge(".", FakePort, log=lambda *a: None, extenders=2)
+        server = await bridge.start("127.0.0.1", 0)
+        for unit in bridge.units:
+            # At start-up every unit asks Logic to send its state again
+            self.assertEqual(unit.port.sent[0][4:6], [unit.surface.model, 0x01])
+            unit.port.sent.clear()
+        try:
+            page = FakePage()
+            await page.connect(server.sockets[0].getsockname()[1])
+            hello = (await page.receive())[0]
+            self.assertEqual(len(hello["units"]), 3)
+            # Extender answers Logic's query as model 0x15 with its own serial
+            reply = bridge.units[2].surface.from_logic([0xF0, 0, 0, 0x66, 0x15, 0x00, 0xF7])
+            self.assertEqual(reply[0][4:6], [0x15, 0x01])
+            self.assertEqual(reply[0][12], ord("2"))
+            # Page events go to the right unit's port
+            page.send({"t": "fader", "u": 2, "ch": 5, "v": 16383})
+            page.send({"t": "btn", "u": 1, "name": "mute", "ch": 0, "down": True})
+            await asyncio.sleep(0.05)
+            self.assertEqual(bridge.units[2].port.sent, [[0xE5, 0x7F, 0x7F]])
+            self.assertEqual(bridge.units[1].port.sent, [[0x90, 0x10, 0x7F]])
+            self.assertEqual(bridge.units[0].port.sent, [])
+            # Logic -> page events carry the unit
+            bridge.handle_midi([0x90, 0x08, 0x7F], 1)
+            events = await asyncio.wait_for(page.receive(), 1)
+            while not any(e.get("t") == "led" for e in events):
+                events += await asyncio.wait_for(page.receive(), 1)
+            self.assertIn({"t": "led", "name": "solo", "ch": 0, "v": 1, "u": 1}, events)
+            # Disconnect releases the held button on the extender
+            bridge.units[1].port.sent.clear()
+            page.close()
+            await asyncio.sleep(0.1)
+            self.assertEqual(bridge.units[1].port.sent, [[0x90, 0x10, 0x00]])
+        finally:
+            server.close()
+            await server.wait_closed()
+            bridge.close()
 
     async def test_static_files(self):
         reader, writer = await asyncio.open_connection("127.0.0.1", self.port)

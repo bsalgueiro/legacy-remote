@@ -68,7 +68,15 @@ class MackieTest(unittest.TestCase):
         self.assertEqual(c({"t": "btn", "name": "play", "down": True}), [[0x90, 0x5E, 0x7F]])
         self.assertEqual(c({"t": "btn", "name": "solo", "ch": 3, "down": False}), [[0x90, 0x0B, 0]])
         self.assertEqual(c({"t": "fader", "ch": 8, "v": 16383}), [[0xE8, 0x7F, 0x7F]])
-        self.assertEqual(c({"t": "touch", "ch": 0, "down": True}), [[0x90, 0x68, 0x7F]])
+        # Touching a fader whose position is unknown also asks Logic to resend its state,
+        # at most every 2 seconds
+        touch = c({"t": "touch", "ch": 0, "down": True})
+        self.assertEqual(touch[0], [0x90, 0x68, 0x7F])
+        self.assertEqual(touch[1][:6], [0xF0, 0, 0, 0x66, 0x14, 0x01])
+        self.assertEqual(c({"t": "touch", "ch": 1, "down": True}), [[0x90, 0x69, 0x7F]])
+        # The master is known now (set above), so no request
+        self.s._last_refresh = 0
+        self.assertEqual(c({"t": "touch", "ch": 8, "down": True}), [[0x90, 0x70, 0x7F]])
         self.assertEqual(c({"t": "vpot", "ch": 1, "d": -2}), [[0xB0, 0x11, 0x42]])
         self.assertEqual(c({"t": "jog", "d": 3}), [[0xB0, 0x3C, 0x03]])
         self.assertEqual(c({"t": "btn", "name": "nope", "down": True}), [])

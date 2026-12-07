@@ -11,13 +11,15 @@ import sys
 from . import __version__
 
 DEFAULT_PORT = 8765
+DEFAULT_EXTENDERS = 7    # 64 strips
+MAX_EXTENDERS = 15       # 128 strips
 DEFAULT_WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "web")
 
 
 class NullPort(object):
     """Stands in for CoreMIDI when running without MIDI (e.g. to work on the web page)."""
 
-    def __init__(self, on_message):
+    def __init__(self, index, on_message):
         self.name = "(no MIDI)"
 
     def send(self, messages):
@@ -55,7 +57,12 @@ def main(argv=None):
     parser.add_argument("--web", default=DEFAULT_WEB_DIR, help="folder with the web surface")
     parser.add_argument("--no-midi", action="store_true", help="run without a MIDI port")
     parser.add_argument("--debug", action="store_true", help="print every message from the pages")
+    parser.add_argument("--extenders", type=int, default=DEFAULT_EXTENDERS, metavar="N",
+                        help="extra 8-strip units for Logic, 0-%d (default %d: %d strips in all)"
+                        % (MAX_EXTENDERS, DEFAULT_EXTENDERS, 8 * (1 + DEFAULT_EXTENDERS)))
     args = parser.parse_args(argv)
+    if not 0 <= args.extenders <= MAX_EXTENDERS:
+        parser.error("--extenders must be between 0 and %d" % MAX_EXTENDERS)
 
     # Show output right away even when not attached to a terminal, and stop
     # cleanly on SIGTERM as well as Ctrl+C.
@@ -78,15 +85,17 @@ def main(argv=None):
             parser.error("MIDI needs macOS (CoreMIDI); use --no-midi to run without it")
         from .coremidi import VirtualPort
 
-        def factory(on_message):
-            return VirtualPort(args.name, on_message)
+        def factory(index, on_message):
+            name = args.name if index == 0 else "%s XT %d" % (args.name, index)
+            return VirtualPort(name, on_message)
 
-    bridge = Bridge(args.web, factory, debug=args.debug)
+    bridge = Bridge(args.web, factory, debug=args.debug, extenders=args.extenders)
 
     async def run():
         server = await bridge.start(args.host, args.port)
         print("Legacy Remote %s" % __version__)
-        print("MIDI port: %s" % bridge.port.name)
+        names = ", ".join(u.port.name for u in bridge.units)
+        print("MIDI ports: %s (%d strips)" % (names, 8 * len(bridge.units)))
         print("")
         print("Open one of these addresses on your iPad, tablet or PC:")
         for name in _lan_addresses():

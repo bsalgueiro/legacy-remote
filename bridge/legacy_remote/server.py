@@ -10,7 +10,7 @@ import mimetypes
 import os
 
 from . import __version__
-from .mackie import MackieSurface
+from .mackie import MackieSurface, MODEL_MAIN, MODEL_EXTENDER
 from .websocket import WebSocket, ConnectionClosed, handshake_response
 
 FLUSH_INTERVAL = 0.025   # seconds between batched updates to pages
@@ -30,10 +30,13 @@ PLACEHOLDER_PAGE = b"""<!DOCTYPE html>
 def _event_key(event):
     """Key used to coalesce events: a newer event with the same key replaces the older one."""
     kind = event["t"]
+    unit = event.get("u", 0)
     if kind in ("fader", "vpot", "meter"):
-        return "%s:%s" % (kind, event["ch"])
+        return "%s:%s:%s" % (kind, unit, event["ch"])
     if kind == "led":
-        return "led:%s:%s" % (event["name"], event["ch"])
+        return "led:%s:%s:%s" % (unit, event["name"], event["ch"])
+    if kind == "lcd":
+        return "lcd:%s" % unit
     return kind
 
 
@@ -41,58 +44,100 @@ class Client(object):
     def __init__(self, ws, address):
         self.ws = ws
         self.address = address
-        self.held = set()   # MIDI note messages to release if the page disconnects
+        self.held = set()   # (unit, status, note) to release if the page disconnects
+
+
+class Unit(object):
+    """One Mackie unit: the main Mackie Control (index 0) or an extender (1, 2, ...)."""
+
+    def __init__(self, index, queue):
+        self.index = index
+        model = MODEL_MAIN if index == 0 else MODEL_EXTENDER
+
+        def emit(event):
+            event["u"] = index
+            queue(event)
+
+        self.surface = MackieSurface(emit, model=model, unit=index)
+        self.port = None
 
 
 class Bridge(object):
-    def __init__(self, web_dir, midi_factory, log=print, debug=False):
+    """midi_factory(unit_index, on_message) returns a port with send() and close()."""
+
+    def __init__(self, web_dir, midi_factory, log=print, debug=False, extenders=0):
         self.web_dir = os.path.abspath(web_dir)
         self.log = log
         self.debug = debug
-        self.surface = MackieSurface(self._queue)
+        self.units = [Unit(i, self._queue) for i in range(1 + extenders)]
         self.clients = set()
         self._pending = {}
         self._midi_factory = midi_factory
-        self.port = None
         self.loop = None
         self._flusher = None
+
+    @property
+    def surface(self):
+        return self.units[0].surface
+
+    @property
+    def port(self):
+        return self.units[0].port
 
     # ----- lifecycle -----
 
     async def start(self, host, port):
         self.loop = asyncio.get_event_loop()
-        self.port = self._midi_factory(self._midi_from_thread)
+        for unit in self.units:
+            unit.port = self._midi_factory(unit.index, self._midi_callback(unit.index))
+            # If Logic is already running it will not repeat the handshake on its own:
+            # ask, so it sends every fader position (the master included) again.
+            unit.port.send(unit.surface.refresh_request())
         self._flusher = self.loop.create_task(self._flush_loop())
         return await asyncio.start_server(self._handle, host, port)
 
     def close(self):
         if self._flusher:
             self._flusher.cancel()
-        if self.port:
-            self.port.close()
+        for unit in self.units:
+            if unit.port:
+                unit.port.close()
 
     # ----- MIDI -----
 
-    def _midi_from_thread(self, msg):
-        self.loop.call_soon_threadsafe(self.handle_midi, msg)
+    def _midi_callback(self, index):
+        def from_thread(msg):
+            self.loop.call_soon_threadsafe(self.handle_midi, msg, index)
+        return from_thread
 
-    def handle_midi(self, msg):
-        replies = self.surface.from_logic(msg)
+    def handle_midi(self, msg, unit=0):
+        u = self.units[unit]
+        replies = u.surface.from_logic(msg)
         if replies:
-            self.port.send(replies)
+            u.port.send(replies)
 
-    def _send_midi(self, messages, client=None):
+    def _send_midi(self, unit, messages, client=None):
         if not messages:
             return
         if client is not None:
             for msg in messages:
                 if msg[0] == 0x90:
-                    key = (msg[0], msg[1])
+                    key = (unit, msg[0], msg[1])
                     if msg[2]:
                         client.held.add(key)
                     else:
                         client.held.discard(key)
-        self.port.send(messages)
+        self.units[unit].port.send(messages)
+
+    def snapshot(self):
+        main = self.surface.snapshot()
+        units = []
+        for unit in self.units:
+            snap = unit.surface.snapshot()
+            units.append({"faders": snap["faders"], "leds": snap["leds"], "lcd": snap["lcd"],
+                          "vpots": snap["vpots"], "meters": snap["meters"]})
+        return {"t": "state", "logic": main["logic"], "tc": main["tc"], "assign": main["assign"],
+                "units": units, "version": __version__}
 
     # ----- updates to pages -----
 
@@ -120,9 +165,9 @@ class Bridge(object):
             return
         self.clients.discard(client)
         # Release anything the page was holding (fader touch, shift...) so Logic isn't stuck.
-        if client.held:
-            self.port.send([[status, note, 0] for status, note in client.held])
-            client.held.clear()
+        for unit, status, note in client.held:
+            self.units[unit].port.send([[status, note, 0]])
+        client.held.clear()
         await client.ws.close()
         self.log("Device disconnected: %s (%d connected)" % (client.address, len(self.clients)))
 
@@ -164,8 +209,7 @@ class Bridge(object):
         client = Client(ws, address)
         self.clients.add(client)
         self.log("Device connected: %s (%d connected)" % (address, len(self.clients)))
-        hello = self.surface.snapshot()
-        hello["version"] = __version__
+        hello = self.snapshot()
         try:
             await ws.send_text(json.dumps([hello], separators=(",", ":")))
             while True:
@@ -196,10 +240,14 @@ class Bridge(object):
                 # Errors reported by the page: old browsers have no console we can see.
                 self.log("Page %s reports: %s" % (client.address, str(event.get("msg"))[:500]))
                 continue
-            messages = self.surface.client_event(event)
+            unit = event.get("u", 0)
+            if not isinstance(unit, int) or not 0 <= unit < len(self.units):
+                continue
+            messages = self.units[unit].surface.client_event(event)
             if self.debug:
-                self.log("  -> Logic: %s" % " | ".join(" ".join("%02X" % b for b in m) for m in messages))
-            self._send_midi(messages, client)
+                self.log("  -> Logic unit %d: %s" % (unit, " | ".join(
+                    " ".join("%02X" % b for b in m) for m in messages)))
+            self._send_midi(unit, messages, client)
 
     async def _serve_file(self, writer, method, path):
         path = path.split("?")[0].split("#")[0]
