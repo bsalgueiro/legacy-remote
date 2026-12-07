@@ -38,6 +38,18 @@ Even older devices (iPad 1, iOS 5 and earlier) may be supported later through a 
 
 - A Mac running Logic Pro
 - The Mac and the controlling device on the same network
+- Python 3 (comes with macOS; if missing, macOS offers to install it). Nothing else to install.
+
+## Getting started
+
+1. **Start the bridge:** double-click `Start Legacy Remote.command`. The window shows the address to open on your device.
+   The first time, macOS may ask whether to allow incoming connections: click **Allow**.
+2. **Connect Logic** (once): Logic usually detects the **Legacy Remote** port as a Mackie Control by itself.
+   If not: Logic Pro → Control Surfaces → Setup → New → Install → *Mackie Designs · Mackie Control* → Add,
+   then set its Input and Output ports to **Legacy Remote**.
+3. **Open the address on your device** and add it to the Home Screen.
+
+> The web surface itself is not built yet; for now the page only confirms the bridge is running.
 
 ## Not affiliated with Apple
 

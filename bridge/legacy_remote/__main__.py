@@ -1,0 +1,111 @@
+"""Start the bridge: python3 -m legacy_remote [--port 8765] [--name "Legacy Remote"]"""
+
+import argparse
+import asyncio
+import os
+import signal
+import socket
+import subprocess
+import sys
+
+from . import __version__
+
+DEFAULT_PORT = 8765
+DEFAULT_WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "web")
+
+
+class NullPort(object):
+    """Stands in for CoreMIDI when running without MIDI (e.g. to work on the web page)."""
+
+    def __init__(self, on_message):
+        self.name = "(no MIDI)"
+
+    def send(self, messages):
+        pass
+
+    def close(self):
+        pass
+
+
+def _lan_addresses():
+    names = []
+    try:
+        local = subprocess.check_output(["scutil", "--get", "LocalHostName"],
+                                        stderr=subprocess.DEVNULL).decode().strip()
+        if local:
+            names.append(local + ".local")
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    try:
+        # Connecting a UDP socket sends nothing; it only picks the outgoing interface.
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))
+        names.append(s.getsockname()[0])
+        s.close()
+    except OSError:
+        pass
+    return names
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="legacy_remote", description="Legacy Remote bridge")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="web port (default %d)" % DEFAULT_PORT)
+    parser.add_argument("--host", default="0.0.0.0", help="address to listen on (default: all)")
+    parser.add_argument("--name", default="Legacy Remote", help="MIDI port name shown in Logic")
+    parser.add_argument("--web", default=DEFAULT_WEB_DIR, help="folder with the web surface")
+    parser.add_argument("--no-midi", action="store_true", help="run without a MIDI port")
+    args = parser.parse_args(argv)
+
+    # Show output right away even when not attached to a terminal, and stop
+    # cleanly on SIGTERM as well as Ctrl+C.
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except AttributeError:
+        pass
+
+    def _terminate(*_):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, _terminate)
+
+    from .server import Bridge
+
+    if args.no_midi:
+        factory = NullPort
+    else:
+        if sys.platform != "darwin":
+            parser.error("MIDI needs macOS (CoreMIDI); use --no-midi to run without it")
+        from .coremidi import VirtualPort
+
+        def factory(on_message):
+            return VirtualPort(args.name, on_message)
+
+    bridge = Bridge(args.web, factory)
+
+    async def run():
+        server = await bridge.start(args.host, args.port)
+        print("Legacy Remote %s" % __version__)
+        print("MIDI port: %s" % bridge.port.name)
+        print("")
+        print("Open one of these addresses on your iPad, tablet or PC:")
+        for name in _lan_addresses():
+            print("    http://%s:%d" % (name, args.port))
+        print("")
+        print("Press Ctrl+C to stop.")
+        async with server:
+            await server.serve_forever()
+
+    try:
+        asyncio.run(run())
+    except KeyboardInterrupt:
+        print("\nStopped.")
+    except OSError as exc:
+        print("Could not start: %s" % exc)
+        return 1
+    finally:
+        bridge.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
