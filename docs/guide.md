@@ -1,6 +1,8 @@
 # Legacy Remote: setup and user guide
 
-Legacy Remote turns an old iPad, an Android tablet, a phone or a PC into a wireless mixer for
+![Legacy Remote on an iPad: channel strips with faders, knobs and buttons, transport at the top](images/ipad-landscape.png)
+
+Legacy Remote turns an old iPad, an Android tablet, a phone or a PC into a wireless controller for
 Logic Pro. You run a small program, the **bridge**, on your Mac; any device on the same Wi-Fi
 opens the control page in its web browser. Nothing is installed on the device.
 
@@ -106,11 +108,22 @@ The page reconnects by itself if Wi-Fi drops, the device sleeps or the bridge re
 
 ### The screen
 
+The screenshot at the top of this guide shows the whole surface:
+
 - **Top bar:** status light, the assignment display (e.g. `PN` for Pan), the bar or time
   position, and the transport buttons. On narrow screens such as a phone held upright, the
   transport buttons move to a row of their own.
 - **Channel strips:** one per Logic track, with the master fader fixed on the right.
 - **Bottom bar:** navigation and mode buttons. On narrow screens they take two rows.
+
+On a phone held upright, the transport and bottom buttons get extra rows and the strip buttons
+shorten to **R**, **S**, **M** and **Sel**. Turn the phone sideways for the full layout.
+
+<p>
+  <img src="images/phone-portrait.png" alt="Legacy Remote on a phone held upright" width="240">
+  &nbsp;
+  <img src="images/ipad-portrait.png" alt="Legacy Remote on an iPad held upright" width="360">
+</p>
 
 ### Transport
 

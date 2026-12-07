@@ -77,10 +77,10 @@
   ];
 
   var STRIP_BUTTONS = [
-    { name: 'rec', label: 'REC' },
-    { name: 'solo', label: 'SOLO' },
-    { name: 'mute', label: 'MUTE' },
-    { name: 'select', label: 'SEL' }
+    { name: 'rec', label: 'REC', short: 'R' },
+    { name: 'solo', label: 'SOLO', short: 'S' },
+    { name: 'mute', label: 'MUTE', short: 'M' },
+    { name: 'select', label: 'SEL', short: 'Sel' }
   ];
 
   // ---------- state ----------
@@ -951,7 +951,15 @@
         var col = i % 2, row = (i - col) / 2;
         place(s.buttons[i], d.p + col * (btnW + d.p), d.btnTop + row * (d.btnH + d.p), btnW, d.btnH);
         s.buttons[i].style.lineHeight = (d.btnH - 2) + 'px';
-        s.buttons[i].style.fontSize = Math.round(clamp(btnW / 4.6, 9, 12)) + 'px';
+        // Narrow strips (phones): short labels, so they aren't cut off
+        var font = Math.round(clamp(btnW / 4.6, 9, 12));
+        var label = STRIP_BUTTONS[i].label;
+        if (label.length * font * 0.7 + 4 > btnW) {
+          label = STRIP_BUTTONS[i].short;
+          font = Math.round(clamp((btnW - 4) / (label.length * 0.7), 7, 12));
+        }
+        s.buttons[i].style.fontSize = font + 'px';
+        setText(s.buttons[i], label);
       }
     }
     // fader: track runs between the centres of the cap's highest and lowest positions
@@ -990,8 +998,12 @@
     ui.assign.style.fontSize = segFont + 'px';
     ui.timecode.style.lineHeight = (barH - 14) + 'px';
     ui.assign.style.lineHeight = (barH - 14) + 'px';
+    // Measure the displays at their widest (the timecode may still be empty)
+    var tcText = ui.timecode.firstChild ? ui.timecode.firstChild.nodeValue : '';
+    setText(ui.timecode, '888. 8. 8.888');
     ui.displays.style.width = 'auto';
     var displaysW = ui.displays.offsetWidth + 16;
+    setText(ui.timecode, tcText);
     var statusW = Math.min(170, W * 0.2);
     var tb = ui.transport.childNodes;
     var n = TRANSPORT.length;

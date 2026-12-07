@@ -1,0 +1,119 @@
+"""Take the screenshots used in the docs, with headless Google Chrome.
+
+Start the demo first (python3 tools/demo_logic.py), then:
+
+    python3 tools/screenshots.py
+
+Writes PNGs to docs/images/. Uses only the Python standard library: Chrome is
+driven through its DevTools protocol, in real time, so the meters are live.
+"""
+
+import base64
+import json
+import os
+import socket
+import struct
+import subprocess
+import tempfile
+import time
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "docs", "images")
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+URL = "http://localhost:8799"
+DEBUG_PORT = 9333
+
+# name, width, height, mobile
+SHOTS = [
+    ("ipad-landscape", 1024, 768, True),
+    ("ipad-portrait", 768, 1024, True),
+    ("phone-portrait", 390, 844, True),
+    ("phone-landscape", 844, 390, True),
+]
+
+
+class DevTools(object):
+    """Just enough of a WebSocket client to talk to Chrome's DevTools."""
+
+    def __init__(self, ws_url):
+        host_port, path = ws_url[len("ws://"):].split("/", 1)
+        host, port = host_port.split(":")
+        self.sock = socket.create_connection((host, int(port)))
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.sock.sendall(("GET /%s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\n"
+                           "Connection: Upgrade\r\nSec-WebSocket-Key: %s\r\n"
+                           "Sec-WebSocket-Version: 13\r\n\r\n" % (path, host_port, key)).encode())
+        response = b""
+        while b"\r\n\r\n" not in response:
+            response += self.sock.recv(1)
+        self.next_id = 0
+
+    def _recv_exact(self, n):
+        data = b""
+        while len(data) < n:
+            chunk = self.sock.recv(n - len(data))
+            if not chunk:
+                raise IOError("DevTools connection closed")
+            data += chunk
+        return data
+
+    def _recv_message(self):
+        first, second = self._recv_exact(2)
+        length = second & 0x7F
+        if length == 126:
+            length = struct.unpack(">H", self._recv_exact(2))[0]
+        elif length == 127:
+            length = struct.unpack(">Q", self._recv_exact(8))[0]
+        return self._recv_exact(length).decode()
+
+    def call(self, method, **params):
+        self.next_id += 1
+        payload = json.dumps({"id": self.next_id, "method": method, "params": params}).encode()
+        mask = os.urandom(4)
+        header = bytes([0x81])
+        if len(payload) < 126:
+            header += bytes([0x80 | len(payload)])
+        else:
+            header += bytes([0x80 | 126]) + struct.pack(">H", len(payload))
+        self.sock.sendall(header + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(payload)))
+        while True:
+            message = json.loads(self._recv_message())
+            if message.get("id") == self.next_id:
+                if "error" in message:
+                    raise RuntimeError(message["error"])
+                return message.get("result", {})
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    profile = tempfile.mkdtemp()
+    chrome = subprocess.Popen([CHROME, "--headless=new", "--hide-scrollbars",
+                               "--remote-debugging-port=%d" % DEBUG_PORT,
+                               "--user-data-dir=" + profile, "about:blank"],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(50):
+            try:
+                pages = json.load(urllib.request.urlopen("http://127.0.0.1:%d/json" % DEBUG_PORT))
+                break
+            except OSError:
+                time.sleep(0.2)
+        page = [p for p in pages if p.get("type") == "page"][0]
+        tools = DevTools(page["webSocketDebuggerUrl"])
+        for name, width, height, mobile in SHOTS:
+            tools.call("Emulation.setDeviceMetricsOverride", width=width, height=height,
+                       deviceScaleFactor=2, mobile=mobile)
+            tools.call("Page.navigate", url=URL)
+            time.sleep(6)  # past the first latency reading (pings every 5 s)
+            shot = tools.call("Page.captureScreenshot", format="png")
+            path = os.path.join(OUT, name + ".png")
+            with open(path, "wb") as f:
+                f.write(base64.b64decode(shot["data"]))
+            print("wrote", os.path.relpath(path, ROOT))
+    finally:
+        chrome.terminate()
+
+
+if __name__ == "__main__":
+    main()

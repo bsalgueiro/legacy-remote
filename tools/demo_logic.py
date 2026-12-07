@@ -1,0 +1,119 @@
+"""Run the bridge with a simulated Logic session: no Logic and no MIDI needed.
+
+Useful for trying the page, working on it on any computer, and taking the
+screenshots in the docs. Everything the page sends is ignored.
+
+    python3 tools/demo_logic.py            # then open http://localhost:8799
+    python3 tools/demo_logic.py --port 9000
+"""
+
+import argparse
+import asyncio
+import math
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "bridge"))
+
+from legacy_remote.server import Bridge  # noqa: E402
+
+TRACKS = ["Kick", "Snare", "OH", "Bass", "Keys", "Piano", "Lead Vx", "BV",
+          "Gtr L", "Gtr R", "Strings", "Pad", "Reverb", "Delay"]
+FADERS = [11800, 11200, 10400, 12100, 10800, 9900, 12443, 10200,
+          11000, 11000, 9600, 10300, 8800, 8200]
+PANS = [6, 5, 6, 6, 4, 8, 6, 7, 2, 10, 6, 6, 6, 6]     # V-Pot ring position, 6 = centre
+MASTER = 12443                                         # 0 dB
+EXTENDERS = 7
+
+
+class NoMidi(object):
+    def __init__(self, index, on_message):
+        pass
+
+    def send(self, messages):
+        pass
+
+    def close(self):
+        pass
+
+
+def header(unit):
+    return [0xF0, 0x00, 0x00, 0x66, 0x14 if unit == 0 else 0x15]
+
+
+def lcd(bridge, unit, offset, text):
+    bridge.handle_midi(header(unit) + [0x12, offset] + [ord(c) for c in text] + [0xF7], unit)
+
+
+def note(bridge, unit, number, on=True):
+    bridge.handle_midi([0x90, number, 0x7F if on else 0x00], unit)
+
+
+def setup(bridge):
+    for unit in range(1 + EXTENDERS):
+        names = TRACKS[unit * 8:unit * 8 + 8]
+        line1 = "".join(n[:7].ljust(7) for n in names).ljust(56)
+        line2 = "".join("Pan".ljust(7) for _ in names).ljust(56)
+        lcd(bridge, unit, 0, line1)
+        lcd(bridge, unit, 56, line2)
+        for ch in range(8):
+            g = unit * 8 + ch
+            value = FADERS[g] if g < len(TRACKS) else 0
+            bridge.handle_midi([0xE0 | ch, value & 0x7F, value >> 7], unit)
+            if g < len(TRACKS):
+                pos = PANS[g]
+                bridge.handle_midi([0xB0, 0x30 + ch, 0x10 | pos | (0x40 if pos == 6 else 0)], unit)
+    bridge.handle_midi([0xE8, MASTER & 0x7F, MASTER >> 7], 0)
+    note(bridge, 0, 0x5E)          # Play
+    note(bridge, 0, 0x2A)          # Pan assignment
+    note(bridge, 0, 0x00 + 6)      # Lead Vx record armed
+    note(bridge, 0, 0x18 + 6)      # Lead Vx selected
+    note(bridge, 0, 0x08 + 1)      # Snare solo
+    note(bridge, 1, 0x10 + 3)      # Pad muted
+    for i, code in enumerate([ord("P"), ord("N")]):   # assignment display "PN"
+        bridge.handle_midi([0xB0, 0x4B - i, code], 0)
+
+
+def timecode(bridge, t):
+    bar = 17 + int(t / 2)
+    beat = int(t * 2) % 4 + 1
+    sub = int(t * 8) % 4 + 1
+    ticks = int(t * 240) % 240
+    digits = "%3d%2d%2d%3d" % (bar, beat, sub, ticks)
+    dots = {2, 4, 6}
+    for i, char in enumerate(digits):
+        bridge.handle_midi([0xB0, 0x49 - i, ord(char) | (0x40 if i in dots else 0)], 0)
+
+
+def meters(bridge, t):
+    for g in range(len(TRACKS)):
+        unit, ch = divmod(g, 8)
+        if g == 11:   # muted
+            continue
+        level = int(7 + 4 * abs(math.sin(t * 2.3 + g * 0.9)))
+        bridge.handle_midi([0xD0, (ch << 4) | level], unit)
+
+
+async def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--port", type=int, default=8799)
+    args = parser.parse_args()
+    bridge = Bridge(os.path.join(ROOT, "web"), NoMidi, log=lambda *a: None, extenders=EXTENDERS)
+    await bridge.start("0.0.0.0", args.port)
+    setup(bridge)
+    print("Demo running: open http://localhost:%d  (Ctrl+C to stop)" % args.port)
+    loop = asyncio.get_event_loop()
+    start = loop.time()
+    while True:
+        t = loop.time() - start
+        timecode(bridge, t)
+        meters(bridge, t)
+        await asyncio.sleep(0.1)
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        pass

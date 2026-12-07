@@ -1,6 +1,8 @@
 # Legacy Remote
 
-**Turn an old iPad, tablet or PC into a wireless mixer for Logic Pro.**
+![Legacy Remote on an iPad](docs/images/ipad-landscape.png)
+
+**Turn an old iPad, tablet or PC into a wireless controller for Logic Pro.**
 
 Apple's Logic Remote needs a current version of iPadOS, so older iPads (like the iPad mini 1) and other devices can't use it. Legacy Remote runs in the device's web browser instead: if it has a browser and can join your Wi-Fi, it can be a control surface.
 

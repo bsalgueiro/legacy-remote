@@ -29,6 +29,12 @@ The control page shown on the device, served by the bridge.
 - **Buttons** light up according to Logic; blinking means Logic is waiting (e.g. record arm).
 - **Status** (top left): red = no bridge, yellow = bridge but no Logic, green = connected, with round-trip time.
 
+## Trying it without Logic
+
+`python3 tools/demo_logic.py` runs the bridge with a simulated Logic session (no MIDI), at
+http://localhost:8799. `python3 tools/screenshots.py` then retakes the screenshots in
+`docs/images/` with headless Google Chrome.
+
 ## Compatibility rules (v1: iOS 6+, Android 4.4+, IE10+)
 
 - ES5 JavaScript only, no frameworks, no build step
