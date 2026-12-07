@@ -1,0 +1,232 @@
+# Legacy Remote: setup and user guide
+
+Legacy Remote turns an old iPad, an Android tablet, a phone or a PC into a wireless mixer for
+Logic Pro. You run a small program, the **bridge**, on your Mac; any device on the same Wi-Fi
+opens the control page in its web browser. Nothing is installed on the device.
+
+```
+Device (browser)  ⇄  Wi-Fi  ⇄  Bridge on your Mac  ⇄  virtual MIDI  ⇄  Logic Pro
+```
+
+Contents:
+[What you need](#what-you-need) ·
+[1. Get Legacy Remote](#1-get-legacy-remote) ·
+[2. Start the bridge](#2-start-the-bridge) ·
+[3. Connect Logic](#3-connect-logic) ·
+[4. Open it on your device](#4-open-it-on-your-device) ·
+[Using it](#using-it) ·
+[More than 64 tracks](#more-than-64-tracks) ·
+[Troubleshooting](#troubleshooting)
+
+## What you need
+
+- **A Mac with Logic Pro.**
+- **Python 3 on the Mac.** Recent macOS versions offer to install it the first time it's needed
+  (it comes with Apple's Command Line Tools). Nothing else to install.
+- **A device with a web browser**, on the same network as the Mac:
+
+  | Device | Minimum |
+  |---|---|
+  | iPad / iPhone (Safari) | iOS 6 (e.g. iPad mini 1, iPad 2) |
+  | Android | 4.4 |
+  | Windows / other PCs | Internet Explorer 10 or any newer browser |
+
+## 1. Get Legacy Remote
+
+On the Mac, download the project from GitHub (**Code → Download ZIP**) and unzip it somewhere
+you'll keep it, for example in Documents. Or, if you use git:
+
+```bash
+git clone https://github.com/bsalgueiro/legacy-remote.git
+```
+
+## 2. Start the bridge
+
+1. Open the **legacy-remote** folder and double-click **`Start Legacy Remote.command`**.
+
+   The first time, macOS may refuse to open it because it was downloaded from the internet.
+   Right-click (or Control-click) the file, choose **Open**, then **Open** again. You only need
+   to do this once.
+2. A Terminal window opens and shows something like:
+
+   ```
+   Legacy Remote 0.1.0
+   MIDI ports: Legacy Remote, Legacy Remote XT 1, … Legacy Remote XT 7 (64 strips)
+
+   Open one of these addresses on your iPad, tablet or PC:
+       http://Your-Mac.local:8765
+       http://192.168.1.20:8765
+   ```
+
+   Write down one of the addresses: you'll open it on your device.
+3. If macOS asks whether to **allow incoming network connections** for Python, click **Allow**.
+   Without this your devices can't reach the bridge.
+
+Keep this window open while you work. To stop the bridge, press **Ctrl+C** in it or close the
+window.
+
+## 3. Connect Logic
+
+You only do this once.
+
+1. Start the bridge first (step 2), then open Logic Pro.
+2. Logic usually finds the bridge by itself: it sees **Legacy Remote** as a *Mackie Control* and
+   **Legacy Remote XT 1 … 7** as *Mackie Control Extenders*. If the page's status light turns
+   green (step 4), you're done.
+3. If it doesn't, set it up by hand:
+   1. In Logic, choose **Logic Pro → Control Surfaces → Setup**.
+   2. Choose **New → Install**, select **Mackie Designs · Mackie Control**, click **Add**.
+      Set its **Output Port** and **Input Port** to **Legacy Remote**.
+   3. Do the same with **Mackie Designs · Mackie Control XT** for each extender, setting the ports
+      to **Legacy Remote XT 1**, **XT 2** and so on.
+   4. In the Setup window, drag the units into order from left to right: Legacy Remote, XT 1,
+      XT 2 … XT 7. This order decides which tracks appear on which strips.
+
+## 4. Open it on your device
+
+1. Connect the device to the same Wi-Fi as the Mac.
+2. Open the browser and type one of the addresses from the bridge window, for example
+   `http://192.168.1.20:8765`. If the address ending in `.local` doesn't work (common on Android
+   and older devices), use the one with numbers.
+3. **Add it to the Home Screen** so it opens full-screen, like an app:
+   - **iPad / iPhone:** Share button → **Add to Home Screen**.
+   - **Android (Chrome):** menu ⋮ → **Add to Home screen**.
+
+The status light in the top-left corner tells you the connection state:
+
+| Light | Meaning |
+|---|---|
+| 🔴 Red | The page can't reach the bridge |
+| 🟡 Yellow | Connected to the bridge, but Logic isn't talking to it yet |
+| 🟢 Green | Everything connected; the number is the round-trip time in milliseconds |
+
+The page reconnects by itself if Wi-Fi drops, the device sleeps or the bridge restarts.
+
+## Using it
+
+### The screen
+
+- **Top bar:** status light, the assignment display (e.g. `PN` for Pan), the bar or time
+  position, and the transport buttons. On narrow screens such as a phone held upright, the
+  transport buttons move to a row of their own.
+- **Channel strips:** one per Logic track, with the master fader fixed on the right.
+- **Bottom bar:** navigation and mode buttons. On narrow screens they take two rows.
+
+### Transport
+
+| Button | What it does |
+|---|---|
+| \|◀ | Go to the beginning: moves the playhead to the project start (or the cycle start when Cycle is on). If Logic was playing, it keeps playing. |
+| ◀◀ / ▶▶ | Rewind / fast-forward |
+| ■ | Stop |
+| ▶ | Play |
+| ● | Record |
+| Cycle | Cycle (loop) on or off |
+| Click | Metronome on or off |
+
+Buttons light up to match Logic. A blinking button means Logic is waiting for something, for
+example record armed.
+
+### Channel strips
+
+Each strip shows, from top to bottom:
+
+- **Track name**, and below it a **value line**. It normally shows what the knob controls (e.g.
+  *Pan*); while you touch a fader it shows the level in dB, e.g. `-7,6`.
+- **Ridged grip band**: swipe here (or across the names) to scroll through the tracks.
+- **Knob (V-Pot)**: drag up or down to turn it; tap it to press (for example, to reset pan to the
+  centre). What it controls depends on the mode buttons below.
+- **REC / SOLO / MUTE / SEL**: record arm, solo, mute and select the track.
+- **Fader** with a dB scale beside it.
+
+**Moving faders:** put your finger anywhere in the lower part of the strip and drag. Movement is
+relative, so touching a fader never makes it jump. While your finger is on a fader, Logic's
+automation and other devices don't move it.
+
+A fader that looks **faded out** is one whose position Logic hasn't reported yet. The page won't
+move it until Logic sends the position, so your mix can't jump; this normally clears within a
+moment.
+
+### Scrolling through tracks
+
+Swipe left or right across the track names or the grip band. The thin blue bar along the top of
+the strips shows which part of the mixer you're seeing, and ‹ › arrows appear when there are more
+tracks off-screen. Strips after your last track are hidden; new tracks appear as soon as you add
+them in Logic.
+
+### Bottom bar
+
+| Button | What it does |
+|---|---|
+| « Bank / Bank » | Shift all strips by 8 tracks (for projects with more tracks than strips) |
+| ‹ Ch / Ch › | Shift all strips by 1 track |
+| Track, Pan, Send, Plug-in, EQ, Instr | Choose what the knobs control. Pan is the usual one. |
+| Flip | Swap the faders and knobs (e.g. control sends with the faders) |
+| Name/Val | Switch the display between names and values |
+| Undo / Save / Marker | Undo, save the project, add a marker |
+
+### Several devices at once
+
+You can open the page on more than one device at the same time, for example an iPad for the
+faders and a phone for transport. Everything stays in sync.
+
+## More than 64 tracks
+
+By default the bridge provides 64 strips (the main unit plus 7 extenders). For bigger projects you
+can either use **« Bank / Bank »** to page through the tracks, or start the bridge with more
+extenders, up to 15 (128 strips). In Terminal:
+
+```bash
+cd path/to/legacy-remote
+./"Start Legacy Remote.command" --extenders 15
+```
+
+Then add the extra *Mackie Control XT* units in Logic's Control Surfaces Setup, as in step 3.
+
+Other options (add them the same way):
+
+| Option | Meaning |
+|---|---|
+| `--port 8765` | Network port for the page (change it if 8765 is taken) |
+| `--extenders 7` | Number of extenders, 0–15. Strips = 8 × (1 + extenders). |
+| `--name "Legacy Remote"` | Name of the MIDI ports Logic sees |
+| `--debug` | Print every message, for troubleshooting |
+
+## Troubleshooting
+
+**The page doesn't load on the device.**
+- Check the device and the Mac are on the same Wi-Fi network (guest networks often block
+  devices from seeing each other).
+- Use the address with numbers instead of the `.local` one.
+- Check the bridge window is still open.
+- In **System Settings → Network → Firewall → Options**, make sure Python is allowed to receive
+  incoming connections.
+
+**The status light stays yellow.** The bridge is running but Logic isn't using it. Restart the
+bridge, then check Logic's **Control Surfaces → Setup** (step 3) and that the ports are set to
+**Legacy Remote** and **Legacy Remote XT …**.
+
+**The strips show the wrong tracks, or tracks appear in a strange order.** In Logic's Control
+Surfaces Setup, put the units in order from left to right: Legacy Remote, XT 1, XT 2, and so on.
+
+**Moving things on the device does nothing in Logic, though the page updates from Logic.**
+Reload the page. If it still doesn't work, check the Input Port of each unit in Logic's Control
+Surfaces Setup is set to the matching Legacy Remote port.
+
+**A fader stays faded out.** Logic hasn't reported where it is. Move it once in Logic, or restart
+the bridge: when it starts, it asks Logic for the position of every fader.
+
+**The page looks out of date after updating Legacy Remote.** Reload the page. On a Home Screen
+app, close it fully and open it again.
+
+**The iPad goes to sleep.** On the iPad, open **Settings → Display & Brightness → Auto-Lock** and
+choose **Never** while you work. Plug it into power for long sessions.
+
+## Good to know
+
+- The dB marks beside the faders come from Logic's own readout. Marks below -8 dB and above +1 dB
+  are close estimates.
+- Legacy Remote is a Mackie Control surface, so it should also work with other music programs
+  that support Mackie Control. So far it has only been tested with Logic Pro.
+- Legacy Remote is an independent open-source project, not affiliated with Apple. Logic Pro and
+  Logic Remote are trademarks of Apple Inc.

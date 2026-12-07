@@ -45,6 +45,9 @@ Even older devices (iPad 1, iOS 5 and earlier) may be supported later through a 
 
 ## Getting started
 
+The full step-by-step guide, with how to use every control and troubleshooting, is in
+**[docs/guide.md](docs/guide.md)**. The short version:
+
 1. **Start the bridge:** double-click `Start Legacy Remote.command`. The window shows the address to open on your device.
    The first time, macOS may ask whether to allow incoming connections: click **Allow**.
 2. **Connect Logic** (once): Logic usually detects the ports by itself: **Legacy Remote** as a Mackie Control
