@@ -45,9 +45,10 @@ class Client(object):
 
 
 class Bridge(object):
-    def __init__(self, web_dir, midi_factory, log=print):
+    def __init__(self, web_dir, midi_factory, log=print, debug=False):
         self.web_dir = os.path.abspath(web_dir)
         self.log = log
+        self.debug = debug
         self.surface = MackieSurface(self._queue)
         self.clients = set()
         self._pending = {}
@@ -177,6 +178,8 @@ class Bridge(object):
             await self._drop(client)
 
     def _handle_page_message(self, client, text):
+        if self.debug:
+            self.log("page %s -> %s" % (client.address, text))
         try:
             data = json.loads(text)
         except ValueError:
@@ -189,7 +192,14 @@ class Bridge(object):
                 pong = json.dumps([{"t": "pong", "id": event.get("id")}])
                 self.loop.create_task(self._send(client, pong))
                 continue
-            self._send_midi(self.surface.client_event(event), client)
+            if event.get("t") == "log":
+                # Errors reported by the page: old browsers have no console we can see.
+                self.log("Page %s reports: %s" % (client.address, str(event.get("msg"))[:500]))
+                continue
+            messages = self.surface.client_event(event)
+            if self.debug:
+                self.log("  -> Logic: %s" % " | ".join(" ".join("%02X" % b for b in m) for m in messages))
+            self._send_midi(messages, client)
 
     async def _serve_file(self, writer, method, path):
         path = path.split("?")[0].split("#")[0]

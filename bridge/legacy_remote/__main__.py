@@ -54,6 +54,7 @@ def main(argv=None):
     parser.add_argument("--name", default="Legacy Remote", help="MIDI port name shown in Logic")
     parser.add_argument("--web", default=DEFAULT_WEB_DIR, help="folder with the web surface")
     parser.add_argument("--no-midi", action="store_true", help="run without a MIDI port")
+    parser.add_argument("--debug", action="store_true", help="print every message from the pages")
     args = parser.parse_args(argv)
 
     # Show output right away even when not attached to a terminal, and stop
@@ -80,7 +81,7 @@ def main(argv=None):
         def factory(on_message):
             return VirtualPort(args.name, on_message)
 
-    bridge = Bridge(args.web, factory)
+    bridge = Bridge(args.web, factory, debug=args.debug)
 
     async def run():
         server = await bridge.start(args.host, args.port)

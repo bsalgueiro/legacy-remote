@@ -49,8 +49,11 @@ _cm.MIDIObjectSetIntegerProperty.argtypes = [MIDIObjectRef, ctypes.c_void_p, cty
 _cm.MIDIObjectSetStringProperty.restype = OSStatus
 _cm.MIDIObjectSetStringProperty.argtypes = [MIDIObjectRef, ctypes.c_void_p, ctypes.c_void_p]
 
-_kUniqueID = ctypes.c_void_p.in_dll(_cm, "kMIDIPropertyUniqueID").value
-_kManufacturer = ctypes.c_void_p.in_dll(_cm, "kMIDIPropertyManufacturer").value
+
+
+def _property_key(symbol):
+    # CoreMIDI's property-name constants are only set once a client exists.
+    return ctypes.c_void_p.in_dll(_cm, symbol).value
 
 # On Apple Silicon, packets in a MIDIPacketList are 4-byte aligned.
 _ALIGN_PACKETS = platform.machine().startswith("arm")
@@ -117,10 +120,14 @@ class VirtualPort(object):
             _check(_cm.MIDIDestinationCreate(self._client, cf_name, self._read_proc, None,
                                              ctypes.byref(self._dest)),
                    "MIDIDestinationCreate")
+            unique_id = _property_key("kMIDIPropertyUniqueID")
+            manufacturer = _property_key("kMIDIPropertyManufacturer")
             for endpoint, suffix in ((self._source, "/out"), (self._dest, "/in")):
                 # Ignore failures: if the ID is taken, CoreMIDI keeps its random one.
-                _cm.MIDIObjectSetIntegerProperty(endpoint, _kUniqueID, _stable_id(name, suffix))
-                _cm.MIDIObjectSetStringProperty(endpoint, _kManufacturer, cf_maker)
+                if unique_id:
+                    _cm.MIDIObjectSetIntegerProperty(endpoint, unique_id, _stable_id(name, suffix))
+                if manufacturer:
+                    _cm.MIDIObjectSetStringProperty(endpoint, manufacturer, cf_maker)
         finally:
             _cf.CFRelease(cf_name)
             _cf.CFRelease(cf_maker)

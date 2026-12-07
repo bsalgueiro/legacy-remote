@@ -4,7 +4,7 @@
 
 Apple's Logic Remote needs a current version of iPadOS, so older iPads (like the iPad mini 1) and other devices can't use it. Legacy Remote runs in the device's web browser instead: if it has a browser and can join your Wi-Fi, it can be a control surface.
 
-> Status: early development — not usable yet.
+> Status: early development — first working version, not yet tested on real old devices.
 
 ## How it works
 
@@ -47,9 +47,8 @@ Even older devices (iPad 1, iOS 5 and earlier) may be supported later through a 
 2. **Connect Logic** (once): Logic usually detects the **Legacy Remote** port as a Mackie Control by itself.
    If not: Logic Pro → Control Surfaces → Setup → New → Install → *Mackie Designs · Mackie Control* → Add,
    then set its Input and Output ports to **Legacy Remote**.
-3. **Open the address on your device** and add it to the Home Screen.
-
-> The web surface itself is not built yet; for now the page only confirms the bridge is running.
+3. **Open the address on your device** and add it to the Home Screen
+   (Safari: Share → Add to Home Screen) so it opens full-screen like an app.
 
 ## Not affiliated with Apple
 
