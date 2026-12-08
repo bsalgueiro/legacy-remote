@@ -35,15 +35,18 @@ Old device (browser)  ⇄  Wi-Fi  ⇄  Bridge on your Mac  ⇄  virtual MIDI  �
 - Timecode / bar display
 - Several devices connected at once, kept in sync
 
-## Supported devices (v1 target)
+## Supported devices
 
-| Platform | Minimum |
+| Platform | Made for |
 |---|---|
-| iPad / iPhone (Safari) | iOS 6 |
-| Android | 4.4 |
+| iPad / iPhone (Safari) | iOS 6 and later |
+| Android | 4.4 and later |
 | Windows / other PCs | IE10 or any newer browser |
 
-Even older devices (iPad 1, iOS 5 and earlier) may be supported later through a fallback connection mode.
+Tested so far on an iPad mini 1 with iOS 9 and on current browsers. Tried another device? [Tell us how it went](https://github.com/bsalgueiro/legacy-remote/discussions).
+Even older devices (iPad 1, iOS 5 and earlier) can't run it yet; they may be supported later through a fallback connection mode.
+
+**Security:** the bridge has no password. Anyone on the same network who knows the address can control Logic while it runs, so use it on your own home or studio network, not on public Wi-Fi.
 
 ## Requirements
 

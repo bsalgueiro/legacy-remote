@@ -31,11 +31,15 @@ Contents:
   from [python.org](https://www.python.org/downloads/macos/). Nothing else to install.
 - **A device with a web browser**, on the same network as the Mac:
 
-  | Device | Minimum |
+  | Device | Made for |
   |---|---|
-  | iPad / iPhone (Safari) | iOS 6 (e.g. iPad mini 1, iPad 2) |
-  | Android | 4.4 |
+  | iPad / iPhone (Safari) | iOS 6 and later (e.g. iPad 2, iPad mini 1) |
+  | Android | 4.4 and later |
   | Windows / other PCs | Internet Explorer 10 or any newer browser |
+
+  Tested so far on an iPad mini 1 with iOS 9 and on current browsers. If you try another device,
+  please [tell us how it went](https://github.com/bsalgueiro/legacy-remote/discussions). The
+  original iPad (2010) stops at iOS 5, so it can't run it.
 
 ## 1. Get Legacy Remote
 
@@ -60,7 +64,7 @@ git clone https://github.com/bsalgueiro/legacy-remote.git
 2. A Terminal window opens and shows something like:
 
    ```
-   Legacy Remote 0.1.1
+   Legacy Remote 0.1.2
    MIDI ports: Legacy Remote, Legacy Remote XT 1, … Legacy Remote XT 7 (64 strips)
 
    Open one of these addresses on your iPad, tablet or PC:
@@ -303,6 +307,10 @@ choose **Never** while you work. Plug it into power for long sessions.
 
 ## Good to know
 
+- **Use it on a network you trust.** Legacy Remote sends nothing over the internet, but it has no
+  password: anyone on the same Wi-Fi who knows the address can open the page and control Logic
+  while the bridge is running. Use it on your home or studio network, not on public Wi-Fi, and
+  close the bridge window when you're done.
 - The dB marks beside the faders come from Logic's own readout. Marks below -8 dB and above +1 dB
   are close estimates.
 - Legacy Remote is a Mackie Control surface, so it should also work with other music programs

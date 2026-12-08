@@ -8,9 +8,18 @@
 <meta name="description" content="Free, open-source control surface for Logic Pro that runs in the web browser of old iPads, Android tablets, phones and PCs. No app to install.">
 <link rel="icon" href="images/icon.png">
 <link rel="apple-touch-icon" href="images/icon.png">
-<meta property="og:title" content="Legacy Remote">
-<meta property="og:description" content="Turn an old iPad, tablet or PC into a wireless controller for Logic Pro.">
-<meta property="og:image" content="images/ipad-landscape.png">
+<link rel="canonical" href="https://bsalgueiro.github.io/legacy-remote/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://bsalgueiro.github.io/legacy-remote/">
+<meta property="og:site_name" content="Legacy Remote">
+<meta property="og:title" content="Legacy Remote: your old device is a Logic controller too">
+<meta property="og:description" content="Turn an old iPad, tablet or PC into a wireless controller for Logic Pro, right in its web browser. Free and open source.">
+<meta property="og:image" content="https://bsalgueiro.github.io/legacy-remote/images/ipad-landscape.png">
+<meta property="og:image:width" content="2048">
+<meta property="og:image:height" content="1536">
+<meta property="og:image:alt" content="Legacy Remote on an iPad: channel strips with faders, knobs and buttons">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://bsalgueiro.github.io/legacy-remote/images/ipad-landscape.png">
 <style>
   * { -webkit-box-sizing: border-box; box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
@@ -478,11 +487,14 @@
       </figure>
     </div>
     <table>
-      <tr><th>Device</th><th>Works from</th></tr>
-      <tr><td>iPad and iPhone (Safari)</td><td>iOS 6, e.g. iPad mini 1, iPad 2</td></tr>
-      <tr><td>Android tablets and phones</td><td>Android 4.4</td></tr>
+      <tr><th>Device</th><th>Made for</th></tr>
+      <tr><td>iPad and iPhone (Safari)</td><td>iOS 6 and later, e.g. iPad 2, iPad mini 1</td></tr>
+      <tr><td>Android tablets and phones</td><td>Android 4.4 and later</td></tr>
       <tr><td>Windows and other PCs</td><td>Internet Explorer 10 or any newer browser</td></tr>
     </table>
+    <p class="muted">Tested so far on an iPad mini 1 with iOS 9 and on current browsers. Tried it on
+    another device? <a href="https://github.com/bsalgueiro/legacy-remote/discussions">Tell us how it went</a>.
+    The original iPad (2010) stops at iOS 5, so it can't run it.</p>
   </div>
 </section>
 
@@ -535,6 +547,13 @@
       Mackie MCU or iCON. In Logic's Control Surfaces Setup, give Legacy Remote its own row, so
       it doesn't continue after the hardware's tracks and both can page through the tracks on
       their own. <a href="guide#using-it-alongside-another-controller">How to set it up</a></p>
+    </details>
+    <details>
+      <summary>Is it safe to use?</summary>
+      <p>Legacy Remote only runs on your own network and sends nothing over the internet. It has no
+      password, though: anyone on the same Wi-Fi who knows the address can open the page and
+      control Logic while the bridge is running. Use it on your home or studio network, not on
+      public Wi-Fi, and close the bridge window when you're done.</p>
     </details>
     <details>
       <summary>Do I need an internet connection?</summary>
