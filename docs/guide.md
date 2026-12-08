@@ -38,7 +38,7 @@ Contents:
   | Windows / other PCs | Internet Explorer 10 or any newer browser |
 
   Tested on a range of tablets and phones, Android included. Tried it on your device?
-  [Tell us how it went](https://github.com/bsalgueiro/legacy-remote/discussions). The
+  [Tell me how it went](https://github.com/bsalgueiro/legacy-remote/discussions). The
   original iPad (2010) can't run it: it stops at iOS 5, whose Safari only knows an early draft of
   WebSockets, the live connection the page uses to talk to your Mac. iOS 6 brought the standard
   version.
