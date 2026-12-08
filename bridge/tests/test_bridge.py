@@ -161,3 +161,96 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FakeMenu(object):
+    """Stands in for LogicMenu: Logic's Low Latency mode as a flag."""
+
+    def __init__(self, on=False, allowed=True):
+        self.on = on
+        self.allowed = allowed
+        self.toggles = 0
+
+    def _check(self):
+        if not self.allowed:
+            from legacy_remote.logic_menu import NoPermission
+            raise NoPermission("not allowed assistive access")
+
+    def low_latency(self):
+        self._check()
+        return self.on
+
+    def toggle_low_latency(self):
+        self._check()
+        self.toggles += 1
+        self.on = not self.on
+        return True
+
+
+class LowLatencyTest(unittest.IsolatedAsyncioTestCase):
+    async def start(self, menu):
+        web = os.path.join(os.path.dirname(__file__), "..", "..", "web")
+        self.logs = []
+        self.bridge = Bridge(web, FakePort, log=self.logs.append, logic_menu=menu)
+        self.server = await self.bridge.start("127.0.0.1", 0)
+        self.page = FakePage()
+        await self.page.connect(self.server.sockets[0].getsockname()[1])
+        return (await self.page.receive())[0]
+
+    async def asyncTearDown(self):
+        self.page.close()
+        self.server.close()
+        await self.server.wait_closed()
+        self.bridge.close()
+
+    async def next_led(self):
+        while True:
+            for event in await asyncio.wait_for(self.page.receive(), 2):
+                if event.get("t") == "led" and event.get("name") == "low_latency":
+                    return event
+
+    async def test_button_toggles_logic_and_lights_up(self):
+        menu = FakeMenu(on=False)
+        await self.start(menu)
+        self.page.send({"t": "btn", "name": "low_latency", "down": True})
+        self.page.send({"t": "btn", "name": "low_latency", "down": False})
+        event = await self.next_led()
+        self.assertEqual((event["v"], event["u"], event["ch"]), (1, 0, None))
+        self.assertEqual(menu.toggles, 1)          # the release doesn't toggle again
+        # It never reaches Logic as MIDI
+        self.assertEqual(self.bridge.port.sent[1:], [])
+
+        self.page.send({"t": "btn", "name": "low_latency", "down": True})
+        self.assertEqual((await self.next_led())["v"], 0)
+
+    async def test_new_pages_see_the_current_state(self):
+        await self.start(FakeMenu(on=True))
+        self.bridge.low_latency = True
+        page = FakePage()
+        await page.connect(self.server.sockets[0].getsockname()[1])
+        hello = (await page.receive())[0]
+        page.close()
+        self.assertEqual(hello["units"][0]["leds"].get("low_latency"), 1)
+
+    async def test_without_permission_it_explains_once(self):
+        menu = FakeMenu(allowed=False)
+        await self.start(menu)
+        for _ in range(2):
+            self.page.send({"t": "btn", "name": "low_latency", "down": True})
+            await asyncio.sleep(0.1)
+        self.assertEqual(len([m for m in self.logs if "Accessibility" in m]), 1)
+        self.assertIsNone(self.bridge.low_latency)
+
+    async def test_light_waits_while_logic_is_slow_to_switch(self):
+        menu = FakeMenu(on=False)
+        await self.start(menu)
+        self.bridge.low_latency = False
+        menu.toggle_low_latency = lambda: True       # the click is sent, Logic hasn't switched yet
+        self.page.send({"t": "btn", "name": "low_latency", "down": True})
+        self.assertEqual((await self.next_led())["v"], 1)
+        await self.bridge._check_low_latency()        # Logic still shows it off
+        self.assertTrue(self.bridge.low_latency)      # the light stays on
+        menu.on = True                                # Logic gets there
+        await self.bridge._check_low_latency()
+        self.assertIsNone(self.bridge._expect)
+        self.assertTrue(self.bridge.low_latency)

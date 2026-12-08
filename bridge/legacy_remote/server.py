@@ -10,12 +10,18 @@ import mimetypes
 import os
 
 from . import __version__
+from .logic_menu import NoPermission
 from .mackie import MackieSurface, MODEL_MAIN, MODEL_EXTENDER
 from .websocket import WebSocket, ConnectionClosed, handshake_response
 
 FLUSH_INTERVAL = 0.025   # seconds between batched updates to pages
 SEND_TIMEOUT = 2.0       # drop pages that stop reading
 MAX_HEADER_BYTES = 8192
+LOW_LATENCY_POLL = 2.0   # seconds between checks of Logic's Low Latency mode
+LOW_LATENCY_GRACE = 15.0 # seconds Logic gets to switch the mode after a tap
+LOW_LATENCY_HELP = ("Low Latency button: macOS doesn't let the bridge use Logic's menus. In System "
+                    "Settings → Privacy & Security → Accessibility, allow the app running the bridge "
+                    "(usually Terminal), then try again.")
 
 PLACEHOLDER_PAGE = b"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
@@ -63,9 +69,14 @@ class Unit(object):
 
 
 class Bridge(object):
-    """midi_factory(unit_index, on_message) returns a port with send() and close()."""
+    """midi_factory(unit_index, on_message) returns a port with send() and close().
 
-    def __init__(self, web_dir, midi_factory, log=print, debug=False, extenders=0):
+    logic_menu (optional) reads and toggles Logic's Low Latency Monitoring Mode,
+    which Mackie Control has no button for; see logic_menu.LogicMenu.
+    """
+
+    def __init__(self, web_dir, midi_factory, log=print, debug=False, extenders=0,
+                 logic_menu=None):
         self.web_dir = os.path.abspath(web_dir)
         self.log = log
         self.debug = debug
@@ -75,6 +86,12 @@ class Bridge(object):
         self._midi_factory = midi_factory
         self.loop = None
         self._flusher = None
+        self.menu = logic_menu
+        self.low_latency = None      # True / False, None while unknown
+        self._menu_busy = False
+        self._menu_warned = False
+        self._watcher = None
+        self._expect = None          # (state, deadline) after a tap, until Logic shows it
 
     @property
     def surface(self):
@@ -94,11 +111,15 @@ class Bridge(object):
             # ask, so it sends every fader position (the master included) again.
             unit.port.send(unit.surface.refresh_request())
         self._flusher = self.loop.create_task(self._flush_loop())
+        if self.menu:
+            self._watcher = self.loop.create_task(self._watch_low_latency())
         return await asyncio.start_server(self._handle, host, port)
 
     def close(self):
         if self._flusher:
             self._flusher.cancel()
+        if self._watcher:
+            self._watcher.cancel()
         for unit in self.units:
             if unit.port:
                 unit.port.close()
@@ -134,10 +155,69 @@ class Bridge(object):
         units = []
         for unit in self.units:
             snap = unit.surface.snapshot()
-            units.append({"faders": snap["faders"], "leds": snap["leds"], "lcd": snap["lcd"],
+            units.append({"faders": snap["faders"], "leds": dict(snap["leds"]), "lcd": snap["lcd"],
                           "vpots": snap["vpots"], "meters": snap["meters"]})
+        if self.low_latency:
+            units[0]["leds"]["low_latency"] = 1
         return {"t": "state", "logic": main["logic"], "tc": main["tc"], "assign": main["assign"],
                 "units": units, "version": __version__}
+
+    # ----- Low Latency Monitoring Mode (through Logic's menus) -----
+
+    async def _menu_call(self, fn):
+        """Run a blocking LogicMenu call in a thread; None if it can't tell."""
+        try:
+            state = await self.loop.run_in_executor(None, fn)
+        except NoPermission:
+            if not self._menu_warned:
+                self._menu_warned = True
+                self.log(LOW_LATENCY_HELP)
+            return None
+        self._menu_warned = False
+        return state
+
+    def _set_low_latency(self, state):
+        if state is None or state == self.low_latency:
+            return
+        self.low_latency = state
+        self._queue({"t": "led", "u": 0, "name": "low_latency", "ch": None, "v": 1 if state else 0})
+
+    async def _toggle_low_latency(self):
+        if self._menu_busy:
+            return
+        self._menu_busy = True
+        try:
+            before = self.low_latency
+            if before is None:
+                before = await self._menu_call(self.menu.low_latency)
+                if before is None:
+                    return
+                self.low_latency = before
+            # Logic can take several seconds to switch: show the change right away,
+            # and let the watcher confirm it.
+            self._set_low_latency(not before)
+            if await self._menu_call(self.menu.toggle_low_latency):
+                self._expect = (not before, self.loop.time() + LOW_LATENCY_GRACE)
+            else:
+                self._set_low_latency(before)      # the click didn't go through
+        finally:
+            self._menu_busy = False
+
+    async def _check_low_latency(self):
+        state = await self._menu_call(self.menu.low_latency)
+        if self._expect:
+            wanted, deadline = self._expect
+            if state != wanted and self.loop.time() < deadline:
+                return                  # Logic is still switching
+            self._expect = None
+        self._set_low_latency(state)
+
+    async def _watch_low_latency(self):
+        """Follow changes made in Logic itself, while a page is connected."""
+        while True:
+            await asyncio.sleep(LOW_LATENCY_POLL)
+            if self.clients and not self._menu_busy and not self._menu_warned:
+                await self._check_low_latency()
 
     # ----- updates to pages -----
 
@@ -239,6 +319,10 @@ class Bridge(object):
             if event.get("t") == "log":
                 # Errors reported by the page: old browsers have no console we can see.
                 self.log("Page %s reports: %s" % (client.address, str(event.get("msg"))[:500]))
+                continue
+            if event.get("t") == "btn" and event.get("name") == "low_latency":
+                if event.get("down") and self.menu:
+                    self.loop.create_task(self._toggle_low_latency())
                 continue
             unit = event.get("u", 0)
             if not isinstance(unit, int) or not 0 <= unit < len(self.units):

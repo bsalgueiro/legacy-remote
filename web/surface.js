@@ -51,7 +51,9 @@
     { name: 'play', icon: 'i-play' },
     { name: 'record', icon: 'i-rec' },
     { name: 'cycle', label: 'Cycle' },
-    { name: 'click', label: 'Click' }
+    { name: 'click', label: 'Click' },
+    // Not a Mackie Control button: the bridge toggles it in Logic's Record menu.
+    { name: 'low_latency', label: 'Low Lat', wrap: true }
   ];
 
   // null = a gap between groups
@@ -1079,7 +1081,20 @@
     }
     for (i = 0; i < tb.length; i++) {
       place(tb[i], tx + i * bw + 2, ty + 5, bw - 4, barH - 10);
-      tb[i].style.lineHeight = (barH - 12) + 'px';
+      // A long label goes on two lines when it doesn't fit on one (phones): split it
+      // at the space ourselves, so it's always exactly two lines, centred.
+      var wrap = false;
+      if (TRANSPORT[i].wrap) {
+        setText(tb[i], TRANSPORT[i].label);
+        wrap = tb[i].scrollWidth > tb[i].clientWidth;
+        if (wrap) {
+          var words = TRANSPORT[i].label.split(' ');
+          setText(tb[i], words[0]);
+          tb[i].appendChild(document.createElement('br'));
+          tb[i].appendChild(document.createTextNode(words.slice(1).join(' ')));
+        }
+      }
+      tb[i].style.lineHeight = (wrap ? (barH - 12) / 2 : barH - 12) + 'px';
     }
     ui.top.style.height = topH + 'px';
     ui.status.style.lineHeight = barH + 'px';

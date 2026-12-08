@@ -89,7 +89,12 @@ def main(argv=None):
             name = args.name if index == 0 else "%s XT %d" % (args.name, index)
             return VirtualPort(name, on_message)
 
-    bridge = Bridge(args.web, factory, debug=args.debug, extenders=args.extenders)
+    menu = None
+    if sys.platform == "darwin" and not args.no_midi:
+        from .logic_menu import LogicMenu
+        menu = LogicMenu()
+    bridge = Bridge(args.web, factory, debug=args.debug, extenders=args.extenders,
+                    logic_menu=menu)
 
     async def run():
         server = await bridge.start(args.host, args.port)

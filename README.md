@@ -30,7 +30,7 @@ Old device (browser)  ⇄  Wi-Fi  ⇄  Bridge on your Mac  ⇄  virtual MIDI  �
 - Swipe across the track names to scroll through the strips; master fader always visible
 - Only strips with a track in Logic are shown: the unused ones at the end are hidden
 - Bank / channel navigation
-- Transport: go to beginning, rewind, fast-forward, stop, play, record, cycle, click
+- Transport: go to beginning, rewind, fast-forward, stop, play, record, cycle, click, Low Latency Monitoring Mode
 - dB scale beside the faders
 - Timecode / bar display
 - Several devices connected at once, kept in sync

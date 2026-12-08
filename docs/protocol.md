@@ -14,6 +14,7 @@ One JSON object per message (an array of objects is also accepted).
 |---|---|
 | `{"t":"btn","name":"play","down":true}` | Global button pressed / released (`down:false`) |
 | `{"t":"btn","u":1,"name":"mute","ch":0,"down":true}` | Strip button; `name` is `rec`, `solo`, `mute`, `select` or `vpot` |
+| `{"t":"btn","name":"low_latency","down":true}` | Not Mackie Control: the bridge toggles Low Latency Monitoring Mode in Logic's Record menu (macOS UI scripting) and reports its state as the `low_latency` LED |
 | `{"t":"touch","u":1,"ch":0,"down":true}` | Finger on / off a fader; master = `u` 0, `ch` 8. Send before moving. |
 | `{"t":"fader","u":1,"ch":0,"v":12000}` | Fader position, 0–16383 |
 | `{"t":"vpot","u":1,"ch":0,"d":1}` | Turn a V-Pot; `d` is steps, negative = left (max ±15) |

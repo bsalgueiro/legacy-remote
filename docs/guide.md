@@ -175,9 +175,17 @@ for longer faders.
 | ● | Record |
 | Cycle | Cycle (loop) on or off |
 | Click | Metronome on or off |
+| Low Lat | Low Latency Monitoring Mode on or off (see below) |
 
 Buttons light up to match Logic. A blinking button means Logic is waiting for something, for
 example record armed.
+
+**Low Lat** isn't part of Mackie Control, so the bridge switches it in Logic's **Record** menu
+for you, and lights the button while it's on (also when you switch it in Logic itself). For this,
+macOS has to allow the app running the bridge, usually **Terminal**, to control your Mac: the
+first time you tap the button, macOS asks. If nothing happens, open **System Settings → Privacy &
+Security → Accessibility**, turn on **Terminal**, and tap the button again. It works with Logic
+set to English.
 
 ### Channel strips
 
