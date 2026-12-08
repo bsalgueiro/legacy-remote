@@ -935,7 +935,8 @@
 
   function layoutStrip(s, SW, SH, d) {
     var master = s.g === null;
-    var top = master ? d.p + d.nameH + 10 : d.faderTop;
+    // The master fader lines up with the strip faders (same length), so it doesn't dominate
+    var top = d.faderTop;
     place(s.root, master ? 0 : s.g * SW, 0, SW, SH);
     place(s.name, 2, d.p, SW - 4, d.nameH);
     s.name.style.fontSize = d.fontPx + 'px';
@@ -946,9 +947,9 @@
       s.value.style.lineHeight = d.nameH + 'px';
       place(s.grip, d.p + 2, d.gripTop, SW - 2 * d.p - 4, d.gripH);
       place(s.vpot, (SW - d.knob) / 2, d.knobTop, d.knob, d.knob);
-      var btnW = (SW - 3 * d.p) / 2;
+      var btnW = (SW - (d.btnCols + 1) * d.p) / d.btnCols;
       for (var i = 0; i < s.buttons.length; i++) {
-        var col = i % 2, row = (i - col) / 2;
+        var col = i % d.btnCols, row = (i - col) / d.btnCols;
         place(s.buttons[i], d.p + col * (btnW + d.p), d.btnTop + row * (d.btnH + d.p), btnW, d.btnH);
         s.buttons[i].style.lineHeight = (d.btnH - 2) + 'px';
         // Narrow strips (phones): short labels, so they aren't cut off
@@ -1086,9 +1087,13 @@
     d.gripH = 10;
     d.gripTop = d.p + d.nameH * 2 + 3;
     d.knobTop = d.gripTop + d.gripH + 6;
-    d.btnH = Math.round(clamp(SH * 0.06, 22, 40));
+    // Strip buttons: a 2 x 2 block, or one column on narrow strips (phones held
+    // upright), where side by side they'd be too small to hit. The fader gets shorter.
+    d.btnCols = (SW - 3 * d.p) / 2 < 30 ? 1 : 2;
+    var btnRows = STRIP_BUTTONS.length / d.btnCols;
+    d.btnH = d.btnCols === 1 ? Math.round(clamp(SH * 0.05, 28, 36)) : Math.round(clamp(SH * 0.06, 22, 40));
     d.btnTop = d.knobTop + d.knob + 8;
-    d.faderTop = d.btnTop + 2 * d.btnH + d.p + 10;
+    d.faderTop = d.btnTop + btnRows * d.btnH + (btnRows - 1) * d.p + 10;
     d.capH = Math.round(clamp(SH * 0.07, 24, 44));
     d.capW = Math.round(Math.min(SW * 0.62, 60));
     d.bottomEdge = SH - d.p - 2;

@@ -43,3 +43,13 @@ python3 -m unittest discover -s tests -t .
 | `legacy_remote/__main__.py` | Command line entry point |
 
 The messages between the page and the bridge are described in [docs/protocol.md](../docs/protocol.md).
+
+## Making a release
+
+1. Set the version in `legacy_remote/__init__.py`.
+2. Run `tools/make_release.sh`: it builds `dist/Legacy-Remote.zip` with only what's needed to run
+   (no tests or tools), in a **Legacy Remote** folder.
+3. Publish it: `gh release create v0.1.0 dist/Legacy-Remote.zip --title "Legacy Remote 0.1.0"`.
+
+Keep the file name `Legacy-Remote.zip`: the download links in the README, guide and webpage point to
+`releases/latest/download/Legacy-Remote.zip`, which always serves the newest release.

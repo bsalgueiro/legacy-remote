@@ -2,11 +2,17 @@
 
 ![Legacy Remote on an iPad](docs/images/ipad-landscape.png)
 
-**Turn an old iPad, tablet or PC into a wireless controller for Logic Pro.**
+**Turn an old iPad, tablet or PC into a wireless controller for Logic Pro, right in its web browser. Nothing to install on the device.**
 
-Apple's Logic Remote needs a current version of iPadOS, so older iPads (like the iPad mini 1) and other devices can't use it. Legacy Remote runs in the device's web browser instead: if it has a browser and can join your Wi-Fi, it can be a control surface.
+Apple's Logic Remote needs a current version of iPadOS, so older iPads (like the iPad mini 1) and other devices can't use it. Legacy Remote is a web page instead: a small program on your Mac serves it, and the device opens it in its browser. If it has a browser and can join your Wi-Fi, it can be a control surface.
 
-> Status: early development — first working version, not yet tested on real old devices.
+## ⬇ Download
+
+**[Download Legacy Remote for Mac](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip)** (ZIP, about 400 KB) · [all releases](https://github.com/bsalgueiro/legacy-remote/releases) · [setup guide](docs/guide.md)
+
+Unzip it, double-click **Start Legacy Remote.command**, and open the address it shows on your device.
+
+> Status: early development. Working with Logic Pro on an iPad mini 1 (iOS 9).
 
 ## How it works
 
@@ -50,7 +56,7 @@ Even older devices (iPad 1, iOS 5 and earlier) may be supported later through a 
 The full step-by-step guide, with how to use every control and troubleshooting, is in
 **[docs/guide.md](docs/guide.md)**. The short version:
 
-1. **Start the bridge:** double-click `Start Legacy Remote.command`. The window shows the address to open on your device.
+1. **[Download](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip) and unzip it**, then **start the bridge:** double-click `Start Legacy Remote.command`. The window shows the address to open on your device.
    The first time, macOS may ask whether to allow incoming connections: click **Allow**.
 2. **Connect Logic** (once): Logic usually detects the ports by itself: **Legacy Remote** as a Mackie Control
    and **Legacy Remote XT 1–7** as Mackie Control Extenders.

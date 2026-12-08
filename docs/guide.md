@@ -3,8 +3,9 @@
 ![Legacy Remote on an iPad: channel strips with faders, knobs and buttons, transport at the top](images/ipad-landscape.png)
 
 Legacy Remote turns an old iPad, an Android tablet, a phone or a PC into a wireless controller for
-Logic Pro. You run a small program, the **bridge**, on your Mac; any device on the same Wi-Fi
-opens the control page in its web browser. Nothing is installed on the device.
+Logic Pro, **right in the device's web browser**. Nothing is installed on the device: you run a
+small program, the **bridge**, on your Mac, and the device opens the control page it serves, like
+any website.
 
 ```
 Device (browser)  ⇄  Wi-Fi  ⇄  Bridge on your Mac  ⇄  virtual MIDI  ⇄  Logic Pro
@@ -35,8 +36,12 @@ Contents:
 
 ## 1. Get Legacy Remote
 
-On the Mac, download the project from GitHub (**Code → Download ZIP**) and unzip it somewhere
-you'll keep it, for example in Documents. Or, if you use git:
+On the Mac, **[download Legacy Remote](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip)** (a ZIP of about 400 KB).
+Double-click it to unzip, and move the **Legacy Remote** folder somewhere you'll keep it, for
+example Documents.
+
+Older versions are on the [releases page](https://github.com/bsalgueiro/legacy-remote/releases).
+If you use git, you can also clone the project instead:
 
 ```bash
 git clone https://github.com/bsalgueiro/legacy-remote.git
@@ -116,8 +121,9 @@ The screenshot at the top of this guide shows the whole surface:
 - **Channel strips:** one per Logic track, with the master fader fixed on the right.
 - **Bottom bar:** navigation and mode buttons. On narrow screens they take two rows.
 
-On a phone held upright, the transport and bottom buttons get extra rows and the strip buttons
-shorten to **R**, **S**, **M** and **Sel**. Turn the phone sideways for the full layout.
+On a phone held upright, the transport and bottom buttons get extra rows, and each strip's
+REC / SOLO / MUTE / SEL buttons stack in a column so they're easy to hit. Turn the phone sideways
+for longer faders.
 
 <p>
   <img src="images/phone-portrait.png" alt="Legacy Remote on a phone held upright" width="240">
