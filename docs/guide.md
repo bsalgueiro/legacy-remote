@@ -37,9 +37,11 @@ Contents:
   | Android | 4.4 and later |
   | Windows / other PCs | Internet Explorer 10 or any newer browser |
 
-  Tested on a range of tablets and phones, Android included. If you try another device, please
-  [tell us how it went](https://github.com/bsalgueiro/legacy-remote/discussions). The
-  original iPad (2010) stops at iOS 5, so it can't run it.
+  Tested on a range of tablets and phones, Android included. Tried it on your device?
+  [Tell us how it went](https://github.com/bsalgueiro/legacy-remote/discussions). The
+  original iPad (2010) can't run it: it stops at iOS 5, whose Safari only knows an early draft of
+  WebSockets, the live connection the page uses to talk to your Mac. iOS 6 brought the standard
+  version.
 
 ## 1. Get Legacy Remote
 
