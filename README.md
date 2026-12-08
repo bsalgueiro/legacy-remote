@@ -44,7 +44,7 @@ Old device (browser)  ⇄  Wi-Fi  ⇄  Bridge on your Mac  ⇄  virtual MIDI  �
 | Windows / other PCs | IE10 or any newer browser |
 
 Tested on a range of tablets and phones, Android included. Tried it on your device? [Tell me how it went](https://github.com/bsalgueiro/legacy-remote/discussions).
-Older devices (iPad 1, iOS 5 and earlier) can't run it yet: their Safari only knows an early draft of WebSockets, the live connection between the page and the bridge, and the bridge speaks the standard version that came with iOS 6. They may be supported later through a fallback connection mode.
+It works from iOS 6, Android 4.4 and Internet Explorer 10 because those were the first versions with standard WebSockets, the live connection between the page and the bridge. That's why the original iPad, which stops at iOS 5, can't run it yet; older devices may be supported later through a fallback connection mode.
 
 **Security:** the bridge has no password. Anyone on the same network who knows the address can control Logic while it runs, so use it on your own home or studio network, not on public Wi-Fi.
 
