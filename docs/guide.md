@@ -42,7 +42,7 @@ Contents:
   original iPad, which stops at iOS 5, can't run it.
 
   Tested on a range of tablets and phones, Android included. Tried it on your device?
-  [Tell me how it went](https://github.com/bsalgueiro/legacy-remote/discussions).
+  [Tell me how it went](https://github.com/bsalgueiro/legacy-remote/discussions/1).
 
 ## 1. Get Legacy Remote
 
