@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>document.documentElement.className += ' js';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Legacy Remote: turn an old iPad into a wireless controller for Logic Pro</title>
 <meta name="description" content="Free, open-source control surface for Logic Pro that runs in the web browser of old iPads, Android tablets, phones and PCs. No app to install.">
@@ -156,6 +157,165 @@
     .mac { padding: 28px 14px 14px; }
     .arrow { display: block; text-align: center; padding: 6px 0; -webkit-transform: rotate(90deg); transform: rotate(90deg); }
   }
+  /* ---------- motion and effects ----------
+     Everything below is decoration: without JavaScript, or with reduced motion,
+     the page looks the same minus the movement. */
+  body { overflow-x: hidden; }
+
+  /* sticky top bar that frosts once you scroll */
+  .nav { position: -webkit-sticky; position: sticky; top: 0; z-index: 10;
+         -webkit-transition: background .3s, box-shadow .3s; transition: background .3s, box-shadow .3s; }
+  .nav.scrolled { background: rgba(16, 17, 20, 0.78); box-shadow: 0 1px 0 #1f2226;
+                  -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
+  .nav a.link { -webkit-transition: color .2s; transition: color .2s; }
+  .nav a.link:hover { color: #fff; text-decoration: none; }
+  .brand img { -webkit-transition: transform .4s; transition: transform .4s; }
+  .brand:hover { text-decoration: none; }
+  .brand:hover img { -webkit-transform: rotate(-8deg) scale(1.08); transform: rotate(-8deg) scale(1.08); }
+
+  /* hero: drifting stage light behind the tablet */
+  .hero { position: relative; }
+  .hero:before {
+    content: ""; position: absolute; z-index: -1; left: 50%; top: -120px;
+    width: 1100px; height: 760px; margin-left: -550px; pointer-events: none;
+    background:
+      radial-gradient(closest-side, rgba(255, 154, 46, 0.20), transparent 70%) 18% 40% / 520px 520px no-repeat,
+      radial-gradient(closest-side, rgba(103, 193, 255, 0.18), transparent 70%) 82% 30% / 560px 560px no-repeat,
+      radial-gradient(closest-side, rgba(62, 196, 109, 0.12), transparent 70%) 50% 80% / 600px 420px no-repeat;
+    -webkit-filter: blur(20px); filter: blur(20px);
+    -webkit-animation: drift 16s ease-in-out infinite alternate; animation: drift 16s ease-in-out infinite alternate;
+  }
+  @-webkit-keyframes drift { to { -webkit-transform: translate3d(0, 30px, 0) scale(1.08) rotate(4deg); } }
+  @keyframes drift { to { transform: translate3d(0, 30px, 0) scale(1.08) rotate(4deg); } }
+
+  /* the tablet rises into place, tilts with the mouse and catches a light sweep */
+  .stage { -webkit-perspective: 1400px; perspective: 1400px; }
+  .tablet { position: relative; overflow: hidden;
+            -webkit-transition: transform .25s ease-out, box-shadow .25s; transition: transform .25s ease-out, box-shadow .25s; }
+  .tablet:after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; pointer-events: none;
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.10), transparent);
+    -webkit-transform: skewX(-18deg); transform: skewX(-18deg);
+  }
+
+  /* "Logic controller" in a slowly moving warm gradient */
+  @supports ((-webkit-background-clip: text) or (background-clip: text)) {
+    .hero h1 em {
+      background: linear-gradient(90deg, #ff9a2e, #ffd27a, #ff6a3d, #ff9a2e);
+      background-size: 300% 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      -webkit-animation: shimmer 8s linear infinite; animation: shimmer 8s linear infinite;
+    }
+  }
+  @-webkit-keyframes shimmer { to { background-position: 300% 0; } }
+  @keyframes shimmer { to { background-position: 300% 0; } }
+
+  /* buttons lift; the download button glows and gets a shine */
+  .buttons a { position: relative; overflow: hidden;
+               -webkit-transition: transform .2s, box-shadow .2s, background .2s, opacity .2s;
+               transition: transform .2s, box-shadow .2s, background .2s, opacity .2s; }
+  .buttons a:hover { opacity: 1; -webkit-transform: translateY(-2px); transform: translateY(-2px); }
+  .primary { box-shadow: 0 6px 24px rgba(62, 196, 109, 0.25); }
+  .primary:hover { box-shadow: 0 10px 34px rgba(62, 196, 109, 0.45); }
+  .secondary:hover { background: #33373d; }
+  .primary:after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: -80%; width: 50%;
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+    -webkit-transform: skewX(-20deg); transform: skewX(-20deg);
+  }
+  .primary:hover:after { -webkit-transition: left .7s; transition: left .7s; left: 130%; }
+
+  /* feature cards: lift, and a soft light that follows the pointer */
+  .card div { position: relative; overflow: hidden;
+              -webkit-transition: transform .25s, border-color .25s, box-shadow .25s;
+              transition: transform .25s, border-color .25s, box-shadow .25s; }
+  .card div:before {
+    content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: 0; pointer-events: none;
+    background: radial-gradient(320px circle at var(--x, 50%) var(--y, 0%), rgba(103, 193, 255, 0.14), transparent 60%);
+    -webkit-transition: opacity .3s; transition: opacity .3s;
+  }
+  .card div:hover { -webkit-transform: translateY(-4px); transform: translateY(-4px);
+                    border-color: #33465a; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35); }
+  .card div:hover:before { opacity: 1; }
+  .card h3, .card p { position: relative; }
+
+  /* how it works: signals travel both ways along the links */
+  .wire { display: block; position: relative; width: 56px; height: 2px; border-radius: 1px;
+          background: linear-gradient(90deg, #1f4566, #67c1ff, #1f4566); }
+  .wire i { position: absolute; top: -3px; left: 0; width: 8px; height: 8px; border-radius: 4px;
+            background: #8fd3ff; box-shadow: 0 0 10px #67c1ff;
+            -webkit-animation: along 2.2s ease-in-out infinite; animation: along 2.2s ease-in-out infinite; }
+  .wire i + i { background: #ffb766; box-shadow: 0 0 10px #ff9a2e;
+                -webkit-animation-name: back; animation-name: back; -webkit-animation-delay: 1.1s; animation-delay: 1.1s; }
+  @-webkit-keyframes along { 0% { left: 0; opacity: 0; } 15%, 85% { opacity: 1; } 100% { left: 48px; opacity: 0; } }
+  @keyframes along { 0% { left: 0; opacity: 0; } 15%, 85% { opacity: 1; } 100% { left: 48px; opacity: 0; } }
+  @-webkit-keyframes back { 0% { left: 48px; opacity: 0; } 15%, 85% { opacity: 1; } 100% { left: 0; opacity: 0; } }
+  @keyframes back { 0% { left: 48px; opacity: 0; } 15%, 85% { opacity: 1; } 100% { left: 0; opacity: 0; } }
+  .box.app { box-shadow: 0 0 0 rgba(62, 196, 109, 0);
+             -webkit-animation: pulse 3s ease-in-out infinite; animation: pulse 3s ease-in-out infinite; }
+  @-webkit-keyframes pulse { 50% { box-shadow: 0 0 24px rgba(62, 196, 109, 0.35); } }
+  @keyframes pulse { 50% { box-shadow: 0 0 24px rgba(62, 196, 109, 0.35); } }
+
+  /* the phones float gently */
+  .shots .phone { -webkit-animation: float 7s ease-in-out infinite; animation: float 7s ease-in-out infinite;
+                  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45); }
+  .shots figure + figure .phone { -webkit-animation-delay: -3.5s; animation-delay: -3.5s; }
+  @-webkit-keyframes float { 50% { -webkit-transform: translateY(-10px); } }
+  @keyframes float { 50% { transform: translateY(-10px); } }
+
+  /* FAQ and table rows light up on hover */
+  summary { -webkit-transition: color .2s; transition: color .2s; }
+  summary:hover { color: #ff9a2e; }
+  tr { -webkit-transition: background .2s; transition: background .2s; }
+  tr:hover td { background: rgba(103, 193, 255, 0.04); }
+
+  /* things slide in as you scroll to them (only when JavaScript runs) */
+  .js .reveal { opacity: 0; -webkit-transform: translateY(26px); transform: translateY(26px);
+                -webkit-transition: opacity .8s ease, transform .8s cubic-bezier(.2, .7, .2, 1);
+                transition: opacity .8s ease, transform .8s cubic-bezier(.2, .7, .2, 1); }
+  .js .reveal.in { opacity: 1; -webkit-transform: none; transform: none; }
+  .js ol.steps li.reveal:before { -webkit-transform: scale(.4); transform: scale(.4);
+                                  -webkit-transition: transform .6s cubic-bezier(.3, 1.6, .5, 1) .2s;
+                                  transition: transform .6s cubic-bezier(.3, 1.6, .5, 1) .2s; }
+  .js ol.steps li.reveal.in:before { -webkit-transform: none; transform: none; }
+
+  /* hero entrance */
+  .js .hero .stage, .js .hero h1, .js .hero .lede, .js .hero .buttons, .js .hero .kicker, .js .hero .note {
+    -webkit-animation: rise 1s cubic-bezier(.2, .7, .2, 1) both; animation: rise 1s cubic-bezier(.2, .7, .2, 1) both;
+  }
+  .js .hero .stage { -webkit-animation-name: tabletIn; animation-name: tabletIn; -webkit-animation-duration: 1.3s; animation-duration: 1.3s; }
+  .js .hero h1 { -webkit-animation-delay: .25s; animation-delay: .25s; }
+  .js .hero .lede { -webkit-animation-delay: .4s; animation-delay: .4s; }
+  .js .hero .buttons { -webkit-animation-delay: .55s; animation-delay: .55s; }
+  .js .hero .kicker { -webkit-animation-delay: .7s; animation-delay: .7s; }
+  .js .hero .note { -webkit-animation-delay: .8s; animation-delay: .8s; }
+  .js .tablet:after { -webkit-animation: sweep 1.6s ease-in-out 1.1s both; animation: sweep 1.6s ease-in-out 1.1s both; }
+  @-webkit-keyframes rise { from { opacity: 0; -webkit-transform: translateY(22px); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(22px); } }
+  @-webkit-keyframes tabletIn { from { opacity: 0; -webkit-transform: translateY(60px) rotateX(18deg) scale(.94); } }
+  @keyframes tabletIn { from { opacity: 0; transform: translateY(60px) rotateX(18deg) scale(.94); } }
+  @-webkit-keyframes sweep { to { left: 130%; } }
+  @keyframes sweep { to { left: 130%; } }
+
+  @media (max-width: 600px) {
+    .hero:before { width: 700px; margin-left: -350px; top: -60px; }
+    .arrow { -webkit-transform: none; transform: none; padding: 10px 0; }
+    .wire { width: 2px; height: 40px; margin: 0 auto;
+            background: linear-gradient(180deg, #1f4566, #67c1ff, #1f4566); }
+    .wire i { top: 0; left: -3px; -webkit-animation-name: down; animation-name: down; }
+    .wire i + i { -webkit-animation-name: up; animation-name: up; }
+  }
+  @-webkit-keyframes down { 0% { top: 0; opacity: 0; } 15%, 85% { opacity: 1; } 100% { top: 32px; opacity: 0; } }
+  @keyframes down { 0% { top: 0; opacity: 0; } 15%, 85% { opacity: 1; } 100% { top: 32px; opacity: 0; } }
+  @-webkit-keyframes up { 0% { top: 32px; opacity: 0; } 15%, 85% { opacity: 1; } 100% { top: 0; opacity: 0; } }
+  @keyframes up { 0% { top: 32px; opacity: 0; } 15%, 85% { opacity: 1; } 100% { top: 0; opacity: 0; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *:before, *:after { -webkit-animation: none !important; animation: none !important;
+                           -webkit-transition: none !important; transition: none !important; }
+    .js .reveal { opacity: 1; -webkit-transform: none; transform: none; }
+    .wire i { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -172,10 +332,10 @@
 
 <header class="hero">
   <div class="wrap">
-    <div class="tablet">
+    <div class="stage"><div class="tablet">
       <img src="images/ipad-landscape.png" width="1024" height="768"
            alt="Legacy Remote on an iPad: channel strips with faders, knobs and mute/solo buttons, transport at the top">
-    </div>
+    </div></div>
     <h1>Your old device is a <em>Logic controller</em> too.</h1>
     <p class="lede">
       Open a web page on your old iPad, Android tablet, phone or PC and it becomes a wireless
@@ -250,12 +410,12 @@
       <div class="frame-label">Your Wi-Fi</div>
       <div class="flow">
         <div class="box"><b>Your device</b><span>web browser</span></div>
-        <div class="arrow">⇄</div>
+        <div class="arrow" aria-label="both ways"><span class="wire"><i></i><i></i></span></div>
         <div class="frame mac">
           <div class="frame-label">Your Mac</div>
           <div class="flow">
             <div class="box app"><b>Legacy Remote app</b></div>
-            <div class="arrow">⇄</div>
+            <div class="arrow" aria-label="both ways"><span class="wire"><i></i><i></i></span></div>
             <div class="box"><b>Logic Pro</b></div>
           </div>
         </div>
@@ -363,5 +523,68 @@
   </div>
 </footer>
 
+<script>
+(function () {
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Frost the top bar once the page scrolls.
+  var nav = document.querySelector('.nav');
+  function onScroll() {
+    nav.className = nav.className.replace(/ scrolled/g, '') + (window.pageYOffset > 8 ? ' scrolled' : '');
+  }
+  window.addEventListener('scroll', onScroll);
+  onScroll();
+
+  // Slide things in as they come into view, one after another within a group.
+  var groups = ['section h2', 'section .lede', '.grid', '.flow', '.shots', 'table', 'ol.steps', '#start .buttons', 'details'];
+  var items = [];
+  groups.forEach(function (sel) {
+    [].forEach.call(document.querySelectorAll(sel), function (e) {
+      if (e.closest('.hero')) return;
+      var kids = e.matches('.grid, .shots, ol.steps') ? e.children : [e];
+      [].forEach.call(kids, function (k, i) {
+        k.classList.add('reveal');
+        k.style.transitionDelay = (i * 0.09) + 's';
+        items.push(k);
+      });
+    });
+  });
+  if (!('IntersectionObserver' in window) || reduce) {
+    items.forEach(function (k) { k.classList.add('in'); });
+  } else {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, { rootMargin: '0px 0px -8% 0px' });
+    items.forEach(function (k) { io.observe(k); });
+  }
+
+  if (reduce || !window.matchMedia('(hover: hover)').matches) return;
+
+  // Tilt the hero tablet a little toward the pointer.
+  var hero = document.querySelector('.hero'), tablet = document.querySelector('.tablet');
+  hero.addEventListener('mousemove', function (ev) {
+    var r = tablet.getBoundingClientRect();
+    var x = (ev.clientX - (r.left + r.width / 2)) / r.width;
+    var y = (ev.clientY - (r.top + r.height / 2)) / r.height;
+    tablet.style.transform = 'rotateY(' + (x * 6).toFixed(2) + 'deg) rotateX(' + (-y * 6).toFixed(2) + 'deg)';
+    tablet.style.boxShadow = (-x * 30).toFixed(0) + 'px ' + (40 - y * 20).toFixed(0) + 'px 90px rgba(0,0,0,.55)';
+  });
+  hero.addEventListener('mouseleave', function () {
+    tablet.style.transform = '';
+    tablet.style.boxShadow = '';
+  });
+
+  // Light on the feature cards follows the pointer.
+  [].forEach.call(document.querySelectorAll('.card > div'), function (c) {
+    c.addEventListener('mousemove', function (ev) {
+      var r = c.getBoundingClientRect();
+      c.style.setProperty('--x', (ev.clientX - r.left) + 'px');
+      c.style.setProperty('--y', (ev.clientY - r.top) + 'px');
+    });
+  });
+})();
+</script>
 </body>
 </html>
