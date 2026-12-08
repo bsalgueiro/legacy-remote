@@ -238,10 +238,11 @@ Tap **EQ** twice: the first tap shows one EQ setting for every track, the second
 track's Channel EQ. The page then shows the EQ as a graph, like Logic's own:
 
 - **Drag a point** to change that band: left and right for frequency, up and down for gain.
+  On the low and high cut, up and down changes Q (the bump at the cutoff), like in Logic.
   Moving a band that is off turns it on.
 - **Tap a point** to select it. The bar below shows its values, with **On/Off**, **Q −** and
   **Q +**, and **Slope** for the low and high cut.
-- **Double-tap a point** to set its gain back to 0 dB.
+- **Double-tap a point** to set its gain back to 0 dB (on a cut: Q back to 0.71, no bump).
 - **Knobs** shows the usual strips, with each EQ setting on a knob. **EQ graph** (in the Master
   column) brings the graph back.
 - Tap **Pan** (or another mode) to go back to your tracks.

@@ -532,12 +532,30 @@
       return (0.5 - y / view.h) * 2 * G_RANGE / 0.9;
     }
 
+    // Cuts have no gain: like in Logic, their point sits at the resonance their Q
+    // gives (Q 0.71 = flat, on the 0 dB line) and moving it up or down changes Q.
+    var FLAT_Q = 0.71;
+    var CUT_Q = [0.1, 10];
+
+    function cutQToDb(q) {
+      return 20 * Math.log(q / FLAT_Q) / Math.LN10;
+    }
+
+    function dbToCutQ(db) {
+      return clamp(FLAT_Q * Math.pow(10, db / 20), CUT_Q[0], CUT_Q[1]);
+    }
+
     function bandPoint(b) {
       var f = shown(b.p.f);
       if (f === null) {
         return null;
       }
-      var g = b.p.g ? shown(b.p.g) : 0;
+      var g = 0;
+      if (b.p.g) {
+        g = shown(b.p.g);
+      } else if (b.p.q && shown(b.p.q) !== null) {
+        g = cutQToDb(shown(b.p.q));
+      }
       return { x: fToX(f), y: gToY(g === null ? 0 : g) };
     }
 
@@ -573,8 +591,13 @@
           view.selected = band;
           dragging[band.id] = true;
           var t = now();
-          if (view.lastTap.band === band && t - view.lastTap.time < 350 && band.p.g) {
-            setTarget(band.p.g, 0);    // double tap: back to 0 dB
+          if (view.lastTap.band === band && t - view.lastTap.time < 350) {
+            // double tap: back to 0 dB, or a flat cut
+            if (band.p.g) {
+              setTarget(band.p.g, 0);
+            } else if (band.p.q) {
+              setTarget(band.p.q, FLAT_Q);
+            }
           }
           view.lastTap = { band: band, time: t };
           if (!bandOn(band)) {
@@ -589,8 +612,11 @@
           x = x - rect.left + dx;
           y = y - rect.top + dy;
           setTarget(band.p.f, xToF(clamp(x, 0, view.w)));
+          var g = yToG(clamp(y, 0, view.h));
           if (band.p.g) {
-            setTarget(band.p.g, Math.round(yToG(clamp(y, 0, view.h)) * 10) / 10);
+            setTarget(band.p.g, Math.round(g * 10) / 10);
+          } else if (band.p.q) {
+            setTarget(band.p.q, dbToCutQ(g));
           }
         },
         end: function () {
