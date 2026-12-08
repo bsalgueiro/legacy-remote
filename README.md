@@ -47,7 +47,7 @@ It works from iOS 6, Android 4.4 and Internet Explorer 10 because those were the
 
 Tested on a range of tablets and phones, Android included. Tried it on your device? [Tell me how it went](https://github.com/bsalgueiro/legacy-remote/discussions/1).
 
-**Security:** the bridge has no password. Anyone on the same network who knows the address can control Logic while it runs, so use it on your own home or studio network, not on public Wi-Fi.
+**Security:** each new device has to type a short pairing code, shown in the bridge window, once. After that it stays paired. The bridge only accepts devices on your local network, and it refuses pages from other websites. It still uses plain HTTP, though: keep it on your own home or studio network, not on public Wi-Fi.
 
 ## Requirements
 
@@ -71,8 +71,8 @@ The full step-by-step guide, with how to use every control and troubleshooting, 
    Already using a hardware controller (X-Touch, Mackie, iCON…)? Give Legacy Remote its own row in that window, or it starts after the hardware's tracks ([details](docs/guide.md#using-it-alongside-another-controller)).
 
    Need more than 64 strips? Start the bridge from Terminal with `--extenders` (up to 15 = 128 strips), see [bridge/README.md](bridge/README.md).
-3. **Open the address on your device** and add it to the Home Screen
-   (Safari: Share → Add to Home Screen) so it opens full-screen like an app.
+3. **Open the address on your device**, type the **pairing code** from the bridge window (once per device),
+   and add it to the Home Screen (Safari: Share → Add to Home Screen) so it opens full-screen like an app.
 
 ## Not affiliated with Apple
 

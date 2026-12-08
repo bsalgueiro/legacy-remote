@@ -73,9 +73,12 @@ git clone https://github.com/bsalgueiro/legacy-remote.git
    Open one of these addresses on your iPad, tablet or PC:
        http://Your-Mac.local:8765
        http://192.168.1.20:8765
+
+   Pairing code for new devices:  482 913
    ```
 
-   Write down one of the addresses: you'll open it on your device.
+   Write down one of the addresses: you'll open it on your device. The **pairing code** is new
+   each time the bridge starts. A device only needs it the first time.
 3. If macOS asks whether to **allow incoming network connections** for Python, click **Allow**.
    Without this your devices can't reach the bridge.
 
@@ -128,7 +131,11 @@ You only do this once.
 2. Open the browser and type one of the addresses from the bridge window, for example
    `http://192.168.1.20:8765`. If the address ending in `.local` doesn't work (common on Android
    and older devices), use the one with numbers.
-3. **Add it to the Home Screen** so it opens full-screen, like an app:
+3. The first time, the page asks you to **pair this device**: type the pairing code shown in the
+   bridge window and tap **Pair**. The device remembers it, also after the bridge or the device
+   restarts. You only need the code again if you open a different address (the `.local` one
+   instead of the numbers, say), use another browser, or unpair your devices.
+4. **Add it to the Home Screen** so it opens full-screen, like an app:
    - **iPad / iPhone:** Share button → **Add to Home Screen**.
    - **Android (Chrome):** menu ⋮ → **Add to Home screen**.
 
@@ -251,6 +258,9 @@ Other options (add them the same way):
 | `--extenders 7` | Number of extenders, 0–15. Strips = 8 × (1 + extenders). |
 | `--name "Legacy Remote"` | Name of the MIDI ports Logic sees |
 | `--debug` | Print every message, for troubleshooting |
+| `--forget-devices` | Unpair every device: each one needs the pairing code again |
+| `--no-auth` | No pairing code: any device on your network can use it (not recommended) |
+| `--allow-any-address` | Also accept devices from outside your local network, for example over a VPN |
 
 ## Using it alongside another controller
 
@@ -296,6 +306,14 @@ Don't move it to the Bin. Allow it once in System Settings, see
 - In **System Settings → Network → Firewall → Options**, make sure Python is allowed to receive
   incoming connections.
 
+**The page asks for the pairing code again.** That's normal when you open the bridge with another
+address or another browser, after clearing the browser's data, or after `--forget-devices`. Type
+the code shown in the bridge window right now (it changes each time the bridge starts).
+
+**"Too many wrong codes".** After a few wrong codes, a device has to wait a little before trying
+again. After many wrong codes the bridge stops pairing new devices altogether, in case someone is
+guessing. Already-paired devices keep working. Restart the bridge to get a new code.
+
 **The status light stays yellow.** The bridge is running but Logic isn't using it. Restart the
 bridge, then check Logic's **Control Surfaces → Setup** (step 3) and that the ports are set to
 **Legacy Remote** and **Legacy Remote XT …**.
@@ -318,10 +336,12 @@ choose **Never** while you work. Plug it into power for long sessions.
 
 ## Good to know
 
-- **Use it on a network you trust.** Legacy Remote sends nothing over the internet, but it has no
-  password: anyone on the same Wi-Fi who knows the address can open the page and control Logic
-  while the bridge is running. Use it on your home or studio network, not on public Wi-Fi, and
-  close the bridge window when you're done.
+- **Is it safe?** Legacy Remote sends nothing over the internet. Only devices you've paired with
+  the code from the bridge window can control Logic. The bridge only answers devices on your local
+  network, and it refuses web pages from other sites that try to reach it. To unpair every device,
+  start it with `--forget-devices`. The connection is plain HTTP, which old tablets need, so it isn't
+  encrypted: use it on your home or studio network rather than public Wi-Fi, and close the bridge
+  window when you're done.
 - The dB marks beside the faders come from Logic's own readout. Marks below -8 dB and above +1 dB
   are close estimates.
 - Legacy Remote is a Mackie Control surface, so it should also work with other music programs

@@ -24,6 +24,12 @@ Options: `--port 8765`, `--name "Legacy Remote"` (MIDI port name), `--extenders 
 8 × (1 + extenders), so 64 by default and up to 128), `--host 0.0.0.0`, `--web PATH`, `--debug` (print every message from pages),
 and `--no-midi` (run without CoreMIDI, e.g. to work on the page on another OS).
 
+Access: new devices must type the pairing code shown at start-up (see [docs/protocol.md](../docs/protocol.md#connecting-and-pairing)).
+Paired devices are kept in `~/Library/Application Support/Legacy Remote/devices.json` (token hashes only).
+`--forget-devices` unpairs them all, `--no-auth` turns pairing off, and `--allow-any-address` also accepts
+devices outside the local network (loopback, 10/8, 172.16/12, 192.168/16, link-local and IPv6 ULA are
+always accepted).
+
 ## Tests
 
 ```bash
@@ -38,8 +44,9 @@ python3 -m unittest discover -s tests -t .
 | `legacy_remote/coremidi.py` | Virtual MIDI source + destination via CoreMIDI (ctypes) |
 | `legacy_remote/midiparse.py` | Reassembles MIDI messages (running status, split SysEx) |
 | `legacy_remote/mackie.py` | Mackie Control state, handshake and translation (no I/O) |
-| `legacy_remote/websocket.py` | Minimal RFC 6455 WebSocket on asyncio |
-| `legacy_remote/server.py` | HTTP static files + WebSocket + batching |
+| `legacy_remote/websocket.py` | Minimal RFC 6455 WebSocket on asyncio (strict about malformed frames) |
+| `legacy_remote/server.py` | HTTP static files + WebSocket + batching, with size limits and timeouts |
+| `legacy_remote/pairing.py` | Pairing codes, device tokens and the local-network check |
 | `legacy_remote/__main__.py` | Command line entry point |
 
 The messages between the page and the bridge are described in [docs/protocol.md](../docs/protocol.md).

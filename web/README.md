@@ -6,6 +6,7 @@ The control page shown on the device, served by the bridge.
 |---|---|
 | `index.html` | Page shell and home-screen (web app) settings |
 | `style.css` | Look and feel |
+| `pair.js` | Pairing screen: asks a new device for the code shown in the bridge window |
 | `connection.js` | WebSocket connection to the bridge, auto-reconnect, latency ping |
 | `surface.js` | Builds the strips and bars, handles touch/mouse, applies updates from Logic |
 | `icon.png` | Home-screen icon (drawn in `tools/icon.svg`, rebuilt by `tools/make_icon.sh`) |
@@ -32,7 +33,7 @@ The control page shown on the device, served by the bridge.
 ## Trying it without Logic
 
 `python3 tools/demo_logic.py` runs the bridge with a simulated Logic session (no MIDI), at
-http://localhost:8799. `python3 tools/screenshots.py` then retakes the screenshots in
+http://localhost:8799. It doesn't ask for a pairing code unless you add `--pairing`. `python3 tools/screenshots.py` then retakes the screenshots in
 `docs/images/` with headless Google Chrome.
 
 ## Compatibility rules (v1: iOS 6+, Android 4.4+, IE10+)

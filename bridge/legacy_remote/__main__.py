@@ -1,4 +1,4 @@
-"""Start the bridge: python3 -m legacy_remote [--port 8765] [--name "Legacy Remote"]"""
+"""Start the bridge: python3 -m legacy_remote [--port 8765] [--name "Legacy Remote"] [--no-auth]"""
 
 import argparse
 import asyncio
@@ -60,6 +60,12 @@ def main(argv=None):
     parser.add_argument("--extenders", type=int, default=DEFAULT_EXTENDERS, metavar="N",
                         help="extra 8-strip units for Logic, 0-%d (default %d: %d strips in all)"
                         % (MAX_EXTENDERS, DEFAULT_EXTENDERS, 8 * (1 + DEFAULT_EXTENDERS)))
+    parser.add_argument("--no-auth", action="store_true",
+                        help="no pairing code: any device on your network can use the surface")
+    parser.add_argument("--forget-devices", action="store_true",
+                        help="unpair all devices (they need the code again), then start")
+    parser.add_argument("--allow-any-address", action="store_true",
+                        help="also accept devices outside your local network (e.g. over a VPN)")
     args = parser.parse_args(argv)
     if not 0 <= args.extenders <= MAX_EXTENDERS:
         parser.error("--extenders must be between 0 and %d" % MAX_EXTENDERS)
@@ -93,8 +99,17 @@ def main(argv=None):
     if sys.platform == "darwin" and not args.no_midi:
         from .logic_menu import LogicMenu
         menu = LogicMenu()
+    from .pairing import Pairing, format_code
+    pairing = None
+    if not args.no_auth or args.forget_devices:
+        pairing = Pairing()
+    if args.forget_devices:
+        count = pairing.forget_all()
+        print("Forgot %d paired device%s." % (count, "" if count == 1 else "s"))
+    if args.no_auth:
+        pairing = None
     bridge = Bridge(args.web, factory, debug=args.debug, extenders=args.extenders,
-                    logic_menu=menu)
+                    logic_menu=menu, pairing=pairing, allow_any_address=args.allow_any_address)
 
     async def run():
         server = await bridge.start(args.host, args.port)
@@ -105,6 +120,13 @@ def main(argv=None):
         print("Open one of these addresses on your iPad, tablet or PC:")
         for name in _lan_addresses():
             print("    http://%s:%d" % (name, args.port))
+        print("")
+        if pairing:
+            print("Pairing code for new devices:  %s" % format_code(pairing.code))
+            print("(%d device%s already paired)" % (len(pairing.devices),
+                                                   "" if len(pairing.devices) == 1 else "s"))
+        else:
+            print("Pairing is off (--no-auth): any device on your network can use the surface.")
         print("")
         print("Press Ctrl+C to stop.")
         async with server:
