@@ -235,7 +235,8 @@ them in Logic.
 ### Several devices at once
 
 You can open the page on more than one device at the same time, for example an iPad for the
-faders and a phone for transport. Everything stays in sync.
+faders and a phone for transport. Everything stays in sync. Pair each device once with the code
+from the bridge window.
 
 ## More than 64 tracks
 
