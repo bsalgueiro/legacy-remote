@@ -160,6 +160,18 @@
     .mac { padding: 28px 14px 14px; }
     .arrow { display: block; text-align: center; padding: 6px 0; -webkit-transform: rotate(90deg); transform: rotate(90deg); }
   }
+  /* why: text beside a saving-money illustration */
+  .why { display: -webkit-box; display: -webkit-flex; display: flex;
+         -webkit-box-align: center; -webkit-align-items: center; align-items: center; }
+  .why-text { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; padding-right: 40px; }
+  .why-art { width: 240px; -webkit-flex-shrink: 0; flex-shrink: 0; text-align: center; }
+  .why-art svg { display: block; width: 100%; height: auto; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  @media (max-width: 860px) {
+    .why { display: block; }
+    .why-text { padding-right: 0; }
+    .why-art { width: 200px; margin: 16px auto 0; }
+  }
+
   /* ---------- motion and effects ----------
      Everything below is decoration: without JavaScript, or with reduced motion,
      the page looks the same minus the movement. */
@@ -355,14 +367,35 @@
 </header>
 
 <section>
-  <div class="wrap">
-    <h2>Why Legacy Remote?</h2>
-    <p class="lede">
-      Apple's Logic Remote needs a recent version of iPadOS, so millions of perfectly good
-      iPads can't run it. An iPad 2 from 2011 or an iPad mini 1 from 2012 can still show a controller and respond to your
-      fingers: it just needs something that doesn't ask for an update. Legacy Remote only asks
-      for a web browser and your Wi-Fi.
-    </p>
+  <div class="wrap why">
+    <div class="why-text">
+      <h2>Why Legacy Remote?</h2>
+      <p class="lede">
+        Apple's Logic Remote needs a recent version of iPadOS, so millions of perfectly good
+        iPads can't run it. An iPad 2 from 2011 or an iPad mini 1 from 2012 can still show a controller and respond to your
+        fingers: it just needs something that doesn't ask for an update. Legacy Remote only asks
+        for a web browser and your Wi-Fi.
+      </p>
+      <p class="lede">
+        No new tablet and no hardware controller to buy: the one you need is probably already
+        in a drawer.
+      </p>
+    </div>
+    <div class="why-art">
+      <svg viewBox="0 0 240 180" role="img" aria-labelledby="why-art-title">
+        <title id="why-art-title">A dollar bill crossed out: nothing to buy</title>
+        <g transform="rotate(-8 120 90)">
+          <rect x="30" y="52" width="180" height="84" rx="8" fill="#2f8f52" stroke="#3ec46d" stroke-width="2"/>
+          <rect x="40" y="62" width="160" height="64" rx="4" fill="none" stroke="#7fe0a2" stroke-width="1.5" opacity=".6"/>
+          <circle cx="120" cy="94" r="22" fill="#3ec46d" stroke="#7fe0a2" stroke-width="1.5"/>
+          <text x="120" y="104" text-anchor="middle" fill="#06140b" font-size="28" font-weight="800">$</text>
+          <text x="54" y="82" text-anchor="middle" fill="#7fe0a2" font-size="14" font-weight="700">1</text>
+          <text x="186" y="118" text-anchor="middle" fill="#7fe0a2" font-size="14" font-weight="700">1</text>
+        </g>
+        <circle cx="120" cy="90" r="74" fill="none" stroke="#ff5a4f" stroke-width="10"/>
+        <line x1="68" y1="38" x2="172" y2="142" stroke="#ff5a4f" stroke-width="10" stroke-linecap="round"/>
+      </svg>
+    </div>
   </div>
 </section>
 
@@ -539,7 +572,7 @@
   onScroll();
 
   // Slide things in as they come into view, one after another within a group.
-  var groups = ['section h2', 'section .lede', '.grid', '.flow', '.shots', 'table', 'ol.steps', '#start .buttons', 'details'];
+  var groups = ['section h2', 'section .lede', '.grid', '.flow', '.shots', 'table', 'ol.steps', '#start .buttons', 'details', '.why-art'];
   var items = [];
   groups.forEach(function (sel) {
     [].forEach.call(document.querySelectorAll(sel), function (e) {
