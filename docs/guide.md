@@ -37,8 +37,8 @@ Contents:
   | Android | 4.4 and later |
   | Windows / other PCs | Internet Explorer 10 or any newer browser |
 
-  Tested so far on an iPad mini 1 with iOS 9 and on current browsers. If you try another device,
-  please [tell us how it went](https://github.com/bsalgueiro/legacy-remote/discussions). The
+  Tested on a range of tablets and phones, Android included. If you try another device, please
+  [tell us how it went](https://github.com/bsalgueiro/legacy-remote/discussions). The
   original iPad (2010) stops at iOS 5, so it can't run it.
 
 ## 1. Get Legacy Remote

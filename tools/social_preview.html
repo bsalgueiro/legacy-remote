@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<!-- The 1280×640 link-preview image (docs/images/social-preview.png).
+     Rebuild with: tools/make_social_preview.sh -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 1280px; height: 640px; overflow: hidden; }
+  body {
+    position: relative;
+    background: #101114;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    color: #d8dadd;
+  }
+  /* stage lights, as on the webpage */
+  .glow { position: absolute; border-radius: 50%; filter: blur(60px); }
+  .g1 { left: -120px; top: 300px; width: 560px; height: 460px; background: rgba(255, 154, 46, 0.18); }
+  .g2 { left: 700px; top: -140px; width: 640px; height: 520px; background: rgba(103, 193, 255, 0.16); }
+  .g3 { left: 760px; top: 430px; width: 520px; height: 340px; background: rgba(62, 196, 109, 0.10); }
+
+  .text { position: absolute; left: 72px; top: 0; bottom: 0; width: 520px;
+          display: flex; flex-direction: column; justify-content: center; }
+  .brand { display: flex; align-items: center; font-size: 26px; font-weight: 700; color: #fff; }
+  .brand img { width: 52px; height: 52px; border-radius: 12px; margin-right: 16px; }
+  h1 { margin: 34px 0 22px; font-size: 62px; line-height: 1.05; letter-spacing: -1.5px; color: #fff; }
+  h1 em { font-style: normal; color: #ff9a2e; }
+  .sub { font-size: 24px; line-height: 1.4; color: #a9aeb5; margin: 0 0 30px; }
+  .pills span {
+    display: inline-block; margin: 0 8px 8px 0; padding: 7px 14px; border-radius: 20px;
+    font-size: 17px; font-weight: 600;
+    background: #0f2233; border: 1px solid #1f4566; color: #8fd3ff;
+  }
+  .pills span.free { background: #0e2416; border-color: #24603a; color: #7fe0a2; }
+
+  .stage { position: absolute; left: 640px; top: 92px; perspective: 1600px; }
+  .tablet {
+    width: 640px; padding: 16px; border-radius: 34px;
+    background: #23262b; border: 1px solid #3a3e44;
+    box-shadow: 0 50px 90px rgba(0, 0, 0, 0.6);
+    transform: rotateY(-14deg) rotateX(4deg) rotateZ(-1deg);
+    transform-origin: left center;
+  }
+  .tablet img { display: block; width: 100%; border-radius: 10px; }
+</style>
+</head>
+<body>
+  <div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+  <div class="text">
+    <div class="brand"><img src="../docs/images/icon.png" alt="">Legacy Remote</div>
+    <h1>Your old device is a <em>Logic controller</em> too.</h1>
+    <p class="sub">A wireless controller for Logic Pro that runs in the browser of old iPads, tablets, phones and PCs.</p>
+    <div class="pills"><span class="free">Free &amp; open source</span><span>Nothing to install on the device</span></div>
+  </div>
+  <div class="stage"><div class="tablet"><img src="../docs/images/ipad-landscape.png" alt=""></div></div>
+</body>
+</html>

@@ -12,7 +12,7 @@ Apple's Logic Remote needs a current version of iPadOS, so older iPads (like the
 
 Unzip it, double-click **Start Legacy Remote.command**, and open the address it shows on your device.
 
-> Status: early development. Working with Logic Pro on an iPad mini 1 (iOS 9).
+> Status: early development. Working with Logic Pro on a range of tablets and phones, Android included.
 
 ## How it works
 
@@ -43,7 +43,7 @@ Old device (browser)  ⇄  Wi-Fi  ⇄  Bridge on your Mac  ⇄  virtual MIDI  �
 | Android | 4.4 and later |
 | Windows / other PCs | IE10 or any newer browser |
 
-Tested so far on an iPad mini 1 with iOS 9 and on current browsers. Tried another device? [Tell us how it went](https://github.com/bsalgueiro/legacy-remote/discussions).
+Tested on a range of tablets and phones, Android included. Tried another device? [Tell us how it went](https://github.com/bsalgueiro/legacy-remote/discussions).
 Even older devices (iPad 1, iOS 5 and earlier) can't run it yet; they may be supported later through a fallback connection mode.
 
 **Security:** the bridge has no password. Anyone on the same network who knows the address can control Logic while it runs, so use it on your own home or studio network, not on public Wi-Fi.
