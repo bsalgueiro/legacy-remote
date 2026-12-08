@@ -326,6 +326,14 @@ Surfaces Setup, put the units in order from left to right: Legacy Remote, XT 1, 
 Reload the page. If it still doesn't work, check the Input Port of each unit in Logic's Control
 Surfaces Setup is set to the matching Legacy Remote port.
 
+**The buttons play notes on a track instead of working (Play hits a cymbal, Record a drum).**
+This can happen after you plug in or unplug a MIDI device, such as an audio interface with a
+MIDI input, while Logic is open. Logic shows "Number of MIDI ports changed" on the page, and from
+then on it may treat Legacy Remote like a keyboard: Mackie Control buttons are MIDI notes, so
+they play on a record-enabled track. Quit and reopen Logic, or in **Logic Pro → Control
+Surfaces → Setup** choose the Legacy Remote ports again as the Input and Output ports. To avoid
+it, connect your MIDI devices before opening Logic.
+
 **A fader stays faded out.** Logic hasn't reported where it is. Move it once in Logic, or restart
 the bridge: when it starts, it asks Logic for the position of every fader.
 

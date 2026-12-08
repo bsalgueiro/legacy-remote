@@ -203,7 +203,26 @@ html, body {
   margin-top: -1px;
   background: #e8eaed;
 }
-.cap.touched { background: #6a7078; }
+.cap.touched { background: #6a7078; z-index: 5; }
+/* the touched fader's level, above its cap where a finger doesn't cover it */
+.cap .tip {
+  display: none;
+  position: absolute;
+  bottom: 100%;
+  left: -14px;
+  right: -14px;
+  margin-bottom: 6px;
+  padding: 3px 0;
+  background: #e8eaed;
+  color: #16181b;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 14px;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
 .cap.unknown { opacity: 0.35; }
 
 .scale {
@@ -275,6 +294,26 @@ html, body {
 .i-bar { width: 3px; height: 14px; background: currentColor; margin-right: 1px; }
 
 /* ---------- pairing screen (pair.js) ---------- */
+.ports-warning {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 60px;
+  width: 440px;
+  margin-left: -236px;
+  padding: 14px 16px;
+  z-index: 90;
+  background: #f0c330;
+  color: #16181b;
+  border-radius: 6px;
+  font-size: 15px;
+  line-height: 20px;
+  cursor: pointer;
+}
+@media (max-width: 500px) {
+  .ports-warning { left: 8px; right: 8px; width: auto; margin-left: 0; }
+}
+
 .pair {
   display: none;
   position: absolute;

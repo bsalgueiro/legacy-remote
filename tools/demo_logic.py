@@ -36,45 +36,60 @@ class NoMidi(object):
         self.index = index
 
     def send(self, messages):
-        if BRIDGE and self.index == 0:
+        if BRIDGE:
             for msg in messages:
-                master_from_page(BRIDGE[0], msg)
+                touch_from_page(BRIDGE[0], self.index, msg)
 
 
-BRIDGE = []   # the running bridge, once it exists
-MASTER_TOUCH = 0x70
+BRIDGE = []        # the running bridge, once it exists
+FADER_TOUCH = 0x68 # 0x68-0x6F strips, 0x70 master
+TOUCHED = {}       # unit -> touched channel (8 = master)
 
 
-def master_db(value):
-    """Rough dB for a master fader position, for the demo's readout."""
+def level_text(value):
+    """Rough dB for a fader position, written the way Logic does ("-8,1 dB")."""
     if value <= 0:
         return "-inf"
-    return ("%.1f dB" % (6 + 40 * math.log10(value / 16383.0))).replace(".", ",")
+    return ("%+.1f dB" % (6 + 40 * math.log10(value / 16383.0))).replace(".", ",").replace("+0,0", "0,0")
 
 
-def master_from_page(bridge, msg):
-    """Like Logic: while the master is touched, its level is shown over the last
-    strip of the first unit, and the name beside it is blanked."""
-    if msg[0] == 0x90 and msg[1] == MASTER_TOUCH:
-        if not msg[2]:
-            bridge.loop.call_later(0.3, setup_unit0_display, bridge)
+def touch_from_page(bridge, unit, msg):
+    """Like Logic: while a fader is touched, "Volume" replaces its name, its level
+    goes near its value (starting a character early), and the strip to its right
+    is blanked. The master has no display: Logic uses the last strip of unit 0."""
+    if msg[0] == 0x90 and FADER_TOUCH <= msg[1] <= FADER_TOUCH + 8:
+        if msg[2]:
+            TOUCHED[unit] = msg[1] - FADER_TOUCH
+        else:
+            TOUCHED.pop(unit, None)
+            bridge.loop.call_later(0.3, unit_display, bridge, unit)
         return
-    if msg[0] == 0xE8:
-        value = msg[1] | (msg[2] << 7)
-        names = TRACKS[:8]
-        line1 = "".join(n[:7].ljust(7) for n in names[:6]).ljust(42) + " " * 7 + "Volume "
-        line2 = "".join("Pan".ljust(7) for _ in names[:6]).ljust(42) + " " * 7 + master_db(value)[:7].ljust(7)
-        lcd(bridge, 0, 0, line1)
-        lcd(bridge, 0, 56, line2)
+    if msg[0] & 0xF0 == 0xE0 and TOUCHED.get(unit) == msg[0] & 0x0F:
+        ch = msg[0] & 0x0F
+        cell = min(ch, 7)
+        names = TRACKS[unit * 8:unit * 8 + 8]
+        cells1 = [n[:7].ljust(7) for n in names] + [" " * 7] * (8 - len(names))
+        cells2 = ["Pan".ljust(7) for _ in names] + [" " * 7] * (8 - len(names))
+        cells1[cell] = "Volume "
+        cells2[cell] = " " * 7
+        blank = cell - 1 if cell == 7 else cell + 1   # the last strip uses the one before
+        if 0 <= blank < 8:
+            cells1[blank] = cells2[blank] = " " * 7
+        line1 = "".join(cells1)
+        start = cell * 7 - (1 if cell == 7 else 0)   # the last one starts a character early
+        line2 = "".join(cells2)
+        text = level_text(msg[1] | (msg[2] << 7))
+        line2 = line2[:start] + text + line2[start + len(text):]
+        lcd(bridge, unit, 0, line1.ljust(56)[:56])
+        lcd(bridge, unit, 56, line2.ljust(56)[:56])
 
 
-def setup_unit0_display(bridge):
-    names = TRACKS[:8]
-    lcd(bridge, 0, 0, "".join(n[:7].ljust(7) for n in names).ljust(56))
-    lcd(bridge, 0, 56, "".join("Pan".ljust(7) for _ in names).ljust(56))
-
-    def close(self):
-        pass
+def unit_display(bridge, unit):
+    if unit in TOUCHED:
+        return
+    names = TRACKS[unit * 8:unit * 8 + 8]
+    lcd(bridge, unit, 0, "".join(n[:7].ljust(7) for n in names).ljust(56))
+    lcd(bridge, unit, 56, "".join("Pan".ljust(7) for _ in names).ljust(56) if names else "   -   " * 8)
 
 
 def header(unit):

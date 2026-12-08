@@ -389,6 +389,9 @@
     s.zone.style.position = 'absolute';
     s.cap = el('div', 'cap', s.root);
     el('div', 'line', s.cap);
+    // The level Logic shows while this fader is touched here.
+    s.tip = el('div', 'tip', s.cap);
+    s.levelText = null;
     bindFader(s);
     return s;
   }
@@ -554,6 +557,7 @@
           startY = y;
           startValue = st.fader;
           st.touched = true;
+          s.levelText = null;
           renderFader(s);
           send(faderMessage(s, { t: 'touch', down: true }));
         },
@@ -593,7 +597,7 @@
           renderFader(s);
           send(faderMessage(s, { t: 'touch', down: false }));
           if (s.g === null) {
-            masterReleased();
+            masterMoved();
           }
         }
       };
@@ -703,6 +707,13 @@
     if (s.cap.className !== cls) {
       s.cap.className = cls;
     }
+    var tip = s.state.touched && s.levelText ? 'block' : 'none';
+    if (tip === 'block') {
+      setText(s.tip, s.levelText);
+    }
+    if (s.tip.style.display !== tip) {
+      s.tip.style.display = tip;
+    }
     // Unknown position (Logic has not sent it yet): park the cap at 0 dB, dimmed.
     var value = known ? s.state.fader : dbToValue(0);
     var y = g.trackTop + (1 - value / FADER_MAX) * g.trackH - g.capH / 2;
@@ -788,59 +799,139 @@
     }
   }, 100);
 
-  // ---------- the master's level ----------
-  // Mackie Control has no display for the master: while it's touched, Logic
-  // writes "Volume" and its level over the last strip of the first unit, and
-  // blanks the name beside it. Show the level on the master instead, and keep
-  // showing those two strips' own names and values.
+  // ---------- a touched fader's level ----------
+  // While a fader is touched (here, on another device or on hardware), Logic
+  // shows its level on the display: it writes "Volume" over that strip's name,
+  // the level near its value, and blanks the strips to its right on the same
+  // unit. The master has no display, so Logic uses the last strip of the first
+  // unit for it. The page keeps showing every strip's own text (so none of them
+  // looks empty) and puts the level in that strip's value, or the master's label.
 
-  var MASTER_HOLD = 1500;    // ms after letting go that Logic may still show it
-  var masterShown = { clean: null, until: 0, timer: null };
+  var MASTER_HOLD = 1500;    // ms after the master last moved that "Volume" on strip 8 is its level
+  var LEVEL_RE = /([-+]?\d+(?:[.,]\d+)?)\s*dB|(-?(?:inf|\u221e))/i;
+  var levelView = { clean: [], over: [], moved: {}, masterMoved: 0 };
 
-  function masterActive() {
-    return state.master.touched || now() < masterShown.until;
-  }
-
-  function setMasterLabel(text) {
-    if (ui.master) {
-      setText(ui.master.name, text || 'Master');
+  // Show a fader's level on its cap (only while it is touched here).
+  function setCapLevel(s, level) {
+    var text = level ? level + ' dB' : null;
+    if (s && s.levelText !== text) {
+      s.levelText = text;
+      renderFader(s);
     }
   }
 
-  // lines: unit 0's display from Logic. Returns the lines to use for the strips.
-  function masterReadout(lines) {
-    var cut = 6 * LCD_CELL;
-    if (!masterActive() || trim(lines[0].substr(7 * LCD_CELL, LCD_CELL)) !== 'Volume') {
-      masterShown.clean = lines;
-      if (!masterActive()) {
-        setMasterLabel(null);
+  function cellText(line, ch) {
+    return trim(line.substr(ch * LCD_CELL, LCD_CELL));
+  }
+
+  var MOVED_HOLD = 1500;     // ms after a fader last moved that "Volume" over it is its level
+
+  function faderBusy(u, ch) {
+    var g = u * PER_UNIT + ch;
+    var st = state.strips[g];
+    return !!st && (st.touched || now() - (levelView.moved[g] || 0) < MOVED_HOLD);
+  }
+
+  function masterBusy() {
+    return state.master.touched || now() - levelView.masterMoved < MASTER_HOLD;
+  }
+
+  // The level Logic shows over strip ch: in a 14-character field over it and
+  // the next strip, or for the last strip over it and the one before.
+  function levelAt(line, ch) {
+    var last = ch === PER_UNIT - 1;
+    var from = last ? (ch - 1) * LCD_CELL : Math.max(0, ch * LCD_CELL - 1);
+    var m = LEVEL_RE.exec(line.substr(from, 2 * LCD_CELL + 1));
+    // Line 2 can lag behind line 1: a level further right is an older one.
+    if (!m || (!last && m.index > ch * LCD_CELL - from + 1)) {
+      return null;
+    }
+    return m[1] || m[2];
+  }
+
+  // Which cells a level ("-12,0 dB") covers on a line; it may run over two.
+  function levelCells(line) {
+    var cells = [];
+    var re = new RegExp(LEVEL_RE.source, 'gi');
+    var m;
+    while ((m = re.exec(line))) {
+      var last = Math.floor((m.index + m[0].length - 1) / LCD_CELL);
+      for (var ch = Math.floor(m.index / LCD_CELL); ch <= last; ch++) {
+        cells[ch] = true;
       }
-      return lines;
     }
-    var level = shortValue(lines[1].substr(7 * LCD_CELL, LCD_CELL));
-    if (/\d/.test(level)) {
-      setMasterLabel(level);
-    }
-    var clean = masterShown.clean || [pad('', 56), pad('', 56)];
-    return [lines[0].substr(0, cut) + clean[0].substr(cut), lines[1].substr(0, cut) + clean[1].substr(cut)];
+    return cells;
   }
 
-  function masterReleased() {
-    masterShown.until = now() + MASTER_HOLD;
-    if (masterShown.timer) {
-      clearTimeout(masterShown.timer);
+  // lines: a unit's display from Logic. Returns the lines to show on the strips.
+  // While a fader is touched (or a knob turned: "Pan") Logic writes "Volume" and its level over its strip
+  // and a neighbour, sends the two lines apart, and leaves all of it there until
+  // every fader is let go. So while any strip says "Volume" the others keep
+  // their last real text, and a fader being moved shows its level.
+  function touchedLevel(u, lines) {
+    var clean = levelView.clean[u] || lines;
+    var ch;
+    // A message across several strips ("Pan/Surround parameter: Pan") while a
+    // knob starts turning: keep the strips as they were.
+    if (levelView.clean[u] && / parameter: /.test(lines[0])) {
+      return clean;
     }
-    masterShown.timer = setTimeout(function () {
-      masterShown.timer = null;
-      if (!masterActive()) {
-        setMasterLabel(null);
-        if (masterShown.clean && state.lcd[0]) {
-          // Logic may never redraw those two strips: put their own text back.
-          state.lcd[0] = masterReadout(state.lcd[0]);
-          renderLcd(0);
+    var over = [];
+    var any = false;
+    for (ch = 0; ch < PER_UNIT; ch++) {
+      // Logic's label for the fader or knob being moved; a track really called
+      // that was already there before.
+      var label = cellText(lines[0], ch);
+      over[ch] = (label === 'Volume' || label === 'Pan') && cellText(clean[0], ch) !== label;
+      any = any || over[ch];
+    }
+    var master = u === 0 && over[PER_UNIT - 1] && masterBusy();
+    var wasOver = levelView.over[u];
+    levelView.over[u] = any;
+    if (any) {
+      var keep1 = clean[1];
+      for (ch = 0; ch < PER_UNIT; ch++) {
+        if (over[ch] && cellText(lines[0], ch) === 'Pan') {
+          // A knob being turned: its new pan value is under it, as usual.
+          var at = ch * LCD_CELL;
+          keep1 = keep1.substr(0, at) + pad(lines[1].substr(at, LCD_CELL), LCD_CELL) +
+            keep1.substr(at + LCD_CELL);
+          continue;
+        }
+        var level = over[ch] ? levelAt(lines[1], ch) : null;
+        if (!level) {
+          continue;
+        }
+        if (master && ch === PER_UNIT - 1) {
+          setCapLevel(ui.master, level);
+        } else if (faderBusy(u, ch)) {
+          setCapLevel(ui.strips[u * PER_UNIT + ch], level);
         }
       }
-    }, MASTER_HOLD + 100);
+      levelView.clean[u] = clean = [clean[0], keep1];
+      return clean;
+    }
+    // Just after the faders are let go (or while the master moves) the names
+    // come back a moment before the levels under them are cleared.
+    var levels = levelCells(lines[1]);
+    var masterLeft = u === 0 && masterBusy() && levels[PER_UNIT - 1];
+    var line1 = '';
+    for (ch = 0; ch < PER_UNIT; ch++) {
+      var cell = lines[1].substr(ch * LCD_CELL, LCD_CELL);
+      if ((wasOver && levels.length) ||
+          (levels[ch] && masterLeft && ch >= PER_UNIT - 2 &&
+           !LEVEL_RE.test(clean[1].substr(ch * LCD_CELL, LCD_CELL)))) {
+        cell = clean[1].substr(ch * LCD_CELL, LCD_CELL);
+      }
+      line1 += pad(cell, LCD_CELL);
+    }
+    levelView.clean[u] = [lines[0], line1];
+    return levelView.clean[u];
+  }
+
+  // The master moved (here or elsewhere): its level may be on strip 8 for a moment.
+  function masterMoved() {
+    levelView.masterMoved = now();
   }
 
   // ---------- events from the bridge ----------
@@ -868,7 +959,7 @@
     }
     for (var u = 0; u < units.length; u++) {
       var unit = units[u];
-      state.lcd[u] = u ? unit.lcd : masterReadout(unit.lcd);
+      state.lcd[u] = touchedLevel(u, unit.lcd);
       for (var ch = 0; ch < PER_UNIT; ch++) {
         var g = u * PER_UNIT + ch;
         var st = state.strips[g];
@@ -902,6 +993,11 @@
         renderStatus();
         break;
       case 'fader':
+        if (ev.ch === MASTER_CH && !ev.u) {
+          masterMoved();
+        } else if (ev.ch < MASTER_CH) {
+          levelView.moved[(ev.u || 0) * PER_UNIT + ev.ch] = now();
+        }
         s = ev.ch === MASTER_CH ? ui.master : stripFor(ev);
         // While touched the page owns the fader, unless it is still waiting to learn where it is.
         if (s && (!s.state.touched || s.state.fader === null)) {
@@ -919,8 +1015,12 @@
         }
         break;
       case 'lcd':
+        // Logic's own notice that its MIDI ports changed (a device came or went).
+        if (ui.portsWarning && /MIDI ports changed/.test(ev.lines[0] || '')) {
+          ui.portsWarning.style.display = 'block';
+        }
         if (state.lcd[ev.u || 0]) {
-          state.lcd[ev.u || 0] = ev.u ? ev.lines : masterReadout(ev.lines);
+          state.lcd[ev.u || 0] = touchedLevel(ev.u || 0, ev.lines);
           renderLcd(ev.u || 0);
         }
         break;
@@ -1257,6 +1357,14 @@
         ui.bottomButtons.push(makeButton(ui.bottom, BOTTOM[i]));
       }
     }
+    ui.portsWarning = el('div', 'ports-warning', document.body);
+    setText(ui.portsWarning, 'A MIDI device was plugged in or out, and Logic may now treat ' +
+      'Legacy Remote as a keyboard: its buttons can play notes on a record-enabled track. ' +
+      'If they do, quit and reopen Logic, or in Logic Pro \u2192 Control Surfaces \u2192 Setup ' +
+      'choose Legacy Remote again as the input and output port. Tap to close.');
+    ui.portsWarning.onclick = function () {
+      ui.portsWarning.style.display = 'none';
+    };
     ui.viewport = el('div', 'viewport', ui.stripsBox);
     ui.rail = el('div', 'rail', ui.viewport);
     ui.panZone = el('div', 'pan-zone', ui.viewport);
