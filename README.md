@@ -64,6 +64,7 @@ The full step-by-step guide, with how to use every control and troubleshooting, 
    If not: Logic Pro → Control Surfaces → Setup → New → Install → *Mackie Designs · Mackie Control* (and
    *Mackie Control XT* for each extender) → Add, then set each one's Input and Output ports to the matching port.
    In the Setup window, arrange them left to right: Legacy Remote, XT 1, XT 2, … XT 7.
+   Already using a hardware controller (X-Touch, Mackie, iCON…)? Give Legacy Remote its own row in that window, or it starts after the hardware's tracks ([details](docs/guide.md#using-it-alongside-another-controller)).
 
    Need more than 64 strips? Start the bridge from Terminal with `--extenders` (up to 15 = 128 strips), see [bridge/README.md](bridge/README.md).
 3. **Open the address on your device** and add it to the Home Screen

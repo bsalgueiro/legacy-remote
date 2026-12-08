@@ -118,7 +118,7 @@
 
   // Scrolling of the rail. visible = strips shown: the empty ones at the end
   // (no track in Logic) are hidden.
-  var view = { stripW: 100, viewW: 0, offset: 0, visible: 0, hideTimer: null };
+  var view = { stripW: 100, viewW: 0, offset: 0, visible: 0, hideTimer: null, emptyTimer: null };
 
   // ---------- helpers ----------
 
@@ -474,6 +474,58 @@
     }
   }
 
+  // ---------- strips without a track ----------
+  // Strips Logic leaves blank are dimmed and labelled "Empty", and when every
+  // strip is blank a hint says why. That happens when the page points past the
+  // last track, e.g. when it shares a Control Surfaces group with a hardware
+  // controller. Like hiding, this waits a moment, because Logic briefly clears
+  // the display when switching views.
+
+  function setEmpty(s, on) {
+    s.empty = on;
+    s.root.className = s.root.className.replace(/ empty/g, '') + (on ? ' empty' : '');
+    var lines = state.lcd[s.address.u];
+    if (lines) {
+      setText(s.name, on ? 'Empty' : trim(lines[0].substr(s.address.ch * LCD_CELL, LCD_CELL)));
+    }
+  }
+
+  function noTracks() {
+    return state.logic && usedCount() === 0;
+  }
+
+  function updateEmpty() {
+    var pending = false;
+    for (var g = 0; g < ui.strips.length; g++) {
+      var s = ui.strips[g];
+      if (!state.logic || stripUsed(g)) {
+        if (s.empty) {
+          setEmpty(s, false);
+        }
+      } else if (!s.empty) {
+        pending = true;
+      }
+    }
+    if (!noTracks()) {
+      ui.emptyHint.style.display = 'none';
+    } else if (ui.emptyHint.style.display !== 'block') {
+      pending = true;
+    }
+    if (pending && !view.emptyTimer) {
+      view.emptyTimer = setTimeout(function () {
+        view.emptyTimer = null;
+        for (var g = 0; g < ui.strips.length; g++) {
+          if (state.logic && !stripUsed(g) && !ui.strips[g].empty) {
+            setEmpty(ui.strips[g], true);
+          }
+        }
+        if (noTracks()) {
+          ui.emptyHint.style.display = 'block';
+        }
+      }, HIDE_DELAY);
+    }
+  }
+
   function faderMessage(s, extra) {
     var msg = { u: s.address.u, ch: s.address.ch };
     for (var k in extra) {
@@ -679,10 +731,11 @@
       if (!s) {
         continue;
       }
-      setText(s.name, trim(lines[0].substr(ch * LCD_CELL, LCD_CELL)));
+      setText(s.name, s.empty ? 'Empty' : trim(lines[0].substr(ch * LCD_CELL, LCD_CELL)));
       setText(s.value, shortValue(lines[1].substr(ch * LCD_CELL, LCD_CELL)));
     }
     updateVisible();
+    updateEmpty();
   }
 
   function renderStatus() {
@@ -698,6 +751,9 @@
     }
     ui.status.className = cls;
     setText(ui.statusText, text);
+    if (ui.emptyHint) {
+      updateEmpty();
+    }
   }
 
   function renderAll() {
@@ -1110,6 +1166,8 @@
     place(ui.moreRight, view.viewW - 18, d.gripTop - 4, 18, d.gripH + 8);
     ui.moreLeft.style.lineHeight = ui.moreRight.style.lineHeight = (d.gripH + 6) + 'px';
     place(ui.scrollbar, 0, 0, view.viewW, 4);
+    var hintW = Math.min(view.viewW - 24, 360);
+    place(ui.emptyHint, (view.viewW - hintW) / 2, d.faderTop + 20, hintW);
     setOffset(Math.round(view.offset / SW) * SW);
     renderAll();
   }
@@ -1131,6 +1189,12 @@
     ui.panZone = el('div', 'pan-zone', ui.viewport);
     ui.scrollbar = el('div', 'scrollbar', ui.viewport);
     ui.thumb = el('div', 'thumb', ui.scrollbar);
+    ui.emptyHint = el('div', 'empty-hint', ui.viewport);
+    el('b', null, ui.emptyHint).appendChild(document.createTextNode('No tracks on these strips'));
+    el('div', null, ui.emptyHint).appendChild(document.createTextNode(
+      'Tap \u00ab Bank to go back to your first tracks, or Pan for volume and pan. ' +
+      'Also using a hardware controller? Give Legacy Remote its own row in ' +
+      'Logic\u2019s Control Surfaces Setup.'));
     ui.moreLeft = el('div', 'more more-left', ui.viewport);
     ui.moreLeft.appendChild(document.createTextNode('\u2039'));
     ui.moreRight = el('div', 'more more-right', ui.viewport);

@@ -19,6 +19,7 @@ Contents:
 [4. Open it on your device](#4-open-it-on-your-device) ·
 [Using it](#using-it) ·
 [More than 64 tracks](#more-than-64-tracks) ·
+[With another controller](#using-it-alongside-another-controller) ·
 [Troubleshooting](#troubleshooting)
 
 ## What you need
@@ -109,6 +110,10 @@ You only do this once.
       to **Legacy Remote XT 1**, **XT 2** and so on.
    4. In the Setup window, drag the units into order from left to right: Legacy Remote, XT 1,
       XT 2 … XT 7. This order decides which tracks appear on which strips.
+4. **Already have a controller, such as a Behringer X-Touch?** Logic may add Legacy Remote to the
+   same row in the Setup window. Then the page starts after the hardware's tracks (track 9 and
+   on), and in a small project its strips are empty. Drag Legacy Remote and its extenders to a
+   row of their own, see [Using it alongside another controller](#using-it-alongside-another-controller).
 
 ## 4. Open it on your device
 
@@ -217,7 +222,7 @@ can either use **« Bank / Bank »** to page through the tracks, or start the br
 extenders, up to 15 (128 strips). In Terminal:
 
 ```bash
-cd path/to/legacy-remote
+cd "path/to/Legacy Remote"
 ./"Start Legacy Remote.command" --extenders 15
 ```
 
@@ -232,7 +237,37 @@ Other options (add them the same way):
 | `--name "Legacy Remote"` | Name of the MIDI ports Logic sees |
 | `--debug` | Print every message, for troubleshooting |
 
+## Using it alongside another controller
+
+Legacy Remote works next to a hardware controller that also uses Mackie Control, such as a
+Behringer X-Touch, a Mackie MCU or an iCON. One thing to set up in Logic: **give Legacy Remote
+its own row** in the Control Surfaces Setup window.
+
+In that window, every row is a *group*. Controllers in the same row act as one wide controller:
+- They share the tracks: if the hardware is first in the row, it shows tracks 1–8 and Legacy
+  Remote continues from track 9. In a small project those strips are empty, so the faders do
+  nothing.
+- They share the modes: pressing Flip or Track on the hardware also switches the page.
+
+To give Legacy Remote its own row:
+1. Start the bridge, then choose **Logic Pro → Control Surfaces → Setup**.
+2. Drag **Legacy Remote** and its extenders (**XT 1 … XT 7**) to an empty row below the
+   hardware controller, keeping them in order from left to right.
+
+Each row then pages through the tracks and switches modes on its own: the hardware and the page
+can show the same tracks, or different ones.
+
+If you only want a few strips on the page next to the hardware, start the bridge with fewer
+extenders, for example `--extenders 0` for 8 strips (see [More than 64 tracks](#more-than-64-tracks)
+for how to add options).
+
 ## Troubleshooting
+
+**The strips say *Empty*, or the page says "No tracks on these strips".**
+The page is showing tracks past the end of your project. Tap **« Bank** to go back to the first
+tracks, and **Pan** for the usual volume and pan (with **Flip** off). If you also use a hardware
+controller, give Legacy Remote its own row in Logic's Control Surfaces Setup, see
+[Using it alongside another controller](#using-it-alongside-another-controller).
 
 **macOS says it can't verify `Start Legacy Remote.command`, or offers to move it to the Bin.**
 Don't move it to the Bin. Allow it once in System Settings, see

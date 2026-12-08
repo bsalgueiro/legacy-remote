@@ -5,6 +5,7 @@ screenshots in the docs. Everything the page sends is ignored.
 
     python3 tools/demo_logic.py            # then open http://localhost:8799
     python3 tools/demo_logic.py --port 9000
+    python3 tools/demo_logic.py --no-tracks   # strips past the last track, as Logic shows them
 """
 
 import argparse
@@ -54,7 +55,10 @@ def setup(bridge):
     for unit in range(1 + EXTENDERS):
         names = TRACKS[unit * 8:unit * 8 + 8]
         line1 = "".join(n[:7].ljust(7) for n in names).ljust(56)
-        line2 = "".join("Pan".ljust(7) for _ in names).ljust(56)
+        if TRACKS:
+            line2 = "".join("Pan".ljust(7) for _ in names).ljust(56)
+        else:
+            line2 = "   -   " * 8    # what Logic shows on strips without a track
         lcd(bridge, unit, 0, line1)
         lcd(bridge, unit, 56, line2)
         for ch in range(8):
@@ -98,7 +102,11 @@ def meters(bridge, t):
 async def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--port", type=int, default=8799)
+    parser.add_argument("--no-tracks", action="store_true",
+                        help="show strips without tracks, as when the page points past the last track")
     args = parser.parse_args()
+    if args.no_tracks:
+        del TRACKS[:]
     bridge = Bridge(os.path.join(ROOT, "web"), NoMidi, log=lambda *a: None, extenders=EXTENDERS)
     await bridge.start("0.0.0.0", args.port)
     setup(bridge)

@@ -217,6 +217,26 @@ html, body {
 /* ---------- scrolling strips ---------- */
 .viewport { position: absolute; overflow: hidden; }
 .rail { position: absolute; left: 0; top: 0; }
+
+/* strips without a track (see updateEmpty in surface.js) */
+.strip.empty .name { color: #5f646b; font-weight: normal; }
+.strip.empty .value, .strip.empty .vpot, .strip.empty .btn, .strip.empty .meter,
+.strip.empty .track, .strip.empty .ruler, .strip.empty .cap { opacity: 0.3; }
+.empty-hint {
+  position: absolute;
+  z-index: 4;
+  display: none;
+  padding: 12px 14px;
+  background: rgba(24, 26, 30, 0.94);
+  border: 1px solid #3a3e44;
+  border-radius: 8px;
+  color: #b9bdc3;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+}
+.empty-hint b { display: block; margin-bottom: 4px; color: #e8eaed; font-size: 15px; }
 .pan-zone { position: absolute; z-index: 2; }   /* swipe over the names to scroll */
 .scrollbar { position: absolute; z-index: 3; background: #23262a; display: none; }
 .scrollbar .thumb { position: absolute; top: 0; background: #67c1ff; border-radius: 2px; }
