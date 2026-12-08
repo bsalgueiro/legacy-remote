@@ -23,9 +23,11 @@ Contents:
 
 ## What you need
 
-- **A Mac with Logic Pro.**
-- **Python 3 on the Mac.** Recent macOS versions offer to install it the first time it's needed
-  (it comes with Apple's Command Line Tools). Nothing else to install.
+- **A Mac with Logic Pro.** Tested with Logic Pro 13; it should work with Logic Pro X (10.x) and
+  later.
+- **Python 3.7 or later on the Mac.** On macOS 10.15 Catalina and later, macOS offers to install
+  it the first time it's needed (it comes with Apple's Command Line Tools). On older macOS, get it
+  from [python.org](https://www.python.org/downloads/macos/). Nothing else to install.
 - **A device with a web browser**, on the same network as the Mac:
 
   | Device | Minimum |

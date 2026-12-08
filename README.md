@@ -47,9 +47,9 @@ Even older devices (iPad 1, iOS 5 and earlier) may be supported later through a 
 
 ## Requirements
 
-- A Mac running Logic Pro
+- A Mac running Logic Pro (tested with Logic Pro 13; should work with Logic Pro X and later)
 - The Mac and the controlling device on the same network
-- Python 3 (comes with macOS; if missing, macOS offers to install it). Nothing else to install.
+- Python 3.7 or later (on macOS 10.15 and later, macOS offers to install it if missing; on older macOS, get it from python.org). Nothing else to install.
 
 ## Getting started
 
