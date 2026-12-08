@@ -51,15 +51,15 @@ git clone https://github.com/bsalgueiro/legacy-remote.git
 
 ## 2. Start the bridge
 
-1. Open the **legacy-remote** folder and double-click **`Start Legacy Remote.command`**.
+1. Open the **Legacy Remote** folder and double-click **`Start Legacy Remote.command`**.
 
-   The first time, macOS may refuse to open it because it was downloaded from the internet.
-   Right-click (or Control-click) the file, choose **Open**, then **Open** again. You only need
-   to do this once.
+   The first time, macOS blocks it, because it was downloaded from the internet and isn't
+   signed by Apple. See [If macOS blocks it](#if-macos-blocks-it) just below. You only need to
+   do this once.
 2. A Terminal window opens and shows something like:
 
    ```
-   Legacy Remote 0.1.0
+   Legacy Remote 0.1.1
    MIDI ports: Legacy Remote, Legacy Remote XT 1, … Legacy Remote XT 7 (64 strips)
 
    Open one of these addresses on your iPad, tablet or PC:
@@ -70,6 +70,25 @@ git clone https://github.com/bsalgueiro/legacy-remote.git
    Write down one of the addresses: you'll open it on your device.
 3. If macOS asks whether to **allow incoming network connections** for Python, click **Allow**.
    Without this your devices can't reach the bridge.
+
+### If macOS blocks it
+
+The first time you double-click `Start Legacy Remote.command`, macOS says it can't verify that
+the file is free from malware. That's because Legacy Remote is a free project that isn't signed
+by Apple, not because something is wrong. All of its code is public on GitHub.
+
+**macOS 15 Sequoia and later:**
+
+1. In the first message, click **Done** (not *Move to Bin*).
+2. Open **System Settings → Privacy & Security** and scroll down to **Security**. You'll see
+   *"Start Legacy Remote.command" was blocked*. Click **Open Anyway** and enter your password.
+3. macOS asks once more. Click **Open Anyway**:
+
+   <img src="images/open-anyway.jpg" width="186" alt="macOS dialog with the buttons Move to Bin, Open Anyway and Done">
+
+**Older macOS:** right-click (or Control-click) the file, choose **Open**, then **Open** again.
+
+After that it opens with a normal double-click.
 
 Keep this window open while you work. To stop the bridge, press **Ctrl+C** in it or close the
 window.
@@ -214,6 +233,10 @@ Other options (add them the same way):
 | `--debug` | Print every message, for troubleshooting |
 
 ## Troubleshooting
+
+**macOS says it can't verify `Start Legacy Remote.command`, or offers to move it to the Bin.**
+Don't move it to the Bin. Allow it once in System Settings, see
+[If macOS blocks it](#if-macos-blocks-it).
 
 **The page doesn't load on the device.**
 - Check the device and the Mac are on the same Wi-Fi network (guest networks often block

@@ -57,7 +57,8 @@ The full step-by-step guide, with how to use every control and troubleshooting, 
 **[docs/guide.md](docs/guide.md)**. The short version:
 
 1. **[Download](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip) and unzip it**, then **start the bridge:** double-click `Start Legacy Remote.command`. The window shows the address to open on your device.
-   The first time, macOS may ask whether to allow incoming connections: click **Allow**.
+   The first time, macOS blocks it because it isn't signed by Apple: click **Done**, then go to **System Settings → Privacy & Security**, click **Open Anyway** and confirm with **Open Anyway** ([details](docs/guide.md#if-macos-blocks-it)).
+   If macOS asks whether to allow incoming connections, click **Allow**.
 2. **Connect Logic** (once): Logic usually detects the ports by itself: **Legacy Remote** as a Mackie Control
    and **Legacy Remote XT 1–7** as Mackie Control Extenders.
    If not: Logic Pro → Control Surfaces → Setup → New → Install → *Mackie Designs · Mackie Control* (and
