@@ -24,7 +24,7 @@ Contents:
 
 ## What you need
 
-- **A Mac with Logic Pro.** Tested with Logic Pro 13; it should work with Logic Pro X (10.x) and
+- **A Mac with Logic Pro.** Tested with Logic Pro 12 and 13; it should work with Logic Pro X (10.x) and
   later.
 - **Python 3.7 or later on the Mac.** On macOS 10.15 Catalina and later, macOS offers to install
   it the first time it's needed (it comes with Apple's Command Line Tools). On older macOS, get it
