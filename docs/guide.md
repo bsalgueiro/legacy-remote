@@ -66,7 +66,7 @@ git clone https://github.com/bsalgueiro/legacy-remote.git
 2. A Terminal window opens and shows something like:
 
    ```
-   Legacy Remote 0.1.2
+   Legacy Remote 0.1.3
    MIDI ports: Legacy Remote, Legacy Remote XT 1, … Legacy Remote XT 7 (64 strips)
 
    Open one of these addresses on your iPad, tablet or PC:
