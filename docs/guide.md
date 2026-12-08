@@ -220,10 +220,31 @@ them in Logic.
 |---|---|
 | « Bank / Bank » | Shift all strips by 8 tracks (for projects with more tracks than strips) |
 | ‹ Ch / Ch › | Shift all strips by 1 track |
-| Track, Pan, Send, Plug-in, EQ, Instr | Choose what the knobs control. Pan is the usual one. |
+| Track, Pan, Send, Plug-in, EQ, Instr | Choose what the knobs control. Pan is the usual one. Tap EQ twice for the [EQ graph](#eq-graph). |
 | Flip | Swap the faders and knobs (e.g. control sends with the faders) |
 | Name/Val | Switch the display between names and values |
 | Undo / Save / Marker | Undo, save the project, add a marker |
+
+### EQ graph
+
+Tap **EQ** twice: the first tap shows one EQ setting for every track, the second the selected
+track's Channel EQ. The page then shows the EQ as a graph, like Logic's own:
+
+- **Drag a point** to change that band: left and right for frequency, up and down for gain.
+  Moving a band that is off turns it on.
+- **Tap a point** to select it. The bar below shows its values, with **On/Off**, **Q −** and
+  **Q +**, and **Slope** for the low and high cut.
+- **Double-tap a point** to set its gain back to 0 dB.
+- **Knobs** shows the usual strips, with each EQ setting on a knob. **EQ graph** (in the Master
+  column) brings the graph back.
+- Tap **Pan** (or another mode) to go back to your tracks.
+
+The page turns on **Name/Val** while the graph is open, because that's how Logic sends the values,
+and turns it off again when you leave. The graph works with Logic's Channel EQ only.
+
+Mackie Control moves settings in small steps, so the page lands on the step closest to where you
+dragged (for example 0.3 dB or a few Hz apart). The graph shows what Logic reports, so it always
+matches the real EQ.
 
 ### Several devices at once
 

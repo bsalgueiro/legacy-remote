@@ -273,3 +273,22 @@ html, body {
 
 /* go-to-beginning icon: a bar before a left triangle */
 .i-bar { width: 3px; height: 14px; background: currentColor; margin-right: 1px; }
+
+/* ---------- Channel EQ graph (eq.js) ---------- */
+.eq { position: absolute; z-index: 6; background: #16181b; }
+.eq-head { position: absolute; border-bottom: 1px solid #2a2d31; }
+.eq-title { position: absolute; font-size: 14px; font-weight: bold; color: #e8eaed; white-space: nowrap; }
+.eq-graph { position: absolute; border-radius: 4px; }
+.eq-info { position: absolute; }
+.eq-band { position: absolute; font-size: 15px; font-weight: bold; white-space: nowrap; overflow: hidden; }
+.eq-values {
+  position: absolute;
+  font-family: Menlo, Monaco, "Courier New", monospace;
+  font-size: 13px;
+  color: #d8dadd;
+  white-space: pre;
+  overflow: hidden;
+}
+.eq-hint { position: absolute; text-align: center; font-size: 14px; color: #8f959d; pointer-events: none; }
+.eq .btn { font-size: 12px; }
+.eq-open { z-index: 5; font-size: 11px; text-align: center; }

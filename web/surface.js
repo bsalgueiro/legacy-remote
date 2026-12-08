@@ -738,6 +738,9 @@
     }
     updateVisible();
     updateEmpty();
+    if (ui.eq) {
+      ui.eq.update(state.lcd, state.units);
+    }
   }
 
   function renderStatus() {
@@ -841,6 +844,9 @@
         break;
       case 'logic':
         state.logic = ev.on;
+        if (!ev.on && ui.eq) {
+          ui.eq.stop();
+        }
         renderStatus();
         break;
       case 'fader':
@@ -1184,6 +1190,10 @@
     var hintW = Math.min(view.viewW - 24, 360);
     place(ui.emptyHint, (view.viewW - hintW) / 2, d.faderTop + 20, hintW);
     setOffset(Math.round(view.offset / SW) * SW);
+    // The EQ graph covers the strips; its "EQ graph" button sits in the master
+    // column's empty space between the name and the fader.
+    var openH = Math.min(36, d.faderTop - d.p - d.nameH - 12);
+    ui.eq.layout(W, SH, { x: view.viewW + 4, y: d.p + d.nameH + 8, w: SW - 8, h: Math.max(openH, 24) });
     renderAll();
   }
 
@@ -1216,6 +1226,10 @@
     ui.moreRight.appendChild(document.createTextNode('\u203a'));
     ui.masterBox = el('div', 'master-box', ui.stripsBox);
     ui.master = buildStrip(ui.masterBox, null);
+    ui.eq = window.LR.createEqView({
+      parent: ui.stripsBox, send: send, bindPointer: bindPointer,
+      el: el, place: place, setText: setText, tap: tap
+    });
     bindPan();
     buildStrips(1);   // until the bridge says how many units there are
   }
@@ -1240,6 +1254,7 @@
       } else {
         state.logic = false;
         state.latency = null;
+        ui.eq.stop();
       }
       renderStatus();
     },
