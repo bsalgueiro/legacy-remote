@@ -279,6 +279,9 @@ class Bridge(object):
     # ----- updates to pages -----
 
     def _queue(self, event):
+        if self.debug and event["t"] not in ("meter", "tc"):
+            # Meters and the clock change many times a second: leave them out.
+            self.log("Logic -> pages: %s" % json.dumps(event, separators=(",", ":")))
         key = _event_key(event)
         for client in self.clients:
             client.pending[key] = event

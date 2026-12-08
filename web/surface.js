@@ -592,6 +592,9 @@
           st.touched = false;
           renderFader(s);
           send(faderMessage(s, { t: 'touch', down: false }));
+          if (s.g === null) {
+            masterReleased();
+          }
         }
       };
     }
@@ -785,6 +788,61 @@
     }
   }, 100);
 
+  // ---------- the master's level ----------
+  // Mackie Control has no display for the master: while it's touched, Logic
+  // writes "Volume" and its level over the last strip of the first unit, and
+  // blanks the name beside it. Show the level on the master instead, and keep
+  // showing those two strips' own names and values.
+
+  var MASTER_HOLD = 1500;    // ms after letting go that Logic may still show it
+  var masterShown = { clean: null, until: 0, timer: null };
+
+  function masterActive() {
+    return state.master.touched || now() < masterShown.until;
+  }
+
+  function setMasterLabel(text) {
+    if (ui.master) {
+      setText(ui.master.name, text || 'Master');
+    }
+  }
+
+  // lines: unit 0's display from Logic. Returns the lines to use for the strips.
+  function masterReadout(lines) {
+    var cut = 6 * LCD_CELL;
+    if (!masterActive() || trim(lines[0].substr(7 * LCD_CELL, LCD_CELL)) !== 'Volume') {
+      masterShown.clean = lines;
+      if (!masterActive()) {
+        setMasterLabel(null);
+      }
+      return lines;
+    }
+    var level = shortValue(lines[1].substr(7 * LCD_CELL, LCD_CELL));
+    if (/\d/.test(level)) {
+      setMasterLabel(level);
+    }
+    var clean = masterShown.clean || [pad('', 56), pad('', 56)];
+    return [lines[0].substr(0, cut) + clean[0].substr(cut), lines[1].substr(0, cut) + clean[1].substr(cut)];
+  }
+
+  function masterReleased() {
+    masterShown.until = now() + MASTER_HOLD;
+    if (masterShown.timer) {
+      clearTimeout(masterShown.timer);
+    }
+    masterShown.timer = setTimeout(function () {
+      masterShown.timer = null;
+      if (!masterActive()) {
+        setMasterLabel(null);
+        if (masterShown.clean && state.lcd[0]) {
+          // Logic may never redraw those two strips: put their own text back.
+          state.lcd[0] = masterReadout(state.lcd[0]);
+          renderLcd(0);
+        }
+      }
+    }, MASTER_HOLD + 100);
+  }
+
   // ---------- events from the bridge ----------
 
   function stripFor(ev) {
@@ -810,7 +868,7 @@
     }
     for (var u = 0; u < units.length; u++) {
       var unit = units[u];
-      state.lcd[u] = unit.lcd;
+      state.lcd[u] = u ? unit.lcd : masterReadout(unit.lcd);
       for (var ch = 0; ch < PER_UNIT; ch++) {
         var g = u * PER_UNIT + ch;
         var st = state.strips[g];
@@ -862,7 +920,7 @@
         break;
       case 'lcd':
         if (state.lcd[ev.u || 0]) {
-          state.lcd[ev.u || 0] = ev.lines;
+          state.lcd[ev.u || 0] = ev.u ? ev.lines : masterReadout(ev.lines);
           renderLcd(ev.u || 0);
         }
         break;

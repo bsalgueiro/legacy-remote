@@ -33,10 +33,45 @@ EXTENDERS = 7
 
 class NoMidi(object):
     def __init__(self, index, on_message):
-        pass
+        self.index = index
 
     def send(self, messages):
-        pass
+        if BRIDGE and self.index == 0:
+            for msg in messages:
+                master_from_page(BRIDGE[0], msg)
+
+
+BRIDGE = []   # the running bridge, once it exists
+MASTER_TOUCH = 0x70
+
+
+def master_db(value):
+    """Rough dB for a master fader position, for the demo's readout."""
+    if value <= 0:
+        return "-inf"
+    return ("%.1f dB" % (6 + 40 * math.log10(value / 16383.0))).replace(".", ",")
+
+
+def master_from_page(bridge, msg):
+    """Like Logic: while the master is touched, its level is shown over the last
+    strip of the first unit, and the name beside it is blanked."""
+    if msg[0] == 0x90 and msg[1] == MASTER_TOUCH:
+        if not msg[2]:
+            bridge.loop.call_later(0.3, setup_unit0_display, bridge)
+        return
+    if msg[0] == 0xE8:
+        value = msg[1] | (msg[2] << 7)
+        names = TRACKS[:8]
+        line1 = "".join(n[:7].ljust(7) for n in names[:6]).ljust(42) + " " * 7 + "Volume "
+        line2 = "".join("Pan".ljust(7) for _ in names[:6]).ljust(42) + " " * 7 + master_db(value)[:7].ljust(7)
+        lcd(bridge, 0, 0, line1)
+        lcd(bridge, 0, 56, line2)
+
+
+def setup_unit0_display(bridge):
+    names = TRACKS[:8]
+    lcd(bridge, 0, 0, "".join(n[:7].ljust(7) for n in names).ljust(56))
+    lcd(bridge, 0, 56, "".join("Pan".ljust(7) for _ in names).ljust(56))
 
     def close(self):
         pass
@@ -120,6 +155,7 @@ async def main():
                     pairing=pairing)
     await bridge.start("0.0.0.0", args.port)
     setup(bridge)
+    BRIDGE.append(bridge)
     print("Demo running: open http://localhost:%d  (Ctrl+C to stop)" % args.port)
     if pairing:
         print("Pairing code: %s" % format_code(pairing.code))
