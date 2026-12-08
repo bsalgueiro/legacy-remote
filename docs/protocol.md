@@ -2,6 +2,57 @@
 
 The page opens a WebSocket to `ws://<mac>:<port>/ws`. All messages are JSON text.
 
+## Connecting and pairing
+
+The page files (`/`, `/surface.js`, …) are served to anyone allowed to connect: they're the
+same open-source files as in this repository and hold nothing private. Only the WebSocket, which
+is what controls Logic, needs a paired device. I kept it that way for old browsers. iOS
+home-screen apps can lose cookies, and private browsing on old Safari has no localStorage, so the
+page must always be able to load and show the pairing screen.
+
+1. **Address check.** The bridge only accepts connections from loopback, private IPv4
+   (10/8, 172.16/12, 192.168/16), link-local (169.254/16, fe80::/10) and IPv6 unique-local
+   (fc00::/7) addresses. Others are dropped (`--allow-any-address` turns this off).
+2. **Origin check.** If the WebSocket handshake (or `POST /pair`) has an `Origin` header, it must
+   be `http://` + the `Host` header. That stops a page on another website from driving the
+   surface through the visitor's browser. Requests without `Origin` (not from a browser) pass.
+3. **Pairing.** At start-up the bridge prints a 6-digit code. A device sends it with
+   `POST /pair` (`Content-Type: application/x-www-form-urlencoded`, body `code=123456`, at most
+   1 KB):
+   - `200 {"ok":true,"token":"…"}` plus `Set-Cookie: lr_token=…` (HttpOnly, ~10 years). The page
+     also keeps the token in localStorage.
+   - `403 {"ok":false}`: wrong code.
+   - `429 {"ok":false,"wait":30}`: too many wrong codes from this address. After 5 wrong codes
+     it must wait 30 s, doubling with each further wrong code (up to 15 min).
+   - `429 {"ok":false}` (no `wait`): 50 wrong codes in all; pairing is off until the bridge
+     restarts. Paired devices keep working.
+
+   With `--no-auth`, `POST /pair` answers `{"ok":true,"open":true}` and no token is needed.
+4. **Token.** The WebSocket handshake must carry a paired token, as the `lr_token` cookie or as
+   `/ws?token=…` (the page sends both when it can). Tokens are 32 random bytes; the bridge
+   saves only their SHA-256 hashes (`~/Library/Application Support/Legacy Remote/devices.json`)
+   and compares in constant time. Without a valid token, the bridge completes the handshake,
+   sends `[{"t":"unpaired"}]` and closes with code **4001**. The page then shows the pairing
+   screen and connects again once paired.
+
+## Limits
+
+A broken or hostile client only ever loses its own connection. Logic, the MIDI ports and
+other pages carry on.
+
+| Limit | Value |
+|---|---|
+| Request headers | 16 KB, 100 lines, sent within 10 s |
+| Connections at once | 128 sockets, 32 connected pages |
+| WebSocket message | 64 KB (after joining fragments). Text only, masked, valid UTF-8, RFC 6455 framing; anything else closes that connection |
+| Silence | A page that sends nothing for 120 s is disconnected (the page pings every 5 s) |
+| Events | 100 per message, about 1000 per second per page (bursts of 2000); extra events are dropped |
+| Slow readers | A page that doesn't take an update within 2 s is disconnected; each page has its own queue |
+
+Events with wrong types or out-of-range values (`ch` as a string, `u` past the last unit,
+`NaN`, a missing field, …) are ignored. Problems are logged in the bridge window at most once
+a minute per kind and address.
+
 The bridge emulates several Mackie units: unit `u` = 0 is the main Mackie Control
 (8 strips, master fader, transport), units 1, 2, … are extenders (8 more strips each).
 Strip and fader messages carry `u` (default 0) and `ch` 0–7 within that unit.
@@ -49,7 +100,8 @@ only the latest value per item is sent.
 | `{"t":"meter","ch":0,"v":9}` | Level meter 0–12 (12 = clip); the page should let it fall on its own |
 | `{"t":"tc","text":"  1. 1. 1.  1"}` | Timecode / bars display |
 | `{"t":"assign","text":"PN"}` | Two-character assignment display |
-| `{"t":"pong","id":1}` | Reply to `ping` |
+| `{"t":"pong","id":1}` | Reply to `ping` (`id` echoed if it is a number or a string) |
+| `{"t":"unpaired"}` | The device isn't paired: show the pairing screen (the connection then closes with code 4001) |
 
 Every event from a unit carries its `u`. `lcd` lines belong to that unit's 8 strips.
 

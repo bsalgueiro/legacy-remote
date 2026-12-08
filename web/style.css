@@ -292,3 +292,58 @@ html, body {
 .eq-hint { position: absolute; text-align: center; font-size: 14px; color: #8f959d; pointer-events: none; }
 .eq .btn { font-size: 12px; }
 .eq-open { z-index: 5; font-size: 11px; text-align: center; }
+
+/* ---------- pairing screen (pair.js) ---------- */
+.pair {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  background: #16181b;
+  overflow: auto;
+}
+.pair-panel {
+  max-width: 420px;
+  margin: 40px auto 0 auto;
+  padding: 0 20px;
+  text-align: center;
+}
+.pair h1 { font-size: 24px; font-weight: normal; margin: 0 0 12px 0; }
+.pair p { font-size: 15px; line-height: 1.4; color: #8a8f96; margin: 0 0 20px 0; }
+.pair-input, .pair-button {
+  font-size: 24px;
+  height: 48px;
+  vertical-align: middle;
+  border-radius: 6px;
+  -webkit-appearance: none;
+  -webkit-box-sizing: border-box;
+  -moz-box-sizing: border-box;
+  box-sizing: border-box;
+}
+.pair-input {
+  width: 170px;
+  padding: 0 10px;
+  margin-right: 8px;
+  text-align: center;
+  letter-spacing: 2px;
+  color: #ffffff;
+  background: #050506;
+  border: 1px solid #43474e;
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  -ms-user-select: text;
+  user-select: text;
+}
+.pair-button {
+  padding: 0 22px;
+  color: #16181b;
+  background: #3ec46d;
+  border: 0;
+  cursor: pointer;
+}
+.pair-button[disabled] { opacity: 0.5; }
+.pair-message { min-height: 20px; margin-top: 16px; font-size: 15px; color: #8a8f96; }
+.pair-error { color: #e5413b; }

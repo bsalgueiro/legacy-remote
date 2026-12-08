@@ -9,6 +9,9 @@
  *   handlers.onStatus(connected)        bridge connection up / down
  *   handlers.onLatency(milliseconds)
  *   .send(object)
+ *
+ * If the bridge answers {"t":"unpaired"} (or closes with code 4001), the device
+ * isn't paired: it shows LR.Pairing's code screen and connects again once paired.
  */
 var LR = window.LR || {};
 
@@ -21,6 +24,7 @@ LR.Connection = function (url, handlers) {
   this.pingId = 0;
   this.pingSent = {};
   this.pendingLogs = [];   // errors that happened while disconnected
+  this.unpaired = false;
   this.open();
   this.reportErrors();
   var self = this;
@@ -30,8 +34,13 @@ LR.Connection = function (url, handlers) {
 LR.Connection.prototype.open = function () {
   var self = this;
   var ws;
+  var url = this.url;
+  var token = LR.Pairing ? LR.Pairing.token() : '';
+  if (token) {
+    url += (url.indexOf('?') < 0 ? '?' : '&') + 'token=' + encodeURIComponent(token);
+  }
   try {
-    ws = new WebSocket(this.url);
+    ws = new WebSocket(url);
   } catch (e) {
     this.scheduleRetry();
     return;
@@ -61,7 +70,9 @@ LR.Connection.prototype.open = function () {
     var rest = [];
     for (var i = 0; i < events.length; i++) {
       var ev = events[i];
-      if (ev.t === 'pong') {
+      if (ev.t === 'unpaired') {
+        self.unpaired = true;
+      } else if (ev.t === 'pong') {
         var sent = self.pingSent[ev.id];
         if (sent) {
           delete self.pingSent[ev.id];
@@ -75,7 +86,7 @@ LR.Connection.prototype.open = function () {
       self.handlers.onEvents(rest);
     }
   };
-  ws.onclose = function () {
+  ws.onclose = function (e) {
     if (self.ws !== ws) {
       return;
     }
@@ -83,6 +94,14 @@ LR.Connection.prototype.open = function () {
     if (self.connected) {
       self.connected = false;
       self.handlers.onStatus(false);
+    }
+    if ((self.unpaired || (e && e.code === 4001)) && LR.Pairing) {
+      self.unpaired = false;
+      LR.Pairing.show(function () {
+        self.retryDelay = 500;
+        self.open();
+      });
+      return;
     }
     self.scheduleRetry();
   };

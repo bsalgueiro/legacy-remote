@@ -1,11 +1,13 @@
 """Run the bridge with a simulated Logic session: no Logic and no MIDI needed.
 
 Useful for trying the page, working on it on any computer, and taking the
-screenshots in the docs. Everything the page sends is ignored.
+screenshots in the docs. Apart from the simulated Channel EQ below, everything the
+page sends is ignored.
 
     python3 tools/demo_logic.py            # then open http://localhost:8799
     python3 tools/demo_logic.py --port 9000
     python3 tools/demo_logic.py --no-tracks   # strips past the last track, as Logic shows them
+    python3 tools/demo_logic.py --pairing     # ask for a pairing code, as the real bridge does
 
 Press EQ twice on the page for a simulated Channel EQ (Name/Value shows its
 values, V-Pots change them roughly the way Logic does), and Pan to go back.
@@ -17,10 +19,12 @@ import asyncio
 import math
 import os
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "bridge"))
 
+from legacy_remote.pairing import Pairing, format_code  # noqa: E402
 from legacy_remote.server import Bridge  # noqa: E402
 
 TRACKS = ["Kick", "Snare", "OH", "Bass", "Keys", "Piano", "Lead Vx", "BV",
@@ -259,12 +263,19 @@ async def main():
     parser.add_argument("--port", type=int, default=8799)
     parser.add_argument("--no-tracks", action="store_true",
                         help="show strips without tracks, as when the page points past the last track")
+    parser.add_argument("--pairing", action="store_true",
+                        help="ask devices for a pairing code (paired devices are forgotten on exit)")
     parser.add_argument("--eq", action="store_true",
                         help="start in the simulated Channel EQ of the selected track")
     args = parser.parse_args()
     if args.no_tracks:
         del TRACKS[:]
-    bridge = Bridge(os.path.join(ROOT, "web"), NoMidi, log=lambda *a: None, extenders=EXTENDERS)
+    pairing = None
+    if args.pairing:
+        store = os.path.join(tempfile.mkdtemp(prefix="legacy-remote-demo-"), "devices.json")
+        pairing = Pairing(store, log=print)
+    bridge = Bridge(os.path.join(ROOT, "web"), NoMidi, log=lambda *a: None, extenders=EXTENDERS,
+                    pairing=pairing)
     await bridge.start("0.0.0.0", args.port)
     setup(bridge)
     SIM.append(ChannelEq(bridge))
@@ -272,6 +283,8 @@ async def main():
         SIM[0].mode = "eq"
         SIM[0].draw()
     print("Demo running: open http://localhost:%d  (Ctrl+C to stop)" % args.port)
+    if pairing:
+        print("Pairing code: %s" % format_code(pairing.code))
     loop = asyncio.get_event_loop()
     start = loop.time()
     while True:

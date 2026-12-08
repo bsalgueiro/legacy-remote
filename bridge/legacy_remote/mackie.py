@@ -4,6 +4,7 @@ between Logic's MIDI and the simple events the web page uses.
 Pure Python with no I/O, so it can be tested without Logic or CoreMIDI.
 """
 
+import math
 import time
 
 MODEL_MAIN = 0x14       # Mackie Control
@@ -83,6 +84,16 @@ def _display_char(value):
     char = chr(code + 0x40) if code < 0x20 else chr(code)
     dot = bool(value & 0x40)
     return char, dot
+
+
+def _is_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_number(value):
+    """A finite int or float (not a bool, NaN or infinity)."""
+    return (isinstance(value, (int, float)) and not isinstance(value, bool)
+            and math.isfinite(value))
 
 
 def _relative(delta):
@@ -288,25 +299,34 @@ class MackieSurface(object):
         return [[0xB0, JOG_CC, _relative(delta)]]
 
     def client_event(self, event):
-        """Dispatch one JSON event from the page; returns MIDI messages for Logic."""
+        """Dispatch one JSON event from the page; returns MIDI messages for Logic.
+
+        Anything malformed (wrong types, out-of-range channels, missing fields)
+        is ignored and returns no messages.
+        """
+        if not isinstance(event, dict):
+            return []
         kind = event.get("t")
         ch = event.get("ch")
-        if ch is not None and not isinstance(ch, int):
+        if ch is not None and not _is_int(ch):
             return []
         if kind == "btn":
-            return self.client_button(str(event.get("name")), bool(event.get("down")), ch)
+            name = event.get("name")
+            if not isinstance(name, str):
+                return []
+            return self.client_button(name, bool(event.get("down")), ch)
         if kind == "touch" and ch is not None:
             return self.client_touch(ch, bool(event.get("down")))
         if kind == "fader" and ch is not None:
             value = event.get("v")
-            if isinstance(value, (int, float)):
+            if _is_number(value):
                 return self.client_fader(ch, value)
         if kind == "vpot" and ch is not None:
             delta = event.get("d")
-            if isinstance(delta, (int, float)):
+            if _is_number(delta):
                 return self.client_vpot(ch, delta)
         if kind == "jog":
             delta = event.get("d")
-            if isinstance(delta, (int, float)):
+            if _is_number(delta):
                 return self.client_jog(delta)
         return []
