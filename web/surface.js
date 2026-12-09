@@ -58,20 +58,18 @@
 
   // null = a gap between groups
   var BOTTOM = [
-    { name: 'bank_left', label: '« Bank' },
-    { name: 'bank_right', label: 'Bank »' },
-    { name: 'channel_left', label: '‹ Ch' },
-    { name: 'channel_right', label: 'Ch ›' },
-    null,
     // Logic's Pan view: faders for volume, knobs for pan. (Its Track view,
-    // with track settings on the knobs, isn't offered.)
-    { name: 'pan', label: 'Volume' },
-    { name: 'send', label: 'Send' },
-    { name: 'plugin', label: 'Plug-in' },
-    { name: 'eq', label: 'EQ' },
-    { name: 'instrument', label: 'Instr' },
-    null,
-    { name: 'flip', label: 'Flip' },
+    // with track settings on the knobs, isn't offered.) Flip (faders and knobs
+    // swapped) has no button either: if Logic is left in it, Volume turns it off.
+    { name: 'pan', label: 'Volume', after: function () {
+      pluginView.leave();
+      if (state.leds.flip) {
+        tap('flip');
+      }
+    } },
+    { name: 'send', label: 'Sends', after: function () { pluginView.leave(); } },
+    // Plug-in shows the selected track's plug-ins (the Channel EQ as a graph): see plugins.js.
+    { name: 'plugin', label: 'Plug-in', after: function () { pluginView.entered('plugin'); } },
     null,
     { name: 'undo', label: 'Undo' },
     { name: 'save', label: 'Save' },
@@ -93,6 +91,7 @@
     latency: null,
     units: 0,
     lcd: [],        // per unit: [line1, line2]
+    assign: '',     // Logic's two-character display
     strips: [],     // per strip: { fader, touched, vpot, meter, meterTime }
     master: { fader: null, touched: false },
     leds: {}        // led key -> 0 / 1 / 2
@@ -208,9 +207,12 @@
   var activeTouches = {};
   var mouseHandler = null;
 
+  var lastInput = 0;   // when this device was last touched
+
   function bindPointer(element, makeHandler) {
     element.addEventListener('touchstart', function (e) {
       e.preventDefault();   // also stops the emulated mouse events
+      lastInput = now();
       for (var i = 0; i < e.changedTouches.length; i++) {
         var t = e.changedTouches[i];
         var h = makeHandler();
@@ -223,6 +225,7 @@
         return;
       }
       e.preventDefault();
+      lastInput = now();
       mouseHandler = makeHandler();
       mouseHandler.start(e.clientX, e.clientY);
     }, false);
@@ -312,6 +315,9 @@
             def.press();
           } else {
             send(message(true));
+          }
+          if (def.after) {
+            def.after();
           }
         },
         move: function () {},
@@ -422,14 +428,46 @@
 
   // ---------- hiding unused strips ----------
 
+  // Track names: in the Plug-in view Logic's displays show the plug-in's
+  // settings instead, so the strips keep the names from before.
+  var trackNames = [];
+
+  function rememberNames(u) {
+    var v = display.viewOf(state.assign);
+    var line = state.lcd[u] && state.lcd[u][0];
+    // Blank lines too: a display without tracks (strips past the last track).
+    if (typeof line === 'string' && (v === 'volume' || v === 'send' || v === null) &&
+        !(pluginView && pluginView.isShown())) {
+      trackNames[u] = line;
+    }
+  }
+
+  // The Plug-in view is open, or Logic hasn't left it yet.
+  function inPlugins() {
+    var v = display.viewOf(state.assign);
+    return !!pluginView && (pluginView.isShown() || v === 'plugin' || v === 'eq' || v === 'instrument');
+  }
+
+  function namesLine(u) {
+    if (inPlugins()) {
+      // Opened before any track name was seen (the page loaded in this view): blank.
+      return trackNames[u] || '';
+    }
+    return state.lcd[u] ? state.lcd[u][0] : '';
+  }
+
   function stripUsed(g) {
-    var lines = state.lcd[Math.floor(g / PER_UNIT)];
+    var u = Math.floor(g / PER_UNIT);
+    var lines = state.lcd[u];
     if (!lines) {
       return false;
     }
     var at = (g % PER_UNIT) * LCD_CELL;
     // Logic leaves the name blank on strips without a track, and shows "-" as their value.
-    var name = trim(lines[0].substr(at, LCD_CELL));
+    var name = trim(namesLine(u).substr(at, LCD_CELL));
+    if (inPlugins()) {
+      return trackNames[u] === undefined || name !== '';
+    }
     var value = trim(lines[1].substr(at, LCD_CELL));
     return name !== '' || (value !== '' && value !== '-');
   }
@@ -458,6 +496,17 @@
 
   // New tracks show up at once; strips are hidden only after staying empty for
   // a moment, because Logic briefly clears the display when switching views.
+  // Logic can't go before its first track, so pressing Bank Left enough times gets there.
+  function firstTracks() {
+    var left = 16;   // enough for 128 tracks
+    (function press() {
+      tap('bank_left');
+      if (--left > 0) {
+        setTimeout(press, 80);
+      }
+    }());
+  }
+
   function updateVisible() {
     var used = usedCount();
     // Before Logic sends any names, show the first unit so the page isn't blank.
@@ -489,9 +538,8 @@
   function setEmpty(s, on) {
     s.empty = on;
     s.root.className = s.root.className.replace(/ empty/g, '') + (on ? ' empty' : '');
-    var lines = state.lcd[s.address.u];
-    if (lines) {
-      setText(s.name, on ? 'Empty' : trim(lines[0].substr(s.address.ch * LCD_CELL, LCD_CELL)));
+    if (state.lcd[s.address.u]) {
+      setText(s.name, on ? 'Empty' : trim(namesLine(s.address.u).substr(s.address.ch * LCD_CELL, LCD_CELL)));
     }
   }
 
@@ -752,13 +800,16 @@
       if (!s) {
         continue;
       }
-      setText(s.name, s.empty ? 'Empty' : trim(lines[0].substr(ch * LCD_CELL, LCD_CELL)));
-      setText(s.value, shortValue(lines[1].substr(ch * LCD_CELL, LCD_CELL)));
+      setText(s.name, s.empty ? 'Empty' : trim(namesLine(unit).substr(ch * LCD_CELL, LCD_CELL)));
+      setText(s.value, inPlugins() ? '' : shortValue(lines[1].substr(ch * LCD_CELL, LCD_CELL)));
     }
     updateVisible();
     updateEmpty();
     if (ui.eq) {
       ui.eq.update(state.lcd, state.units);
+    }
+    if (pluginView) {
+      pluginView.update();
     }
   }
 
@@ -823,6 +874,17 @@
     }
   });
   var sendBar = null;
+  var pluginView = null;
+
+  // The name of the track selected in Logic (its SEL is lit), or ''.
+  function selectedTrackName() {
+    for (var g = 0; g < ui.strips.length; g++) {
+      if (state.leds[ledKey('select', g)]) {
+        return trim(namesLine(Math.floor(g / PER_UNIT)).substr((g % PER_UNIT) * LCD_CELL, LCD_CELL));
+      }
+    }
+    return '';
+  }
 
   // Show a fader's level on its cap (only while it is touched here).
   function setCapLevel(s, level) {
@@ -853,8 +915,16 @@
   // whenever Logic is in it, press Name/Value once to get the values back.
   var NAMES_RETRY = 3000;   // ms before pressing it again if Logic stays there
   var namesPressed = 0;
+  var NAMES_OWNER = 60000;  // ms after its last touch a device still looks after Name/Value
 
   function leaveNamesMode() {
+    var v = display.viewOf(state.assign);
+    // Only the device in use presses it: with two pages open, both pressing
+    // would turn it off and on again.
+    if (pluginView.isShown() || v === 'plugin' || v === 'eq' || v === 'instrument' ||
+        now() - lastInput > NAMES_OWNER) {
+      return;
+    }
     for (var u = 0; u < state.lcd.length; u++) {
       if (state.lcd[u] && display.showsNames(state.lcd[u])) {
         if (now() - namesPressed > NAMES_RETRY) {
@@ -869,8 +939,9 @@
 
   // The Send view: the fader makes way for a bigger knob and its value, and
   // the bar picks the send (sends.js).
-  function showSendView(on) {
-    ui.stripsBox.className = on ? 'send-view' : '';
+  function showSendView() {
+    ui.stripsBox.className = sendBar.isShown() ? 'send-view' :
+      pluginView.isShown() ? 'plugin-view' : '';
     layout();
   }
 
@@ -895,7 +966,11 @@
     state.logic = !!ev.logic;
     setText(ui.timecode, ev.tc || '');
     setText(ui.assign, ev.assign || '');
-    sendBar.assign(ev.assign || '');
+    if (!display.held(ev.assign)) {
+      state.assign = ev.assign || '';
+      sendBar.assign(state.assign);
+      pluginView.assign(state.assign);
+    }
     // Global button lights come from the main unit.
     var key;
     for (key in ui.buttons) {
@@ -906,6 +981,7 @@
     for (var u = 0; u < units.length; u++) {
       var unit = units[u];
       state.lcd[u] = readLcd(u, unit.lcd);
+      rememberNames(u);
       for (var ch = 0; ch < PER_UNIT; ch++) {
         var g = u * PER_UNIT + ch;
         var st = state.strips[g];
@@ -972,6 +1048,7 @@
       case 'lcd':
         if (state.lcd[ev.u || 0]) {
           state.lcd[ev.u || 0] = readLcd(ev.u || 0, ev.lines);
+          rememberNames(ev.u || 0);
           renderLcd(ev.u || 0);
           leaveNamesMode();
         }
@@ -996,7 +1073,16 @@
         break;
       case 'assign':
         setText(ui.assign, ev.text);
+        if (display.held(ev.text)) {
+          break;   // a button is held: wait for the view it leads to
+        }
+        var wasPlugins = inPlugins();
+        state.assign = ev.text;
         sendBar.assign(ev.text);
+        pluginView.assign(ev.text);
+        if (wasPlugins && !inPlugins()) {
+          renderAll();   // the names and values held back while in the Plug-in view
+        }
         break;
     }
   }
@@ -1116,7 +1202,7 @@
       place(s.grip, d.p + 2, d.gripTop, SW - 2 * d.p - 4, d.gripH);
       // In the Send view the fader makes way: the buttons go up, and the knob,
       // bigger, goes under them with its value (the send's bus or level).
-      var btnTop = d.sends ? d.knobTop : d.btnTop;
+      var btnTop = d.sends || d.plugins ? d.knobTop : d.btnTop;
       var btnW = (SW - (d.btnCols + 1) * d.p) / d.btnCols;
       if (d.sends) {
         var knobTop = btnTop + Math.ceil(s.buttons.length / d.btnCols) * (d.btnH + d.p) + 12;
@@ -1225,7 +1311,7 @@
     ui.displays.style.lineHeight = barH + 'px';
 
     // bottom bar: the buttons come in groups (split by null in BOTTOM). On narrow
-    // screens they take two rows: navigation + edit on top, view modes + flip below.
+    // screens they take two rows: edit on top, the views below.
     var groups = [[]];
     for (i = 0; i < BOTTOM.length; i++) {
       if (BOTTOM[i]) {
@@ -1236,12 +1322,14 @@
     }
     var gapW = 14;
     var oneRowW = (W - 8 - (groups.length - 1) * gapW) / (BOTTOM.length - groups.length + 1);
-    var rows = oneRowW < 40 ? [[0, 3], [1, 2]] : [[0, 1, 2, 3]];
+    var rows = oneRowW < 40 ? [[1], [0]] : [[0, 1]];
     var bottomH = rows.length * barH;
     ui.bottom.style.height = bottomH + 'px';
     var buttonOf = {}, k = 0;
     for (i = 0; i < BOTTOM.length; i++) {
-      if (BOTTOM[i]) { buttonOf[i] = ui.bottomButtons[k++]; }
+      if (BOTTOM[i]) {
+        buttonOf[i] = ui.bottomButtons[k++];
+      }
     }
     for (var r = 0; r < rows.length; r++) {
       var count = 0;
@@ -1290,6 +1378,12 @@
     d.capW = Math.round(Math.min(SW * 0.62, 60));
     d.bottomEdge = SH - d.p - 2;
     d.sends = sendBar.isShown();
+    d.plugins = pluginView.isShown();
+    if (d.plugins) {
+      // Under the strips' names and buttons (SEL picks the track).
+      var panelTop = d.knobTop + btnRows * d.btnH + (btnRows - 1) * d.p + 10;
+      pluginView.layout(0, panelTop, view.viewW, SH - panelTop);
+    }
     if (d.sends) {
       var sendBarH = sendBar.height(view.viewW, barH);
       sendBar.layout(0, SH - sendBarH, view.viewW, sendBarH);
@@ -1311,10 +1405,6 @@
     var hintW = Math.min(view.viewW - 24, 360);
     place(ui.emptyHint, (view.viewW - hintW) / 2, d.faderTop + 20, hintW);
     setOffset(Math.round(view.offset / SW) * SW);
-    // The EQ graph covers the strips; its "EQ graph" button sits in the master
-    // column's empty space between the name and the fader.
-    var openH = Math.min(36, d.faderTop - d.p - d.nameH - 12);
-    ui.eq.layout(W, SH, { x: view.viewW + 4, y: d.p + d.nameH + 8, w: SW - 8, h: Math.max(openH, 24) });
     renderAll();
   }
 
@@ -1354,19 +1444,38 @@
     }, ui.viewport);
     el('b', null, ui.emptyHint).appendChild(document.createTextNode('No tracks on these strips'));
     el('div', null, ui.emptyHint).appendChild(document.createTextNode(
-      'Tap \u00ab Bank to go back to your first tracks, or Volume for volume and pan. ' +
+      'Logic is showing the strips past your last track. ' +
       'Also using a hardware controller? Give Legacy Remote its own row in ' +
       'Logic\u2019s Control Surfaces Setup.'));
+    var firstBtn = el('div', 'btn empty-first', ui.emptyHint);
+    setText(firstBtn, 'Show my first tracks');
+    bindPointer(firstBtn, function () {
+      return { start: firstTracks, move: function () {}, end: function () {} };
+    });
     ui.moreLeft = el('div', 'more more-left', ui.viewport);
     ui.moreLeft.appendChild(document.createTextNode('\u2039'));
     ui.moreRight = el('div', 'more more-right', ui.viewport);
     ui.moreRight.appendChild(document.createTextNode('\u203a'));
     ui.masterBox = el('div', 'master-box', ui.stripsBox);
     ui.master = buildStrip(ui.masterBox, null);
+    pluginView = window.LR.createPluginView({
+      el: el,
+      place: place,
+      setText: setText,
+      bindPointer: bindPointer,
+      send: send,
+      tap: tap,
+      lcd: function () {
+        return state.lcd;
+      },
+      trackName: selectedTrackName,
+      shown: showSendView
+    }, ui.viewport);
     ui.eq = window.LR.createEqView({
-      parent: ui.stripsBox, send: send, bindPointer: bindPointer,
+      parent: pluginView.root, send: send, bindPointer: bindPointer,
       el: el, place: place, setText: setText, tap: tap
     });
+    pluginView.setEq(ui.eq);
     bindPan();
     buildStrips(1);   // until the bridge says how many units there are
   }

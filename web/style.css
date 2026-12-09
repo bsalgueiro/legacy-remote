@@ -172,6 +172,32 @@ html, body {
 .send-view .master .ruler,
 .send-view .master .zone,
 .send-view .master .cap { display: block; }
+/* the Plug-in view: the strips keep their names and buttons, the panel below
+   shows the selected track's plug-ins or a plug-in's settings */
+.plugin-view .strip .value,
+.plugin-view .strip .vpot,
+.plugin-view .strip .track,
+.plugin-view .strip .ruler,
+.plugin-view .strip .zone,
+.plugin-view .strip .cap,
+.plugin-view .strip .meter { display: none; }
+.plugin-view .master .track,
+.plugin-view .master .ruler,
+.plugin-view .master .zone,
+.plugin-view .master .cap { display: block; }
+.plugins { position: absolute; background: #16181b; border-top: 1px solid #2c2f34; }
+.plugins-head, .plugins-body { position: absolute; }
+.plugins-title { position: absolute; color: #e8eaed; font-size: 14px; font-weight: bold; white-space: nowrap; overflow: hidden; }
+.plugins-note { position: absolute; color: #8a8f96; font-size: 13px; text-align: center; }
+.plugin-tile { text-align: left; padding: 0 10px; }
+.plugin-tile .tile-label { color: #8a8f96; font-size: 11px; line-height: 14px; margin-top: 9px; white-space: nowrap; overflow: hidden; }
+.plugin-tile .tile-value { color: #8fd3ff; font-size: 16px; font-weight: bold; line-height: 22px; white-space: nowrap; overflow: hidden; }
+.plugin-tile.slot .tile-value { color: #e8eaed; }
+.plugin-tile.slot .tile-label, .plugin-tile.slot .tile-value { margin-right: 56px; }
+.plugin-tile.off .tile-value { color: #6d7278; }
+.tile-switch { position: absolute; right: 6px; top: 50%; margin-top: -15px; width: 46px; height: 28px; line-height: 28px;
+  border-radius: 14px; border: 1px solid #3a3e44; background: #1b1d21; color: #8a8f96; font-size: 12px; font-weight: bold; text-align: center; }
+.tile-switch.on { background: #2f7d4a; border-color: #3c9a5c; color: #fff; }
 .send-bar { position: absolute; background: #1b1d21; border-top: 1px solid #2c2f34; }
 .send-title { position: absolute; color: #8a8f96; font-size: 13px; font-weight: bold; text-align: center; }
 
@@ -270,6 +296,7 @@ html, body {
   pointer-events: none;
 }
 .empty-hint b { display: block; margin-bottom: 4px; color: #e8eaed; font-size: 15px; }
+.empty-hint .empty-first { position: static; display: block; margin-top: 10px; padding: 10px; font-size: 14px; color: #e8eaed; }
 .pan-zone { position: absolute; z-index: 2; }   /* swipe over the names to scroll */
 .scrollbar { position: absolute; z-index: 3; background: #23262a; display: none; }
 .scrollbar .thumb { position: absolute; top: 0; background: #67c1ff; border-radius: 2px; }
@@ -324,7 +351,6 @@ html, body {
 }
 .eq-hint { position: absolute; text-align: center; font-size: 14px; color: #8f959d; pointer-events: none; }
 .eq .btn { font-size: 12px; }
-.eq-open { z-index: 5; font-size: 11px; text-align: center; }
 
 /* ---------- pairing screen (pair.js) ---------- */
 .ports-warning {

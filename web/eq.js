@@ -175,13 +175,11 @@
     var view = {
       active: false,      // a Channel EQ is on the displays
       open: false,        // the graph is showing
-      hidden: false,      // the user chose the knobs for this visit
       missingSince: 0,    // when the EQ left the displays (Logic briefly clears them when switching)
       valuesShown: false,
-      pressedNameValue: false,
-      nameValueAt: 0,
       garbled: false,     // the displays repeat themselves (see above)
       lastTurn: 0,
+      turned: {},         // per unit: the setting last turned (Logic shows its long name)
       resyncPhase: 0,     // 1: Name/Value tapped off, 2: tapped on again
       resyncAt: 0,
       selected: bands[2],
@@ -197,8 +195,6 @@
     var head = el('div', 'eq-head', root);
     var title = el('div', 'eq-title', head);
     setText(title, 'Channel EQ');
-    var knobsBtn = el('div', 'btn eq-knobs', head);
-    setText(knobsBtn, 'Knobs');
     var canvas = el('canvas', 'eq-graph', root);
     var info = el('div', 'eq-info', root);
     var infoName = el('div', 'eq-band', info);
@@ -214,9 +210,6 @@
     var slopeUp = el('div', 'btn', info);
     setText(slopeUp, 'Slope +');
     var hint = el('div', 'eq-hint', root);
-    var openBtn = el('div', 'btn eq-open', opts.parent);
-    setText(openBtn, 'EQ graph');
-    openBtn.style.display = 'none';
     var ctx = canvas.getContext ? canvas.getContext('2d') : null;
 
     function button(b, press) {
@@ -234,14 +227,6 @@
       });
     }
 
-    button(knobsBtn, function () {
-      view.hidden = true;
-      setOpen(false);
-    });
-    button(openBtn, function () {
-      view.hidden = false;
-      setOpen(true);
-    });
     button(onBtn, function () {
       var p = view.selected.p.on;
       var on = shown(p);
@@ -298,8 +283,6 @@
         view.valuesShown = onTop >= below;
         if (!view.active) {
           view.active = true;
-          view.hidden = false;
-          view.pressedNameValue = false;
           start();
         }
       }
@@ -324,12 +307,8 @@
         if (!view.resyncPhase) {
           readValues(lcd);
         }
-      } else if (!view.resyncPhase && !view.pressedNameValue && now() - view.nameValueAt > 2000) {
-        // Names only: turn on Name/Value to get the values, and turn it off again on the way out.
-        view.pressedNameValue = true;
-        view.nameValueAt = now();
-        opts.tap('name_value');
       }
+      // Names only (Name/Value off): the Plug-in view (plugins.js) turns it on.
       view.dirty = true;
     }
 
@@ -348,6 +327,15 @@
             (nameCell !== p.name && !lineHasNames(lcd[p.u][0]))) {
           continue;
         }
+        if (nameCell !== p.name) {
+          // A long name is over this cell: only the setting being turned shows
+          // its value here (the others are covered), and Logic may start it in
+          // the cell before (the last cell: "     18" "400 Hz " is 18400 Hz).
+          if (view.turned[p.u] !== p) {
+            continue;
+          }
+          text = liveText(lcd[p.u][1], p.ch);
+        }
         // After a turn, only the live value (shown with the long name) is current
         // until the next resync: the short-name cell may be redrawn with an old one.
         if (p.live && nameCell === p.name) {
@@ -364,6 +352,15 @@
         }
         p.text = text;
       }
+    }
+
+    // The value in cell ch, with any part of it that spills from the cell before.
+    function liveText(line, ch) {
+      var start = ch * LCD_CELL;
+      while (start > 0 && line.charAt(start - 1) !== ' ') {
+        start--;
+      }
+      return trim(line.substr(start, (ch + 1) * LCD_CELL - start));
     }
 
     function lineHasNames(line) {
@@ -402,6 +399,7 @@
       }
       opts.send({ t: 'vpot', u: p.u, ch: p.ch, d: clamp(d, -15, 15) });
       p.live = true;
+      view.turned[p.u] = p;
       view.lastTurn = now();
       view.resyncAt = view.lastTurn + SETTLE;
       p.sentAt = now();
@@ -836,7 +834,7 @@
       if (!view.timer) {
         view.timer = setInterval(tick, TICK);
       }
-      setOpen(!view.hidden);
+      setOpen(true);
     }
 
     // The Channel EQ left the displays (another mode, another plug-in, Logic gone).
@@ -846,17 +844,7 @@
         clearInterval(view.timer);
         view.timer = null;
       }
-      // Leave Name/Value as it was before the view, counting a resync caught halfway.
-      var restore = view.pressedNameValue;
-      if (view.resyncPhase === 1) {
-        restore = !restore;
-      }
-      view.pressedNameValue = false;
       view.resyncPhase = 0;
-      if (restore) {
-        view.nameValueAt = now();
-        opts.tap('name_value');
-      }
       for (var k = 0; k < list.length; k++) {
         var p = list[k];
         p.u = p.ch = -1;
@@ -866,31 +854,28 @@
         p.live = false;
       }
       dragging = {};
+      view.turned = {};
       view.garbled = false;
       view.resyncAt = 0;
       setOpen(false);
-      openBtn.style.display = 'none';
     }
 
     function setOpen(open) {
       view.open = open;
       root.style.display = open ? 'block' : 'none';
-      openBtn.style.display = view.active && !open ? 'block' : 'none';
       view.dirty = true;
     }
 
-    // width, height: the strips area; openRect: where the "EQ graph" button goes
-    function layout(width, height, openRect) {
+    // width, height: the area for the graph, top: where it starts in the parent
+    function layout(width, height, top) {
       // Narrow screens (phones held upright): the band's values get a row of their own.
       var narrow = width < 560;
       var headH = 36, rowH = 42, p = 6;
       var infoH = narrow ? 2 * rowH : rowH;
-      place(root, 0, 0, width, height);
+      place(root, 0, top || 0, width, height);
       place(head, 0, 0, width, headH);
       place(title, 12, 0, width / 2, headH);
       title.style.lineHeight = headH + 'px';
-      place(knobsBtn, width - 96, 5, 86, headH - 10);
-      knobsBtn.style.lineHeight = (headH - 12) + 'px';
       view.w = Math.max(10, width - 2 * p);
       view.h = Math.max(10, height - headH - infoH - 2 * p);
       place(canvas, p, headH + p, view.w, view.h);
@@ -915,17 +900,24 @@
       place(infoText, 12 + nameW, 0, Math.max(0, textW - nameW), rowH);
       infoText.style.lineHeight = rowH + 'px';
 
-      if (openRect) {
-        place(openBtn, openRect.x, openRect.y, openRect.w, openRect.h);
-        openBtn.style.lineHeight = (openRect.h - 2) + 'px';
-      }
       view.dirty = true;
       if (view.open) {
         tick();
       }
     }
 
-    return { update: update, layout: layout, stop: function () { if (view.active) { stop(); } } };
+    return {
+      update: update,
+      layout: layout,
+      isOpen: function () {
+        return view.open;
+      },
+      stop: function () {
+        if (view.active) {
+          stop();
+        }
+      }
+    };
   }
 
   LR.createEqView = createEqView;

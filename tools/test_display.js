@@ -120,6 +120,41 @@ test("Logic's MIDI ports notice is recognised", function () {
   assert.ok(!display.portsChanged([NAMES1, DESTS1]));
 });
 
+test("Logic's views from its two-character display", function () {
+  assert.strictEqual(display.viewOf('PN'), 'volume');
+  assert.strictEqual(display.viewOf('S3'), 'send');
+  assert.strictEqual(display.viewOf('P1'), 'plugin');
+  assert.strictEqual(display.viewOf('PL'), 'plugin');
+  assert.strictEqual(display.viewOf('EQ'), 'eq');
+  assert.strictEqual(display.viewOf('IN'), 'instrument');
+  assert.strictEqual(display.viewOf('TR'), null);
+  // While Volume is held Logic shows "P_" (Pan), not the Plug-in view.
+  assert.strictEqual(display.viewOf('P_'), null);
+  assert.ok(display.held('P_') && display.held('S_') && !display.held('PL') && !display.held('PN'));
+  assert.ok(display.acrossTracks('P1') && display.acrossTracks('E1'));
+  assert.ok(!display.acrossTracks('PL') && !display.acrossTracks('EQ') && !display.acrossTracks('S1'));
+});
+
+test("the selected track's insert slots", function () {
+  var list = display.slots(['Ins1Pl Ins2Pl Ins3Pl Ins4Pl Ins5Pl Ins6Pl Ins7Pl Ins8Pl ',
+                            '*Ch EQ Compr  --     --     --     --     --     --     ']);
+  assert.strictEqual(list.length, 8);
+  assert.deepStrictEqual(list[0], { ch: 0, slot: 1, name: 'Ch EQ', on: true });
+  assert.deepStrictEqual(list[1], { ch: 1, slot: 2, name: 'Compr', on: false });
+  assert.deepStrictEqual(list[2], { ch: 2, slot: 3, name: '', on: false });
+  assert.ok(display.isChannelEq(list[0].name));
+  assert.ok(display.isChannelEq('Ch EQ'));
+  assert.ok(!display.isChannelEq('H-Com'));
+  assert.strictEqual(display.slots([NAMES1, DESTS1]), null);
+});
+
+test('Name/Value off in a one-track view: a header on line 1', function () {
+  assert.ok(display.showsHeader(['Track 7 "Lead Vx"                EQs           Page 1/1 ',
+                                 'LoCutF LoCutS LoCutQ LCO/Of LoShF  LoShGa LoShQ  LSO/Of ']));
+  assert.ok(!display.showsHeader(['LoCutF LoCutS LoCutQ LCO/Of LoShF  LoShGa LoShQ  LSO/Of ',
+                                  '20.0Hz 12     0.71   Off    75.0Hz 0.0 dB 1.00   On     ']));
+});
+
 var failed = 0;
 tests.forEach(function (t) {
   clock = 10000;

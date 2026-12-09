@@ -26,7 +26,7 @@
   var CELL = 7;
   var HOLD = 1500;   // ms after a fader moved / a knob turned that an overlay is its
 
-  var LEVEL_RE = /([-+]?\d+(?:[.,]\d+)?)\s*dB|(-?(?:inf|∞))/i;
+  var LEVEL_RE = /([-+]?\d+(?:[.,]\d+)?)\s*dB|(-?(?:inf|\u221e))/i;
   var MESSAGE_RE = / parameter: /i;
   var SEND_MENU_RE = /Dest\s+Level\s+Pos\s+Mute|CStrip|Ds\/Lv/;
   // Name/Value mode: line 2 holds what the knobs control, not values.
@@ -74,6 +74,69 @@
 
   function portsChanged(lines) {
     return /MIDI ports changed/.test(lines[0] || '');
+  }
+
+  // Which view Logic's two-character display names: 'volume' (PN), 'send'
+  // (S1..S8), 'plugin' (P1..P8, PL), 'eq' (E1..E8, EQ), 'instrument' (I1..I8,
+  // IN), or null (also for "S_", "P_"...: see held()).
+  function viewOf(assign) {
+    var a = assign || '';
+    if (a === 'PN') {
+      return 'volume';
+    }
+    if (/^S[1-8]$/.test(a)) {
+      return 'send';
+    }
+    if (/^P[1-8L]$/.test(a)) {
+      return 'plugin';
+    }
+    if (/^E[1-8QL]$/.test(a)) {
+      return 'eq';
+    }
+    if (/^I[1-8N]$/.test(a)) {
+      return 'instrument';
+    }
+    return null;
+  }
+
+  // "P_", "S_"...: a view button is held. Not a view: "P_" is shown while
+  // Volume (Pan) is held as well as Plug-in, so wait for what comes next.
+  function held(assign) {
+    return /^._$/.test(assign || '');
+  }
+
+  // One setting of every track ("P1": each track's first insert) rather than
+  // the selected track's settings.
+  function acrossTracks(assign) {
+    return /^[PEI][1-8]$/.test(assign || '');
+  }
+
+  // With Name/Value off, a one-track view's first line is a header such as
+  // 'Track 7 "Lead Vx"   EQs   Page 1/1', and the names are on line 2.
+  function showsHeader(lines) {
+    return /Page \d+\/\d+/.test(lines[0] || '');
+  }
+
+  // The selected track's insert slots: "Ins1Pl".."Ins8Pl" over the knobs and
+  // the plug-in in each ("Cha EQ", "--" for an empty slot). Returns
+  // [{ ch, slot, name }] for every slot, or null if that isn't on the display.
+  function slots(lines) {
+    var list = [];
+    for (var ch = 0; ch < PER_UNIT; ch++) {
+      var m = /^Ins(\d+)Pl$/.exec(cell(lines[0], ch));
+      if (m) {
+        // Logic puts "*" before a plug-in that is on (Apple's guide says
+        // "muted", but every working plug-in shows it).
+        var raw = cell(lines[1], ch);
+        var name = raw.replace(/^\*/, '');
+        list.push({ ch: ch, slot: +m[1], name: name === '--' ? '' : name, on: raw.charAt(0) === '*' });
+      }
+    }
+    return list.length >= 4 ? list : null;
+  }
+
+  function isChannelEq(name) {
+    return /^Ch(a|annel)? ?EQ$/i.test(name || '');
   }
 
   // Which send and parameter Logic names: { slot: 2, param: 'dest' } or null.
@@ -238,6 +301,12 @@
     showsNames: showsNames,
     portsChanged: portsChanged,
     sendParam: sendParam,
+    viewOf: viewOf,
+    acrossTracks: acrossTracks,
+    held: held,
+    showsHeader: showsHeader,
+    slots: slots,
+    isChannelEq: isChannelEq,
     createReader: createReader
   };
   if (typeof module !== 'undefined' && module.exports) {
