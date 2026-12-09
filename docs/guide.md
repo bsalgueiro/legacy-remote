@@ -227,10 +227,24 @@ them in Logic.
 |---|---|
 | « Bank / Bank » | Shift all strips by 8 tracks (for projects with more tracks than strips) |
 | ‹ Ch / Ch › | Shift all strips by 1 track |
-| Track, Pan, Send, Plug-in, EQ, Instr | Choose what the knobs control. Pan is the usual one. |
+| Volume, Send, Plug-in, EQ, Instr | Choose what the strips control. Volume (faders for volume, knobs for pan) is the usual one. |
 | Flip | Swap the faders and knobs (e.g. control sends with the faders) |
-| Name/Val | Switch the display between names and values |
 | Undo / Save / Marker | Undo, save the project, add a marker |
+
+### Sends
+
+A send copies some of a track's sound to a bus, usually to a shared effect such as a reverb on an
+Aux track. Tap **Send**: the faders make way for a bigger knob on each strip, with the send's value
+under it, and a bar at the bottom. REC, SOLO, MUTE and SEL stay.
+
+Like Logic's own Send view, the knobs work on one send at a time:
+
+- **1** to **8** in the bar pick the send. Tracks without that send show nothing (or "--").
+- **Level** makes the knobs change how much of each track goes to its bus.
+- **Destination** makes the knobs choose the bus. A new bus applies when you let go of the knob
+  (Logic blinks it until then). To add a send, choose a send number the track doesn't use yet,
+  tap **Destination** and turn its knob. Choosing a bus nothing uses yet makes Logic create an Aux
+  track for it ("Instantiate"), where you can then add an effect such as a reverb.
 
 ### Several devices at once
 
@@ -273,7 +287,7 @@ In that window, every row is a *group*. Controllers in the same row act as one w
 - They share the tracks: if the hardware is first in the row, it shows tracks 1–8 and Legacy
   Remote continues from track 9. In a small project those strips are empty, so the faders do
   nothing.
-- They share the modes: pressing Flip or Track on the hardware also switches the page.
+- They share the modes: pressing Flip or Send on the hardware also switches the page.
 
 To give Legacy Remote its own row:
 1. Start the bridge, then choose **Logic Pro → Control Surfaces → Setup**.
@@ -291,7 +305,7 @@ for how to add options).
 
 **The strips say *Empty*, or the page says "No tracks on these strips".**
 The page is showing tracks past the end of your project. Tap **« Bank** to go back to the first
-tracks, and **Pan** for the usual volume and pan (with **Flip** off). If you also use a hardware
+tracks, and **Volume** for the usual volume and pan (with **Flip** off). If you also use a hardware
 controller, give Legacy Remote its own row in Logic's Control Surfaces Setup, see
 [Using it alongside another controller](#using-it-alongside-another-controller).
 

@@ -161,6 +161,20 @@ html, body {
 .vpot.center { border-color: #67c1ff; }
 .vpot.pressed { background: #3a3e44; }
 
+/* the Send view: no faders on the strips (the master keeps its own); the
+   bar at the bottom picks the send and what the knobs change */
+.send-view .strip .track,
+.send-view .strip .ruler,
+.send-view .strip .zone,
+.send-view .strip .cap,
+.send-view .strip .meter { display: none; }
+.send-view .master .track,
+.send-view .master .ruler,
+.send-view .master .zone,
+.send-view .master .cap { display: block; }
+.send-bar { position: absolute; background: #1b1d21; border-top: 1px solid #2c2f34; }
+.send-title { position: absolute; color: #8a8f96; font-size: 13px; font-weight: bold; text-align: center; }
+
 .track {
   position: absolute;
   width: 6px;
