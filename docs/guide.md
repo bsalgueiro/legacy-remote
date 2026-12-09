@@ -155,11 +155,12 @@ The page reconnects by itself if Wi-Fi drops, the device sleeps or the bridge re
 
 The screenshot at the top of this guide shows the whole surface:
 
-- **Top bar:** status light, the assignment display (e.g. `PN` for Pan), the bar or time
-  position, and the transport buttons. On narrow screens such as a phone held upright, the
+- **Top bar:** status light, Logic's view display (`PN` in the Volume view, `S1` for the first
+  send, `PL` for plug-ins), the bar or time position, and the transport buttons. On narrow screens such as a phone held upright, the
   transport buttons move to a row of their own.
 - **Channel strips:** one per Logic track, with the master fader fixed on the right.
-- **Bottom bar:** navigation and mode buttons. On narrow screens they take two rows.
+- **Bottom bar:** the views (Volume, Sends, Plug-in), then Undo, Save and Marker. On narrow
+  screens they take two rows.
 
 On a phone held upright, the transport and bottom buttons get extra rows, and each strip's
 REC / SOLO / MUTE / SEL buttons stack in a column so they're easy to hit. Turn the phone sideways
@@ -189,20 +190,25 @@ example record armed.
 
 **Low Lat** isn't part of Mackie Control, so the bridge switches it in Logic's **Record** menu
 for you, and lights the button while it's on (also when you switch it in Logic itself). For this,
-macOS has to allow the app running the bridge, usually **Terminal**, to control your Mac: the
-first time you tap the button, macOS asks. If nothing happens, open **System Settings → Privacy &
-Security → Accessibility**, turn on **Terminal**, and tap the button again. It works with Logic
-set to English.
+macOS has to allow the app running the bridge, usually **Terminal**, to control your Mac. The
+first time you tap the button, macOS asks whether "Terminal" may control "System Events" (the
+macOS helper the bridge uses to click the menu): choose **Allow**. If nothing happens, open
+**System Settings → Privacy & Security → Accessibility**, turn on **Terminal**, and tap the
+button again. macOS gives this permission per app: if you start the bridge from another app,
+it asks again for that one. It works with Logic set to English.
+
+If the button lights up and then goes dark again, the bridge couldn't click the menu: check the
+permissions above.
 
 ### Channel strips
 
 Each strip shows, from top to bottom:
 
-- **Track name**, and below it a **value line**. It normally shows what the knob controls (e.g.
-  *Pan*); while you touch a fader it shows the level in dB, e.g. `-7,6`.
+- **Track name**, and below it a **value line**. It normally shows the knob's value (the pan
+  position); while you touch a fader it shows the level in dB, e.g. `-7,6`.
 - **Ridged grip band**: swipe here (or across the names) to scroll through the tracks.
 - **Knob (V-Pot)**: drag up or down to turn it; tap it to press (for example, to reset pan to the
-  centre). What it controls depends on the mode buttons below.
+  centre). In the Volume view it's the pan; in the Sends view, a send.
 - **REC / SOLO / MUTE / SEL**: record arm, solo, mute and select the track.
 - **Fader** with a dB scale beside it.
 
@@ -225,48 +231,59 @@ them in Logic.
 
 | Button | What it does |
 |---|---|
-| « Bank / Bank » | Shift all strips by 8 tracks (for projects with more tracks than strips) |
-| ‹ Ch / Ch › | Shift all strips by 1 track |
-| Volume, Send, Plug-in, EQ, Instr | Choose what the strips control. Volume (faders for volume, knobs for pan) is the usual one. |
-| Flip | Swap the faders and knobs (e.g. control sends with the faders) |
+| Volume, Sends, Plug-in | Choose what the strips control. Volume (faders for volume, knobs for pan) is the usual one. [Sends](#sends) shows one send of every track; [Plug-in](#plug-ins) the selected track's plug-ins, the Channel EQ as a graph. |
 | Undo / Save / Marker | Undo, save the project, add a marker |
 
 ### Sends
 
 A send copies some of a track's sound to a bus, usually to a shared effect such as a reverb on an
-Aux track. Tap **Send**: the faders make way for a bigger knob on each strip, with the send's value
+Aux track. Tap **Sends**: the faders make way for a bigger knob on each strip, with the send's value
 under it, and a bar at the bottom. REC, SOLO, MUTE and SEL stay.
+
+<img src="images/ipad-sends.png" alt="The Sends view: a bigger knob with the send's level on each strip, and the bar to pick the send" width="600">
 
 Like Logic's own Send view, the knobs work on one send at a time:
 
 - **1** to **8** in the bar pick the send. Tracks without that send show nothing (or "--").
-- **Level** makes the knobs change how much of each track goes to its bus.
+- **Level** makes the knobs change how much of each track goes to its bus. The knob's ring and
+  the value under it show the level.
 - **Destination** makes the knobs choose the bus. A new bus applies when you let go of the knob
   (Logic blinks it until then). To add a send, choose a send number the track doesn't use yet,
   tap **Destination** and turn its knob. Choosing a bus nothing uses yet makes Logic create an Aux
   track for it ("Instantiate"), where you can then add an effect such as a reverb.
 
-### EQ graph
+### Plug-ins
 
-Tap **EQ** twice: the first tap shows one EQ setting for every track, the second the selected
-track's Channel EQ. The page then shows the EQ as a graph, like Logic's own:
+Tap **Plug-in** to work on the selected track's plug-ins (tap **SEL** on a strip to choose the
+track). The faders and knobs make way for a panel; the track names and REC, SOLO, MUTE and SEL
+stay.
 
-- **Drag a point** to change that band: left and right for frequency, up and down for gain.
-  On the low and high cut, up and down changes Q (the bump at the cutoff), like in Logic.
-  Moving a band that is off turns it on.
-- **Tap a point** to select it. The bar below shows its values, with **On/Off**, **Q −** and
-  **Q +**, and **Slope** for the low and high cut.
-- **Double-tap a point** to set its gain back to 0 dB (on a cut: Q back to 0.71, no bump).
-- **Knobs** shows the usual strips, with each EQ setting on a knob. **EQ graph** (in the Master
-  column) brings the graph back.
-- Tap **Pan** (or another mode) to go back to your tracks.
+<img src="images/ipad-plugins.png" alt="The Plug-in view: the selected track's plug-ins as tiles, each with an On/Off switch" width="600">
 
-The page turns on **Name/Val** while the graph is open, because that's how Logic sends the values,
-and turns it off again when you leave. The graph works with Logic's Channel EQ only.
+- The panel lists the track's plug-ins as tiles. Tap one to open it, or tap its **On/Off**
+  switch to turn it on or off (bypass it).
+- A plug-in's settings show as tiles with their values. **Drag a tile sideways** to change that
+  setting; tap it to switch a setting that is on or off. **◀ ▶** show more when they don't all fit.
+- **‹ Plug-ins** goes back to the list.
 
-Mackie Control moves settings in small steps, so the page lands on the step closest to where you
-dragged (for example 0.3 dB or a few Hz apart). The graph shows what Logic reports, so it always
-matches the real EQ.
+  <img src="images/ipad-plugin-settings.png" alt="A compressor's settings as tiles: drag one sideways to change it" width="600">
+
+- The **Channel EQ** opens as a graph, like Logic's own:
+  - **Drag a point** to change that band: left and right for frequency, up and down for gain.
+    On the low and high cut, up and down changes Q (the bump at the cutoff), like in Logic.
+    Moving a band that is off turns it on.
+  - **Tap a point** to select it. The bar below shows its values, with **On/Off**, **Q −** and
+    **Q +**, and **Slope** for the low and high cut.
+  - **Double-tap a point** to set its gain back to 0 dB (on a cut: Q back to 0.71, no bump).
+
+  <img src="images/ipad-eq.png" alt="The Channel EQ as a graph: drag the points to shape the EQ" width="600">
+
+- Tap **Volume** or **Sends** to go back.
+
+Mackie Control moves settings in small steps, so a setting lands on the step closest to where you
+dragged (for example 0.3 dB or a few Hz apart). The page always shows what Logic reports, so it
+matches the real plug-in. Logic only sends short names (six characters, such as "Thresh"), and
+values may be cut short the same way.
 
 ### Several devices at once
 
@@ -276,9 +293,9 @@ from the bridge window.
 
 ## More than 64 tracks
 
-By default the bridge provides 64 strips (the main unit plus 7 extenders). For bigger projects you
-can either use **« Bank / Bank »** to page through the tracks, or start the bridge with more
-extenders, up to 15 (128 strips). In Terminal:
+By default the bridge provides 64 strips (the main unit plus 7 extenders), and the page shows all
+of them. For bigger projects, start the bridge with more extenders, up to 15 (128 strips). In
+Terminal:
 
 ```bash
 cd "path/to/Legacy Remote"
@@ -309,7 +326,8 @@ In that window, every row is a *group*. Controllers in the same row act as one w
 - They share the tracks: if the hardware is first in the row, it shows tracks 1–8 and Legacy
   Remote continues from track 9. In a small project those strips are empty, so the faders do
   nothing.
-- They share the modes: pressing Flip or Send on the hardware also switches the page.
+- They share the modes: pressing Send or Flip on the hardware also switches the page. The page
+  has no Flip button; tapping **Volume** turns Flip off.
 
 To give Legacy Remote its own row:
 1. Start the bridge, then choose **Logic Pro → Control Surfaces → Setup**.
@@ -326,8 +344,8 @@ for how to add options).
 ## Troubleshooting
 
 **The strips say *Empty*, or the page says "No tracks on these strips".**
-The page is showing tracks past the end of your project. Tap **« Bank** to go back to the first
-tracks, and **Volume** for the usual volume and pan (with **Flip** off). If you also use a hardware
+The page is showing tracks past the end of your project. Tap **Show my first tracks** in that
+notice, and **Volume** for the usual volume and pan (it also turns Flip off). If you also use a hardware
 controller, give Legacy Remote its own row in Logic's Control Surfaces Setup, see
 [Using it alongside another controller](#using-it-alongside-another-controller).
 

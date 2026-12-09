@@ -2,6 +2,12 @@
 
 ![Legacy Remote on an iPad](docs/images/ipad-landscape.png)
 
+<p>
+  <img src="docs/images/ipad-plugins.png" alt="The Plug-in view: the selected track's plug-ins as tiles with On/Off switches" width="32%">
+  <img src="docs/images/ipad-eq.png" alt="The Channel EQ as a graph" width="32%">
+  <img src="docs/images/ipad-sends.png" alt="The Sends view" width="32%">
+</p>
+
 **Turn an old iPad, tablet or PC into a wireless controller for Logic Pro, right in its web browser. Nothing to install on the device.**
 
 Apple's Logic Remote needs a current version of iPadOS, so older iPads (like the iPad mini 1) and other devices can't use it. Legacy Remote is a web page instead: a small program on your Mac serves it, and the device opens it in its browser. If it has a browser and can join your Wi-Fi, it can be a control surface.
@@ -29,7 +35,7 @@ Old device (browser)  ⇄  Wi-Fi  ⇄  Bridge on your Mac  ⇄  virtual MIDI  �
 - 64 channel strips by default (up to 128 with `--extenders`): fader, pan, mute, solo, record arm, select, track name, meter
 - Swipe across the track names to scroll through the strips; master fader always visible
 - Only strips with a track in Logic are shown: the unused ones at the end are hidden
-- Bank / channel navigation
+- Volume, Sends and Plug-in views: the selected track's plug-ins as touch tiles, with on/off, and the Channel EQ as a graph
 - Transport: go to beginning, rewind, fast-forward, stop, play, record, cycle, click, Low Latency Monitoring Mode
 - dB scale beside the faders
 - Timecode / bar display

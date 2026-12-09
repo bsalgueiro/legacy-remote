@@ -6,6 +6,8 @@ Start the demo first (python3 tools/demo_logic.py), then:
 
 Writes PNGs to docs/images/. Uses only the Python standard library: Chrome is
 driven through its DevTools protocol, in real time, so the meters are live.
+The shots of the Sends and Plug-in views tap the page's buttons first, as a
+finger would.
 """
 
 import base64
@@ -24,12 +26,43 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 URL = "http://localhost:8799"
 DEBUG_PORT = 9333
 
-# name, width, height, mobile
+# Taps for the page, run before a shot. tap(element) presses and lets go;
+# button(label) is a bottom-bar button; tile(n) the n-th visible plug-in tile.
+HELPERS = """
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function tap(el) {
+  var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  el.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, clientX: x, clientY: y, button: 0}));
+  return wait(120).then(function () {
+    document.dispatchEvent(new MouseEvent('mouseup', {bubbles: true, clientX: x, clientY: y, button: 0}));
+  });
+}
+function button(label) {
+  return [].filter.call(document.querySelectorAll('#bottom .btn'), function (b) {
+    return b.textContent === label; })[0];
+}
+function tile(n) {
+  return [].filter.call(document.querySelectorAll('.plugin-tile'), function (t) {
+    return t.offsetParent; })[n];
+}
+"""
+
+SENDS = "tap(button('Sends')).then(function () { return wait(2500); })"
+PLUGINS = "tap(button('Plug-in')).then(function () { return wait(4500); })"
+SETTINGS = PLUGINS + ".then(function () { return tap(tile(1)); }).then(function () { return wait(2000); })"
+EQ = PLUGINS + ".then(function () { return tap(tile(0)); }).then(function () { return wait(5000); })"
+VOLUME = "tap(button('Volume')).then(function () { return wait(2500); })"
+
+# name, width, height, mobile, taps before the shot (None: the page as it opens)
 SHOTS = [
-    ("ipad-landscape", 1024, 768, True),
-    ("ipad-portrait", 768, 1024, True),
-    ("phone-portrait", 390, 844, True),
-    ("phone-landscape", 844, 390, True),
+    ("ipad-landscape", 1024, 768, True, None),
+    ("ipad-portrait", 768, 1024, True, None),
+    ("phone-portrait", 390, 844, True, None),
+    ("phone-landscape", 844, 390, True, None),
+    ("ipad-sends", 1024, 768, True, SENDS),
+    ("ipad-plugins", 1024, 768, True, PLUGINS),
+    ("ipad-plugin-settings", 1024, 768, True, SETTINGS),
+    ("ipad-eq", 1024, 768, True, EQ),
 ]
 
 
@@ -101,12 +134,17 @@ def main():
                 time.sleep(0.2)
         page = [p for p in pages if p.get("type") == "page"][0]
         tools = DevTools(page["webSocketDebuggerUrl"])
-        for name, width, height, mobile in SHOTS:
+        for name, width, height, mobile, taps in SHOTS:
             tools.call("Emulation.setDeviceMetricsOverride", width=width, height=height,
                        deviceScaleFactor=2, mobile=mobile)
             tools.call("Page.navigate", url=URL)
             time.sleep(6)  # past the first latency reading (pings every 5 s)
+            if taps:
+                tools.call("Runtime.evaluate", expression=HELPERS + taps, awaitPromise=True)
             shot = tools.call("Page.captureScreenshot", format="png")
+            if taps:
+                # Back to the Volume view, so the next shot opens as usual.
+                tools.call("Runtime.evaluate", expression=HELPERS + VOLUME, awaitPromise=True)
             path = os.path.join(OUT, name + ".png")
             with open(path, "wb") as f:
                 f.write(base64.b64decode(shot["data"]))

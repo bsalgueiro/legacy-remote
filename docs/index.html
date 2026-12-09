@@ -127,6 +127,11 @@
   .shots { margin-top: 36px; text-align: center; }
   .shots figure { display: inline-block; margin: 0 14px 28px; vertical-align: top; }
   .shots figcaption { margin-top: 12px; font-size: 14px; color: #8a8f96; }
+  .views figure { width: 46%; margin: 0 1.5% 28px; }
+  .views .tablet { padding: 10px; margin-bottom: 0; border-radius: 22px; box-shadow: none; }
+  .views .tablet img { width: 100%; border-radius: 8px; }
+  .views figcaption { text-align: left; font-size: 15px; color: #a9aeb5; }
+  .views figcaption b { color: #e8eaed; }
 
   /* steps */
   ol.steps { list-style: none; padding: 0; margin: 32px 0 24px; counter-reset: step; }
@@ -159,6 +164,7 @@
     body { font-size: 16px; }
     section { padding: 56px 0; }
     .card { width: 100%; }
+    .views figure { width: 100%; margin: 0 0 24px; }
     .hero { padding-top: 12px; }
     .hero h1 { font-size: 32px; }
     h2 { font-size: 26px; }
@@ -430,7 +436,7 @@
       </div></div>
       <div class="card"><div>
         <h3>Pan, sends and plug-ins</h3>
-        <p>The knobs control pan, sends, plug-in and EQ parameters, just like a hardware controller.</p>
+        <p>Pan and sends on big knobs. Your plug-ins as touch tiles you can switch on and off, and the Channel EQ as a graph you shape with a finger.</p>
       </div></div>
       <div class="card"><div>
         <h3>Undo, save and markers</h3>
@@ -441,6 +447,38 @@
         <p>Faders on the iPad, transport on your phone. Every device stays in sync, and each one
         pairs once with a code, so nobody else on your network can join.</p>
       </div></div>
+    </div>
+  </div>
+</section>
+
+<section id="touch">
+  <div class="wrap">
+    <h2>Made for touch</h2>
+    <p class="lede">
+      A hardware controller makes you turn knobs and page through menus. On a touch screen you
+      can just reach for what you want: pick a send, tap a plug-in, drag an EQ band.
+    </p>
+    <div class="shots views">
+      <figure>
+        <div class="tablet"><img src="images/ipad-sends.png" width="1024" height="768" loading="lazy"
+             alt="The Sends view: a big knob with each track's send level, and a bar to pick the send"></div>
+        <figcaption><b>Sends.</b> Pick send 1 to 8, then turn each track's level, or choose its bus.</figcaption>
+      </figure>
+      <figure>
+        <div class="tablet"><img src="images/ipad-plugins.png" width="1024" height="768" loading="lazy"
+             alt="The Plug-in view: the selected track's plug-ins as tiles with On/Off switches"></div>
+        <figcaption><b>Plug-ins.</b> The selected track's plug-ins as tiles. Switch one off, or tap it to open it.</figcaption>
+      </figure>
+      <figure>
+        <div class="tablet"><img src="images/ipad-plugin-settings.png" width="1024" height="768" loading="lazy"
+             alt="A compressor's settings as tiles"></div>
+        <figcaption><b>Plug-in settings.</b> Drag a setting sideways to change it.</figcaption>
+      </figure>
+      <figure>
+        <div class="tablet"><img src="images/ipad-eq.png" width="1024" height="768" loading="lazy"
+             alt="The Channel EQ as a graph"></div>
+        <figcaption><b>Channel EQ.</b> Drag the points to shape the curve, like in Logic.</figcaption>
+      </figure>
     </div>
   </div>
 </section>
@@ -550,8 +588,7 @@
       <summary>Can I use it together with my hardware controller, like a Behringer X-Touch?</summary>
       <p>Yes. Legacy Remote works next to other Mackie Control controllers such as the X-Touch,
       Mackie MCU or iCON. In Logic's Control Surfaces Setup, give Legacy Remote its own row, so
-      it doesn't continue after the hardware's tracks and both can page through the tracks on
-      their own. <a href="guide#using-it-alongside-another-controller">How to set it up</a></p>
+      it doesn't continue after the hardware's tracks and each shows its own tracks and views. <a href="guide#using-it-alongside-another-controller">How to set it up</a></p>
     </details>
     <details>
       <summary>Is it safe to use?</summary>
