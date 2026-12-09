@@ -246,6 +246,28 @@ Like Logic's own Send view, the knobs work on one send at a time:
   tap **Destination** and turn its knob. Choosing a bus nothing uses yet makes Logic create an Aux
   track for it ("Instantiate"), where you can then add an effect such as a reverb.
 
+### EQ graph
+
+Tap **EQ** twice: the first tap shows one EQ setting for every track, the second the selected
+track's Channel EQ. The page then shows the EQ as a graph, like Logic's own:
+
+- **Drag a point** to change that band: left and right for frequency, up and down for gain.
+  On the low and high cut, up and down changes Q (the bump at the cutoff), like in Logic.
+  Moving a band that is off turns it on.
+- **Tap a point** to select it. The bar below shows its values, with **On/Off**, **Q −** and
+  **Q +**, and **Slope** for the low and high cut.
+- **Double-tap a point** to set its gain back to 0 dB (on a cut: Q back to 0.71, no bump).
+- **Knobs** shows the usual strips, with each EQ setting on a knob. **EQ graph** (in the Master
+  column) brings the graph back.
+- Tap **Pan** (or another mode) to go back to your tracks.
+
+The page turns on **Name/Val** while the graph is open, because that's how Logic sends the values,
+and turns it off again when you leave. The graph works with Logic's Channel EQ only.
+
+Mackie Control moves settings in small steps, so the page lands on the step closest to where you
+dragged (for example 0.3 dB or a few Hz apart). The graph shows what Logic reports, so it always
+matches the real EQ.
+
 ### Several devices at once
 
 You can open the page on more than one device at the same time, for example an iPad for the

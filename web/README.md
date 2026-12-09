@@ -9,6 +9,7 @@ The control page shown on the device, served by the bridge.
 | `pair.js` | Pairing screen: asks a new device for the code shown in the bridge window |
 | `connection.js` | WebSocket connection to the bridge, auto-reconnect, latency ping |
 | `surface.js` | Builds the strips and bars, handles touch/mouse, applies updates from Logic |
+| `eq.js` | Channel EQ graph: reads the EQ's values from Logic's displays, draws the curve, turns drags into V-Pot turns |
 | `icon.png` | Home-screen icon (drawn in `tools/icon.svg`, rebuilt by `tools/make_icon.sh`) |
 
 ## Controls
@@ -27,6 +28,12 @@ The control page shown on the device, served by the bridge.
 - **Faders**: drag anywhere in the lower part of a strip. Movement is relative, so touching
   doesn't make the fader jump. Logic's own fader moves are ignored while your finger is on it.
 - **V-Pots** (round knobs): drag up/down to turn; tap to press (e.g. reset pan).
+- **EQ graph**: when the displays show a Channel EQ (EQ pressed twice), `eq.js` covers the strips
+  with a graph. It finds each parameter by its short name ("Peak1F", "Pea1Ga", …), turns on
+  Name/Value to read the values (and off again when the EQ leaves the displays), and moves a band by
+  setting a target and turning that V-Pot until Logic reports the closest value: step sizes vary
+  and Logic turns further when several steps are sent at once. `python3 tools/demo_logic.py --eq`
+  simulates it.
 - **Buttons** light up according to Logic; blinking means Logic is waiting (e.g. record arm).
 - **Status** (top left): red = no bridge, yellow = bridge but no Logic, green = connected, with round-trip time.
 
