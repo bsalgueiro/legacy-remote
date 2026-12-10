@@ -6,7 +6,7 @@ Start the demo first (python3 tools/demo_logic.py), then:
 
 Writes PNGs to docs/images/. Uses only the Python standard library: Chrome is
 driven through its DevTools protocol, in real time, so the meters are live.
-The shots of the Sends and Plug-in views tap the page's buttons first, as a
+The shots of the Sends and Plug-ins views tap the page's buttons first, as a
 finger would.
 """
 
@@ -27,7 +27,8 @@ URL = "http://localhost:8799"
 DEBUG_PORT = 9333
 
 # Taps for the page, run before a shot. tap(element) presses and lets go;
-# button(label) is a bottom-bar button; tile(n) the n-th visible plug-in tile.
+# button(label) is a bottom-bar button; tile(n) the n-th visible plug-in tile;
+# key(label) a key of the tempo keypad.
 HELPERS = """
 function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 function tap(el) {
@@ -41,16 +42,23 @@ function button(label) {
   return [].filter.call(document.querySelectorAll('#bottom .btn'), function (b) {
     return b.textContent === label; })[0];
 }
+function key(label) {
+  return [].filter.call(document.querySelectorAll('.tempo-panel .btn'), function (b) {
+    return b.textContent === label; })[0];
+}
 function tile(n) {
   return [].filter.call(document.querySelectorAll('.plugin-tile'), function (t) {
     return t.offsetParent; })[n];
 }
 """
 
-SENDS = "tap(button('Sends')).then(function () { return wait(2500); })"
-PLUGINS = "tap(button('Plug-in')).then(function () { return wait(4500); })"
+SENDS = "tap(button('Sends')).then(function () { return wait(3500); })"
+PLUGINS = "tap(button('Plug-ins')).then(function () { return wait(4500); })"
 SETTINGS = PLUGINS + ".then(function () { return tap(tile(1)); }).then(function () { return wait(2000); })"
 EQ = PLUGINS + ".then(function () { return tap(tile(0)); }).then(function () { return wait(5000); })"
+TEMPO = ("tap(document.getElementById('tempo')).then(function () { return wait(300); })"
+         ".then(function () { return tap(key('1')); }).then(function () { return tap(key('2')); })"
+         ".then(function () { return tap(key('8')); }).then(function () { return wait(300); })")
 VOLUME = "tap(button('Volume')).then(function () { return wait(2500); })"
 
 # name, width, height, mobile, taps before the shot (None: the page as it opens)
@@ -63,6 +71,7 @@ SHOTS = [
     ("ipad-plugins", 1024, 768, True, PLUGINS),
     ("ipad-plugin-settings", 1024, 768, True, SETTINGS),
     ("ipad-eq", 1024, 768, True, EQ),
+    ("ipad-tempo", 1024, 768, True, TEMPO),
 ]
 
 

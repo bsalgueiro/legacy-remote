@@ -41,11 +41,6 @@ test('a parameter message leaves the strips as they were', function () {
   r.read(0, ['Click  Guia   DMB41- DMB41- DMB41- DMB41- DMB41- DMB41- ', DESTS1]);
   var out = r.read(0, ['Send 2 Parameter: Send 2 Destination      DMB41- DMB41- ', DESTS1]);
   assert.strictEqual(out.lines[0], 'Click  Guia   DMB41- DMB41- DMB41- DMB41- DMB41- DMB41- ');
-  assert.deepStrictEqual(display.sendParam('Send 2 Parameter: Send 2 Destination'),
-                         { slot: 2, param: 'dest' });
-  assert.deepStrictEqual(display.sendParam('Send 1 Parameter: Send 1 Level'),
-                         { slot: 1, param: 'level' });
-  assert.strictEqual(display.sendParam('Click  Send 8 Parameter: -  DMB41- '), null);
 });
 
 test('a send knob turned here: its value on its strip, the names kept', function () {
@@ -125,6 +120,7 @@ test("Logic's views from its two-character display", function () {
   assert.strictEqual(display.viewOf('S3'), 'send');
   assert.strictEqual(display.viewOf('P1'), 'plugin');
   assert.strictEqual(display.viewOf('PL'), 'plugin');
+  assert.strictEqual(display.viewOf('PM'), 'plugin');   // Shift held in the list
   assert.strictEqual(display.viewOf('EQ'), 'eq');
   assert.strictEqual(display.viewOf('IN'), 'instrument');
   assert.strictEqual(display.viewOf('TR'), null);
@@ -139,13 +135,143 @@ test("the selected track's insert slots", function () {
   var list = display.slots(['Ins1Pl Ins2Pl Ins3Pl Ins4Pl Ins5Pl Ins6Pl Ins7Pl Ins8Pl ',
                             '*Ch EQ Compr  --     --     --     --     --     --     ']);
   assert.strictEqual(list.length, 8);
-  assert.deepStrictEqual(list[0], { ch: 0, slot: 1, name: 'Ch EQ', on: true });
-  assert.deepStrictEqual(list[1], { ch: 1, slot: 2, name: 'Compr', on: false });
+  assert.deepStrictEqual(list[0], { ch: 0, slot: 1, name: 'Ch EQ', on: false }   /* "*": bypassed */);
+  assert.deepStrictEqual(list[1], { ch: 1, slot: 2, name: 'Compr', on: true });
   assert.deepStrictEqual(list[2], { ch: 2, slot: 3, name: '', on: false });
   assert.ok(display.isChannelEq(list[0].name));
   assert.ok(display.isChannelEq('Ch EQ'));
   assert.ok(!display.isChannelEq('H-Com'));
   assert.strictEqual(display.slots([NAMES1, DESTS1]), null);
+});
+
+// A plug-in opened from the list with Name/Value on: Logic shows its slot ("P1"),
+// and the first unit's values on every unit.
+var HCOMP = [
+  ['ThreshoRatio  Mix    Attack Punch  Rel    Sync   Analog ', '-18.0  3.00   100.0  7.00ms 1.0    100 ms ms     Mod2   '],
+  ['Punch         Release       Sync          Analog Analog ', '-18.0  3.00   100.0  7.00ms 1.0    100 ms ms     Mod2   '],
+  ['Output        Limiter       Meter Select  ReleaseBPM    ', '-18.0  3.00   100.0  7.00ms 1.0    100 ms ms     Mod2   ']];
+
+test('an opened plug-in ("P1") is its settings, not every track', function () {
+  var r = display.readPlugin(HCOMP, 'P1', lcdAcross[0][0], false);
+  assert.strictEqual(r.kind, 'repeated');
+  assert.strictEqual(r.items.length, 8);
+  assert.deepStrictEqual(r.items[0], { ch: 0, cells: 1, label: 'Thresho', value: '-18.0', u: 0 });
+  assert.strictEqual(r.items[3].value, '7.00ms');
+});
+
+test('"P1" with inserts under the names is every track', function () {
+  var lcd = lcdAcross;
+  assert.strictEqual(display.readPlugin(lcd, 'P1', lcd[0][0], false).kind, 'across');
+  assert.strictEqual(display.readPlugin(lcd, 'P1', '', true).kind, 'across');
+  // Its names moved along since: by its looks, but only when asked to guess.
+  assert.strictEqual(display.readPlugin(lcd, 'P1', NAMES1, true).kind, 'across');
+});
+
+var lcdAcross = [['Click  Guia   DMB41- DMB41- DMB41- DMB41- DMB41- DMB41- ', '--     --     --     --     --     --     --     --     '],
+             ['DMB41- RefrnT DRUMSP EZDrm3 SamplP KICK S SNARES OH BUS ', '--     *Gain         Cha EQ --     --     *H-Com *Ch EQ ']];
+
+// One track's sends, recorded from Logic ("DL", and "SE" for the other layouts).
+test("one track's sends are read from Logic's All Sends layout", function () {
+  var names = 'Sen1In Sen2In Sen3In Sen4In Sen5In Sen6In Sen7In Sen8In ';
+  var buses = 'Bus 33 Bus 34 *B 35  Bus 36 --     --     --     --     ';
+  var message = 'Sen1In All Sends: Destination on VPots, Level on Faders ';
+  assert.strictEqual(display.viewOf('DL'), 'trackSends');
+  [[[names, buses]], [[message, buses], [names, buses]], [[message, buses]]].forEach(function (lcd) {
+    var list = display.sendBuses(lcd);
+    assert.deepStrictEqual(list.map(function (s) { return s.bus; }),
+      ['Bus 33', 'Bus 34', 'Bus 35', 'Bus 36', '', '', '', '']);
+    assert.strictEqual(list[2].off, true);
+    assert.strictEqual(list[0].off, false);
+  });
+  assert.strictEqual(display.sendBuses([lcdAcross[0]]), null);
+});
+
+test("the knob names of one track's sends aren't taken for track names", function () {
+  ['Sen1In Sen2In Sen3In Sen4In Sen5In Sen6In Sen7In Sen8In ',
+   'Sen1In Send 1 Sen1Po Sen1Mu Sen2In Send 2 Sen2Po Sen2Mu ',
+   'Sen9In -      -      -      Sen10I -      -      -      ',
+   '-      -      -      -      -      -      -      -      ',
+   'Sen1In All Sends: Destination on VPots, Level on Faders '].forEach(function (line) {
+    assert.strictEqual(display.isSendNames(line), true, line);
+  });
+  ['Click  Guia   RefrnT DRUMSP EZDrm3 SamplP KICK S SNARES ', new Array(57).join(' '),
+   'Send A Send B Vox    Gtr    Bass   Keys   Pad    Drums  '].forEach(function (line) {
+    assert.strictEqual(display.isSendNames(line), false, line);
+  });
+});
+
+test("where one track's send goes, also while its knob walks through the buses", function () {
+  var names = 'Sen1In Sen2In Sen3In Sen4In Sen5In Sen6In Sen7In Sen8In ';
+  function at(line1, line2, ch) {
+    return display.sendDestination([[line1, line2]], ch);
+  }
+  var buses = 'Bus 33 *B 34  Out 3  Bus 120--     --            --     ';
+  assert.deepStrictEqual([0, 1, 2, 3, 4, 6].map(function (ch) { return at(names, buses, ch); }),
+    ['Bus 33', 'Bus 34', 'Output 3', 'Bus 120', '--', null]);
+  // Recorded from Logic, in its other one-track view:
+  assert.strictEqual(at('Send 1 Destination   -      Sen2In -      -      -      ',
+    'Output 11                   --                          ', 0), 'Output 11');
+  assert.strictEqual(at('Sen1In Sen2In Sen3In Send 4 Destination   Sen7In Sen8In ',
+    'Bus 33 Bus 34 Bus 35 --                   --     --     ', 3), '--');
+  assert.strictEqual(at('Sen1In Sen2In Sen3In Sen4In Sen5In Send 8 Destination   ',
+    'Bus 33 Bus 34 Bus 35 Bus 36 --     Bus 5                ', 7), 'Bus 5');
+  // Another send's message says nothing about this one.
+  assert.strictEqual(at('Send 1 Destination   -      Sen2In -      -      -      ',
+    'Output 11                   --                          ', 1), null);
+});
+
+test("the Track view's menu and message leave the names as they were", function () {
+  var r = reader();
+  var names = 'Click  Guia   RefrnT DRUMSP EZDrm3 SamplP KICK S SNARES ';
+  r.read(0, [names, '']);
+  [[new Array(57).join(' '), 'Volume Pan    TrkFmt Input  Output Auto   DisplP Setup  '],
+   ['Click  Guia   RefrnT Channel Strip parameter: -  SNARES ', '       --     --                   Bus 2  Bus 28 Bus 27 ']
+  ].forEach(function (lines) {
+    assert.strictEqual(r.read(0, lines).lines[0], names);
+  });
+});
+
+test('a level Logic shows while a fader moves', function () {
+  var line = 'Bus 33 -21,1 dB      Bus 36 --     --     --     --     ';
+  assert.strictEqual(display.sendLevelAt(['', line], 1), '-21.1 dB');
+  assert.strictEqual(display.sendLevelAt(['', line], 3), null);
+});
+
+test('"--" as a value doesn\'t make a plug-in the track list', function () {
+  var r = display.readPlugin([['Dry    Wet    PreDly Length Size   LoShel HiShel FltOff ',
+                               '0.0 dB -6.0dB 0 ms   100%   1.0    --     --     --     ']], 'P3', lcdAcross[0][0], false);
+  assert.strictEqual(r.kind, 'settings');
+  assert.strictEqual(r.items[7].value, '--');
+});
+
+test("a plug-in's names under a header cut short", function () {
+  var r = display.readPlugin([
+    ['Track 12 "EZDrummer 3" Ins.1 "Channel EQ (s/s)" Page 1/ ', 'LoCutS LoShGa Pea1Ga Pea2Ga Pea3Ga Pea4Ga HiShGa HiCutS '],
+    ['Track 12 "EZDrummer 3" Ins.1 "Channel EQ (s/s)" Page 1/ ', 'G-QCou MasGai -      -      -      -      -      -      ']], 'P1', '', true);
+  assert.strictEqual(r.kind, 'names');
+  assert.strictEqual(r.plugin, 'Channel EQ');
+  assert.strictEqual(r.items.length, 10);
+  assert.strictEqual(r.items[9].label, 'MasGai');
+});
+
+test("Logic's message over the list is waited out", function () {
+  assert.strictEqual(display.readPlugin([['Insert 1 Instantiate Ins4Pl Ins5Pl Ins6Pl Ins7Pl Ins8Pl ',
+    '*H-Com --     --     --     --     --     --     --     ']], 'PL', '', false).kind, 'wait');
+});
+
+test('a setting with two knobs', function () {
+  var r = display.readPlugin([['Punch         Release       Meter Select  ReleaseBPM    ',
+                               '1.0           100 ms        Input         120.0         ']], 'P3', NAMES1, false);
+  assert.strictEqual(r.kind, 'settings');
+  assert.deepStrictEqual(r.items.map(function (i) { return [i.ch, i.label, i.value]; }),
+    [[0, 'Punch', '1.0'], [2, 'Release', '100 ms'], [4, 'Meter Select', 'Input'], [6, 'ReleaseBPM', '120.0']]);
+});
+
+test('the value of a knob being turned', function () {
+  var line = '20.0Hz 240 Hz 100 Hz 250 Hz 1360 Hz              20000  ';
+  assert.strictEqual(display.liveValue(line, { ch: 4, cells: 1 }), '1360 Hz');
+  assert.strictEqual(display.liveValue('0.71   0.80   0.60   0.30   1.50                 1.20   ', { ch: 7, cells: 1 }), '1.20');
+  assert.strictEqual(display.liveValue('                                                 400 Hz '.replace('     400', '   18400'), { ch: 7, cells: 1 }), '18400 Hz');
 });
 
 test('Name/Value off in a one-track view: a header on line 1', function () {

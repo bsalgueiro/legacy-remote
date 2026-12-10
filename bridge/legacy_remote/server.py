@@ -12,9 +12,11 @@ import time
 import urllib.parse
 
 from . import __version__
-from .logic_menu import NoPermission
+from . import inputs
+from .mutesolo import MuteSolo, lit
 from .mackie import MackieSurface, MODEL_MAIN, MODEL_EXTENDER
 from .pairing import COOKIE, cookie_tokens, is_local_address
+from .errors import MultipleTempos, NoPermission
 from .websocket import (WebSocket, ConnectionClosed, ProtocolError, CLOSE_NOT_PAIRED,
                         handshake_response, valid_key)
 
@@ -35,11 +37,29 @@ EVENT_BURST = 2000.0     # ...and in a burst
 LOG_RATE = 0.5           # page error reports a second, after a burst of
 LOG_BURST = 20.0
 WARN_INTERVAL = 60.0     # the same problem is logged at most once a minute
-LOW_LATENCY_POLL = 2.0   # seconds between checks of Logic's Low Latency mode
+LOGIC_POLL = 1.0         # seconds between checks of Logic's Low Latency mode and tempo
+TEMPO_MIN, TEMPO_MAX = 5.0, 990.0    # what Logic accepts
+TEMPO_MISSES = 3         # readings in a row without a tempo before the pages hide it
+DISPLAY_EVENTS = ("lcd", "vpot", "assign")     # what Logic uses to show its alerts (see _hold_display)
+DISPLAY_QUIET = 0.4      # seconds the displays must stay as they were, to call the alert gone
+DISPLAY_WAIT = 2.5       # ...and how long to wait for that at most
+MUTES_BACK = 0.8         # seconds until Logic's real Mute lights are back (see _hold_mutes)
+KEY_GAP = 0.06            # seconds the bridge holds a button it presses, and waits before the next
+MUTES_LOOK = 0.15         # seconds after a Mute or Solo light changed until "All" follows
+INPUTS_AGE = 30.0         # seconds until the tracks' inputs are read again (see _read_inputs)
+INPUTS_RETRY = 5.0        # ...sooner if that failed
+MENU_PRESS = 0.12         # seconds Logic's menus must be there before they take a press
+NAMES_STABLE = 0.15       # seconds the track names must stay, to be remembered
+NAMES_COVERED = 2.6       # ...or this long, if it may be a message over some of the names
+NAMES_COVERED_CELLS = 3
+VIEW_WAIT = 1.0           # seconds after Logic's first answer, to see which view it's in
+INPUTS_READ = 0.8         # ...and at most this long for the inputs to be there
+INPUTS_WAIT = 0.5         # ...and how long Logic gets for each step of it
 LOW_LATENCY_GRACE = 15.0 # seconds Logic gets to switch the mode after a tap
-LOW_LATENCY_HELP = ("Low Latency button: macOS doesn't let the bridge use Logic's menus. In System "
-                    "Settings → Privacy & Security → Accessibility, allow the app running the bridge "
-                    "(usually Terminal), then try again.")
+MENU_HELP = ("Low Lat and tempo: macOS doesn't let the bridge use Logic's controls. In System "
+             "Settings → Privacy & Security → Accessibility, allow the app running the bridge "
+             "(usually Terminal), then try again.")
+
 
 PLACEHOLDER_PAGE = b"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
@@ -59,8 +79,8 @@ def _event_key(event):
         return "%s:%s:%s" % (kind, unit, event["ch"])
     if kind == "led":
         return "led:%s:%s:%s" % (unit, event["name"], event["ch"])
-    if kind == "lcd":
-        return "lcd:%s" % unit
+    if kind in ("lcd", "names"):
+        return "%s:%s" % (kind, unit)
     return kind
 
 
@@ -118,16 +138,19 @@ class Unit(object):
 class Bridge(object):
     """midi_factory(unit_index, on_message) returns a port with send() and close().
 
-    logic_menu (optional) reads and toggles Logic's Low Latency Monitoring Mode,
-    which Mackie Control has no button for; see logic_menu.LogicMenu.
+    logic_menu (optional) reads and changes what Mackie Control can't reach: Logic's Low
+    Latency Monitoring Mode and tempo; see logic_menu.LogicMenu.
 
     pairing (optional, a pairing.Pairing): only paired devices may open the surface.
     Without it, any device that can reach the bridge may. Unless allow_any_address
     is set, only loopback and local network addresses can connect at all.
+
+    on_no_permission() (optional) is called, instead of logging how to fix it, when macOS
+    doesn't let the bridge use Logic's menus.
     """
 
     def __init__(self, web_dir, midi_factory, log=print, debug=False, extenders=0,
-                 logic_menu=None, pairing=None, allow_any_address=False):
+                 logic_menu=None, pairing=None, allow_any_address=False, on_no_permission=None):
         self.web_dir = os.path.realpath(web_dir)
         self.pairing = pairing
         self.allow_any_address = allow_any_address
@@ -141,7 +164,27 @@ class Bridge(object):
         self.loop = None
         self._flusher = None
         self.menu = logic_menu
+        self.menu_allowed = True     # False: don't try, macOS would refuse (see allow_menu)
+        self._on_no_permission = on_no_permission
         self.low_latency = None      # True / False, None while unknown
+        self.tempo = None            # beats per minute, None while unknown
+        self._tempo_wanted = None    # the newest tempo a page asked for, until it's sent
+        self._tempo_busy = False
+        self._tempo_missed = 0
+        self._holds = 0
+        self._held = None            # display updates held back from the pages, newest per item
+        self._held_mutes = None      # ...and Mute lights
+        self._mutes_timer = None
+        self.inputs = {}             # bus number -> names of the tracks it goes to
+        self._inputs_next = 0.0      # when to read them again
+        self._names = [None] * len(self.units)       # each unit's track names, from the volume view
+        self._names_look = [0] * len(self._names)    # counts each unit's displays, see _remember_names
+        self._view_checked = False   # see _start_in_volume
+        self._waiting = None         # what the pages pressed meanwhile
+        self._mutesolo = MuteSolo()
+        self._mutesolo_busy = False
+        self._mutesolo_timer = None
+        self._all_lit = {"unmute_all": 0, "solo_any": 0}
         self._menu_busy = False
         self._menu_warned = False
         self._watcher = None
@@ -166,7 +209,7 @@ class Bridge(object):
             unit.port.send(unit.surface.refresh_request())
         self._flusher = self.loop.create_task(self._flush_loop())
         if self.menu:
-            self._watcher = self.loop.create_task(self._watch_low_latency())
+            self._watcher = self.loop.create_task(self._watch_logic())
         return await asyncio.start_server(self._handle, host, port, limit=MAX_HEADER_BYTES)
 
     def close(self):
@@ -174,6 +217,9 @@ class Bridge(object):
             self._flusher.cancel()
         if self._watcher:
             self._watcher.cancel()
+        for timer in (self._mutes_timer, self._mutesolo_timer):
+            if timer:
+                timer.cancel()
         for unit in self.units:
             if unit.port:
                 unit.port.close()
@@ -216,10 +262,16 @@ class Bridge(object):
                           "vpots": snap["vpots"], "meters": snap["meters"]})
         if self.low_latency:
             units[0]["leds"]["low_latency"] = 1
+        units[0]["leds"].update(self._all_lit)
         return {"t": "state", "logic": main["logic"], "tc": main["tc"], "assign": main["assign"],
-                "units": units, "version": __version__}
+                "tempo": self.tempo, "inputs": self.inputs, "names": self._names, "units": units, "version": __version__}
 
-    # ----- Low Latency Monitoring Mode (through Logic's menus) -----
+    # ----- Low Latency Monitoring Mode and tempo (through Logic's own controls) -----
+
+    def allow_menu(self, allowed):
+        """The app knows whether macOS allows the menus, so the bridge needn't find out."""
+        self.menu_allowed = allowed
+        self._menu_warned = False
 
     async def _menu_call(self, fn):
         """Run a blocking LogicMenu call in a thread; None if it can't tell."""
@@ -228,7 +280,10 @@ class Bridge(object):
         except NoPermission:
             if not self._menu_warned:
                 self._menu_warned = True
-                self.log(LOW_LATENCY_HELP)
+                if self._on_no_permission:
+                    self._on_no_permission()
+                else:
+                    self.log(MENU_HELP)
             return None
         self._menu_warned = False
         return state
@@ -242,6 +297,12 @@ class Bridge(object):
     async def _toggle_low_latency(self):
         if self._menu_busy:
             return
+        if not self.menu_allowed:
+            if self._on_no_permission:
+                self._on_no_permission()
+            return
+        if self._on_no_permission:
+            self._menu_warned = False    # the app answers every tap; the log once is enough
         self._menu_busy = True
         try:
             before = self.low_latency
@@ -269,12 +330,321 @@ class Bridge(object):
             self._expect = None
         self._set_low_latency(state)
 
-    async def _watch_low_latency(self):
+    def _show_tempo(self, bpm):
+        if bpm != self.tempo:
+            self.tempo = bpm
+            self._queue({"t": "tempo", "v": bpm})
+
+    async def _read_tempo(self):
+        tempo = await self._menu_call(self.menu.tempo)
+        if self._tempo_busy:
+            return
+        if tempo is None and self.surface.logic_online and not self._menu_warned:
+            # Keep the last one while the Mac's screen is off, as Logic's window can't be read then,
+            # and for a moment in any case: Logic may be busy, or the screen just back on.
+            if self.menu.screen_off():
+                self._tempo_missed = 0
+                return
+            self._tempo_missed += 1
+            if self._tempo_missed < TEMPO_MISSES:
+                return
+        self._tempo_missed = 0
+        self._show_tempo(tempo)
+
+    async def _change_tempo(self, bpm, client):
+        """Only the newest request counts, so quick taps don't queue up behind Logic."""
+        if not self.menu_allowed:
+            if self._on_no_permission:
+                self._on_no_permission()
+            return
+        self._tempo_wanted = bpm
+        if self._tempo_busy:
+            return
+        self._tempo_busy = True
+        before = self._hold_display()
+        try:
+            while self._tempo_wanted is not None:
+                wanted, self._tempo_wanted = self._tempo_wanted, None
+                refused = False
+                try:
+                    result = await self._menu_call(lambda: self.menu.set_tempo(wanted))
+                except MultipleTempos as exc:
+                    result, refused = exc.tempo, True
+                    self._tempo_wanted = None        # the next ones would be refused too
+                    client.pending["tempo_refused"] = {"t": "tempo_refused", "reason": "multiple"}
+                if result is None and self.menu.screen_off() and not self._menu_warned:
+                    result = self.tempo
+                    client.pending["tempo_refused"] = {"t": "tempo_refused", "reason": "screen"}
+                if self._tempo_wanted is None:
+                    # Always answer, also when nothing changed: the page shows what it asked for.
+                    self.tempo = result
+                    self._queue({"t": "tempo", "v": result})
+                if refused:
+                    await self._display_back(before)
+        finally:
+            self._tempo_busy = False
+            self._release_display()
+
+    # Logic also shows an alert on the control surface: its text over the track names and values,
+    # and the knobs for its buttons. One that the bridge causes and closes itself would only make
+    # the pages flicker, so they don't get to see it.
+
+    def _faders_are_sends(self):
+        return self.surface.snapshot()["assign"].startswith("D")
+
+    def _display_state(self):
+        snaps = [unit.surface.snapshot() for unit in self.units]
+        return [(snap["lcd"], snap["vpots"], snap["assign"]) for snap in snaps]
+
+    def _hold_display(self):
+        self._holds += 1
+        if self._held is None:
+            self._held = {}
+        return self._display_state()
+
+    def _release_display(self):
+        self._holds -= 1
+        if self._holds:
+            return          # someone else still needs it (a tempo change while the inputs are read)
+        held, self._held = self._held, None
+        for event in (held or {}).values():
+            self._queue(event)
+
+    # While a plug-in is switched on or off from a page, Logic uses the Mute lights for the plug-ins'
+    # bypass ("PM" on the two-letter display) and then lights them all for a moment before the real
+    # ones come back. The pages only get what's true afterwards.
+
+    def _hold_mutes(self, assign):
+        if assign == "PM":
+            if self._held_mutes is None:
+                self._held_mutes = {}
+            if self._mutes_timer:
+                self._mutes_timer.cancel()
+                self._mutes_timer = None
+        elif self._held_mutes is not None and not self._mutes_timer:
+            self._mutes_timer = self.loop.call_later(MUTES_BACK, self._release_mutes)
+
+    def _release_mutes(self):
+        if self._mutes_timer:
+            self._mutes_timer.cancel()
+            self._mutes_timer = None
+        held, self._held_mutes = self._held_mutes, None
+        for event in (held or {}).values():
+            self._queue(event)
+
+    async def _display_back(self, before):
+        """Wait until Logic has put its displays back as they were."""
+        start = same_since = self.loop.time()
+        while self.loop.time() - start < DISPLAY_WAIT:
+            await asyncio.sleep(FLUSH_INTERVAL)
+            if self._display_state() != before:
+                same_since = self.loop.time()
+            elif self.loop.time() - same_since >= DISPLAY_QUIET:
+                return
+        self._warn("display", "Logic's displays didn't go back to what they showed before its alert.")
+
+    async def _watch_logic(self):
         """Follow changes made in Logic itself, while a page is connected."""
         while True:
-            await asyncio.sleep(LOW_LATENCY_POLL)
-            if self.clients and not self._menu_busy and not self._menu_warned:
-                await self._check_low_latency()
+            await asyncio.sleep(LOGIC_POLL)
+            if not self.clients or not self.menu_allowed or self._menu_warned:
+                continue
+            try:
+                if not self._menu_busy:
+                    await self._check_low_latency()
+                if not self._tempo_busy and not self._menu_warned:
+                    await self._read_tempo()
+            except Exception as exc:     # keep following after one bad read
+                self._warn("logic", "Could not read Logic's controls: %r" % exc)
+
+    # ----- Mute and Solo for all the tracks -----
+
+    def _surfaces(self):
+        return [unit.surface for unit in self.units]
+
+    def _look_at_mutes(self):
+        if self._mutesolo_timer is None:
+            self._mutesolo_timer = self.loop.call_later(MUTES_LOOK, self._mutes_changed)
+
+    def _mutes_changed(self):
+        self._mutesolo_timer = None
+        # (In the Sends view those lights are the sends' own, and held mutes are the plug-ins'.)
+        if self._faders_are_sends() or self._held_mutes is not None:
+            return
+        now = self.loop.time()
+        self._mutesolo.update(self._surfaces(), now)
+        for name, on in (("solo_any", self._mutesolo.soloed), ("unmute_all", self._mutesolo.muted(now))):
+            value = 1 if on else 0
+            if self._all_lit[name] != value:
+                self._all_lit[name] = value
+                self._queue({"t": "led", "u": 0, "name": name, "ch": None, "v": value})
+        if self._mutesolo.unsure(now):
+            self._look_at_mutes()
+
+    async def _tap(self, name, strip=None):
+        """A press as long as a finger's."""
+        unit, ch = strip or (0, None)
+        for down in (True, False):
+            self._send_midi(unit, self.units[unit].surface.client_event(
+                {"t": "btn", "name": name, "ch": ch, "down": down}))
+            await asyncio.sleep(KEY_GAP)
+
+    async def _mute_solo(self, action):
+        if self._mutesolo_busy or self._faders_are_sends():
+            return
+        self._mutesolo_busy = True
+        try:
+            self._mutesolo.update(self._surfaces(), self.loop.time())
+            await (self._unmute_all() if action == "unmute_all" else self._toggle_solo())
+        except Exception as exc:
+            self._warn("mutesolo", "Could not change the tracks' Mute or Solo: %r" % exc)
+        finally:
+            self._mutesolo_busy = False
+
+    async def _unmute_all(self):
+        while self._mutesolo.unsure(self.loop.time()) and not self._mutesolo.muted(self.loop.time()):
+            await asyncio.sleep(MUTES_LOOK)         # flashing, or only just muted?
+            if self._faders_are_sends():
+                return
+            self._mutesolo.update(self._surfaces(), self.loop.time())
+        muted = self._mutesolo.muted(self.loop.time())
+        self.log("Unmute all: %d muted." % len(muted))
+        if not muted:
+            return
+        # With Option, one strip's Mute is for every strip. Only with one that's lit: with
+        # another, it could mute them all.
+        def option(down):
+            return self.surface.client_event({"t": "btn", "name": "option", "down": down})
+        self._send_midi(0, option(True))
+        try:
+            await asyncio.sleep(KEY_GAP)
+            await self._tap("mute", muted[0])
+        finally:
+            self._send_midi(0, option(False))
+
+    async def _toggle_solo(self):
+        """Clear the solos, or bring the last ones back. Each with its own button, like a finger would."""
+        def is_lit(strip):
+            return bool(self.units[strip[0]].surface.leds.get("solo%d" % strip[1]))
+
+        clear = bool(self._mutesolo.soloed)
+        strips = list(self._mutesolo.last) or lit(self._surfaces(), "select")[:1]
+        self.log("Solo: %s %s." % ("clearing" if clear else "bringing back" if self._mutesolo.last else
+                                   "nothing to bring back, so the selected track:", strips))
+        for strip in strips:
+            # It may have changed along with another one, in a group.
+            if is_lit(strip) == clear and not self._faders_are_sends():
+                await self._tap("solo", strip)
+        self._mutesolo.last = strips
+
+    # ----- which track each bus goes to -----
+
+    def _inputs_wanted(self, event):
+        """Someone goes to Sends: the moment to read them, as the view changes anyway."""
+        if event.get("t") != "btn" or event.get("name") != "send" or not event.get("down"):
+            return False
+        if self._held is not None or self.surface.snapshot()["assign"][:1] in ("S", "D", ""):
+            return False
+        return self.loop.time() >= self._inputs_next
+
+    def _remember_names(self, unit):
+        """The pages use these in every other view: Logic doesn't show them in Sends and Plug-ins,
+        and blanks or covers them for a moment whenever the view changes."""
+        lines = self.units[unit].surface.snapshot()["lcd"]
+        self._names_look[unit] += 1
+        look = self._names_look[unit]
+        names = inputs.track_names(lines)
+        if names is None or names == self._names[unit]:
+            return
+        # Logic also writes over the names for two seconds, like "Solo" and "Soloed" when that's
+        # pressed, with nothing that tells it from a name. So one that replaces only a few has to
+        # stay longer than that.
+        wait = NAMES_STABLE
+        if self._names[unit] is not None:
+            changed = [a for a, b in zip(inputs.cells(names), inputs.cells(self._names[unit])) if a != b]
+            # (Several tracks at once: the same word on each.)
+            if len(changed) <= NAMES_COVERED_CELLS or len(set(changed) - {""}) == 1:
+                wait = NAMES_COVERED
+
+        def still():
+            if (self._names_look[unit] == look if wait == NAMES_COVERED else
+                    self.units[unit].surface.snapshot()["lcd"] == lines):
+                if self.surface.snapshot()["assign"] == "PN" and names != self._names[unit]:
+                    self._names[unit] = names
+                    self._queue({"t": "names", "u": unit, "v": names})
+
+        self.loop.call_later(wait, still)
+
+    def _start_in_volume(self):
+        """Logic keeps its view when the bridge restarts. In any but the volume view it doesn't show
+        the track names, and nothing here knows them yet: so go there."""
+        view = self.surface.snapshot()["assign"]
+        if len(view) == 2 and view != "PN" and view[1] not in "_ " and self._waiting is None:
+            for down in (True, False):
+                self._send_midi(0, self.surface.client_event({"t": "btn", "name": "pan", "down": down}))
+
+    async def _logic_shows(self, test):
+        """Wait until the first unit's display passes the test; False if it doesn't in time."""
+        start = self.loop.time()
+        while not test(self.surface.snapshot()):
+            if self.loop.time() - start > INPUTS_WAIT:
+                return False
+            await asyncio.sleep(0.01)
+        return True
+
+    async def _read_inputs(self):
+        """Open Logic's view of the tracks' inputs, read it, and only then pass on what the
+        pages pressed. Their displays are held back, so they never see that view."""
+        def press(name, down, ch=None):
+            self._send_midi(0, self.surface.client_event({"t": "btn", "name": name, "ch": ch, "down": down}))
+
+        self._inputs_next = self.loop.time() + INPUTS_RETRY
+        self._hold_display()
+        found = {}
+        try:
+            press("track", True)
+            try:
+                opened = await self._logic_shows(lambda snap: inputs.is_menu(snap["lcd"]))
+                if opened:
+                    await asyncio.sleep(MENU_PRESS)
+                    press("vpot", True, inputs.MENU_ITEM)
+                    await asyncio.sleep(KEY_GAP)
+                    press("vpot", False, inputs.MENU_ITEM)
+                    opened = await self._logic_shows(lambda snap: not inputs.is_menu(snap["lcd"]))
+                if opened:
+                    # Read it with Track still held: Logic draws it again when that's let go. The
+                    # units follow one after the other, so wait until they stop changing.
+                    last, since, start = None, self.loop.time(), self.loop.time()
+                    while self.loop.time() - start < INPUTS_READ and (not found or self.loop.time() - since < 0.1):
+                        await asyncio.sleep(0.01)
+                        now = [surface.snapshot()["lcd"] for surface in self._surfaces()]
+                        if now != last:
+                            last, since = now, self.loop.time()
+                            found = inputs.read(now, self._names, self.inputs)
+            finally:
+                press("track", False)
+            await asyncio.sleep(KEY_GAP)
+            if opened:
+                if found:
+                    self._inputs_next = self.loop.time() + INPUTS_AGE
+                self.log("Read which tracks %d buses go to." % len(found) if found else
+                         "No buses in Logic's tracks' inputs: %r" % (self.units[0].surface.snapshot()["lcd"],))
+                if found != self.inputs:
+                    self.inputs = found
+                    self._queue({"t": "inputs", "v": found})
+            else:
+                self._warn("inputs", "Logic didn't show the tracks' inputs, so sends show bus numbers. Its "
+                           "display: %r %r" % (self.surface.snapshot()["assign"], self.surface.snapshot()["lcd"]))
+        except Exception as exc:
+            self._warn("inputs", "Could not read the tracks' inputs: %r" % exc)
+        finally:
+            waiting, self._waiting = self._waiting, None
+            for client, event in waiting or []:
+                if client in self.clients:
+                    self._handle_event(client, event, [])
+            # Let go of the pages' displays once Logic is in the view they asked for.
+            await self._logic_shows(lambda snap: snap["assign"][:1] not in "CT" and snap["assign"][1:] != "_")
+            self._release_display()
 
     # ----- updates to pages -----
 
@@ -283,6 +653,27 @@ class Bridge(object):
             # Meters and the clock change many times a second: leave them out.
             self.log("Logic -> pages: %s" % json.dumps(event, separators=(",", ":")))
         key = _event_key(event)
+        if event["t"] == "assign" and not event.get("u"):
+            self._hold_mutes(event["text"])
+            if event["text"] == "PN":
+                for unit in range(len(self.units)):
+                    self._remember_names(unit)
+            if not self._view_checked and event["text"].strip():
+                self._view_checked = True
+                self.loop.call_later(VIEW_WAIT, self._start_in_volume)
+        elif event["t"] == "lcd":
+            self._remember_names(event.get("u", 0))
+        elif event["t"] == "logic" and not event["on"]:
+            self._release_mutes()
+        elif self._held_mutes is not None and event["t"] == "led" and event["name"] == "mute":
+            self._held_mutes[key] = event
+            return
+        if self._held is not None and event["t"] in DISPLAY_EVENTS:
+            self._held[key] = event
+            return
+        # (In the Sends view those lights are the sends' own: see _faders_are_sends.)
+        if event["t"] == "assign" or (event["t"] == "led" and event["name"] in ("mute", "solo")):
+            self._look_at_mutes()
         for client in self.clients:
             client.pending[key] = event
 
@@ -327,6 +718,11 @@ class Bridge(object):
                 self._warn("release", "Could not release a held control: %r" % exc)
         client.held.clear()
         self.log("Device disconnected: %s (%d connected)" % (client.address, len(self.clients)))
+
+    def disconnect_all(self):
+        """Close every page; only devices that are still paired can come back."""
+        for client in list(self.clients):
+            self._drop(client)
 
     def _warn(self, key, message):
         """Log a problem, but the same kind of problem at most once a minute."""
@@ -550,9 +946,37 @@ class Bridge(object):
             if event.get("down") and self.menu:
                 self.loop.create_task(self._toggle_low_latency())
             return
+        if kind == "btn" and event.get("name") in ("unmute_all", "solo_any"):
+            if event.get("down"):
+                self.loop.create_task(self._mute_solo(event["name"]))
+            return
+        if kind == "tempo":
+            bpm = event.get("v")
+            if (self.menu and isinstance(bpm, (int, float)) and not isinstance(bpm, bool)
+                    and TEMPO_MIN <= bpm <= TEMPO_MAX):      # False for NaN too
+                self.loop.create_task(self._change_tempo(round(float(bpm), 4), client))
+            return
+        if self._waiting is not None and kind in ("btn", "vpot"):
+            if len(self._waiting) < MAX_EVENTS_PER_MESSAGE:
+                self._waiting.append((client, event))
+            return
+        if self._inputs_wanted(event):
+            self._waiting = [(client, event)]
+            self.loop.create_task(self._read_inputs())
+            return
         unit = event.get("u", 0)
         if not _is_int(unit) or not 0 <= unit < len(self.units):
             return
+        knob = kind == "btn" and event.get("name") == "vpot"
+        if kind in ("fader", "vpot") or (event.get("down") and (kind == "touch" or knob)):
+            # In Logic's "All Sends" view ("DL") the strips' faders are the selected track's
+            # sends. A finger still on a volume fader when another device opens it must not
+            # move a send, nor the other way around. Its knobs are the sends' buses. (8 is the master: always itself.)
+            if event.get("ch") != 8 and bool(event.get("sends")) != self._faders_are_sends():
+                return
+        if (kind == "btn" and event.get("down") and event.get("name") in ("mute", "solo")
+                and self._faders_are_sends()):
+            return      # there Logic uses them for the sends: mute, and before or after the fader
         messages = self.units[unit].surface.client_event(event)
         if self.debug:
             self.log("  -> Logic unit %d: %s" % (unit, " | ".join(

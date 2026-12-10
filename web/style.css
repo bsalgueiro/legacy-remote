@@ -6,8 +6,8 @@ html, body {
   padding: 0;
   height: 100%;
   overflow: hidden;
-  background: #16181b;
-  color: #d8dadd;
+  background: #474747;
+  color: #e0e0e0;
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
   -webkit-user-select: none;
   -moz-user-select: none;
@@ -25,11 +25,11 @@ html, body {
   position: absolute;
   left: 0;
   right: 0;
-  background: #0d0e10;
+  background: #2d2d2d;
   overflow: hidden;
 }
-#top { top: 0; border-bottom: 1px solid #2a2d31; }
-#bottom { bottom: 0; border-top: 1px solid #2a2d31; }
+#top { top: 0; background: #14140f; border-bottom: 1px solid #1c1c1c; }
+#bottom { bottom: 0; border-top: 1px solid #1c1c1c; }
 
 /* ---------- status ---------- */
 #status {
@@ -37,7 +37,7 @@ html, body {
   left: 10px;
   top: 0;
   font-size: 12px;
-  color: #8a8f96;
+  color: #b0b0b0;
   white-space: nowrap;
 }
 #status-dot {
@@ -50,7 +50,7 @@ html, body {
   background: #c0392b;
 }
 #status.bridge #status-dot { background: #e2a72e; }
-#status.logic #status-dot { background: #3ec46d; }
+#status.logic #status-dot { background: #4bd963; }
 
 /* ---------- 7-segment style displays ---------- */
 #displays {
@@ -62,22 +62,79 @@ html, body {
   display: inline-block;
   font-family: Menlo, Monaco, "Courier New", monospace;
   color: #ff9a2e;
-  background: #050506;
-  border: 1px solid #2a2d31;
+  background: #000;
+  border: 1px solid #333;
   border-radius: 3px;
   padding: 0 8px;
   white-space: pre;
   vertical-align: middle;
 }
 #assign { margin-right: 8px; color: #67c1ff; }
+#tempo { margin-left: 8px; color: #7ddb9c; border-color: #4a4a4a; }
+
+/* ---------- tempo keypad (tempo.js) ---------- */
+.tempo-shade { position: absolute; z-index: 20; display: none; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.35); }
+.tempo-panel {
+  position: absolute;
+  z-index: 21;
+  display: none;
+  background: #2d2d2d;
+  border: 1px solid #5a5a5a;
+  border-radius: 8px;
+  -webkit-box-sizing: border-box;
+  -moz-box-sizing: border-box;
+  box-sizing: border-box;
+}
+.tempo-panel .btn { font-size: 18px; }
+.tempo-panel .step { background: #2b4a66; border-color: #4a7ba6; color: #fff; font-size: 32px; }
+.tempo-panel .clear { background: #4a2626; border-color: #8a4040; color: #ffb3b3; }
+.tempo-panel .set { background: #1f4a30; border-color: #35764e; color: #9fd9b4; }
+.tempo-panel .step.pressed { background: #4a7ba6; }
+.tempo-panel .clear.pressed { background: #8a4040; }
+.tempo-panel .set.on { background: #4bd963; border-color: #4bd963; color: #06210f; }
+.tempo-value {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 8px;
+  height: 34px;
+  line-height: 34px;
+  font-family: Menlo, Monaco, "Courier New", monospace;
+  font-size: 20px;
+  text-align: center;
+  color: #7ddb9c;
+}
+.tempo-value.typing { color: #fff; }
+.tempo-notice {
+  position: absolute;
+  z-index: 21;
+  display: none;
+  left: 50%;
+  top: 22%;
+  width: 280px;
+  margin-left: -140px;
+  padding: 18px 16px 16px;
+  background: #2d2d2d;
+  border: 1px solid #5a5a5a;
+  border-radius: 8px;
+  color: #d0d0d0;
+  font-size: 15px;
+  line-height: 21px;
+  text-align: center;
+  -webkit-box-sizing: border-box;
+  -moz-box-sizing: border-box;
+  box-sizing: border-box;
+}
+.tempo-notice b { display: block; margin-bottom: 6px; color: #fff; font-size: 16px; }
+.tempo-notice .btn { position: static; margin-top: 14px; height: 40px; line-height: 38px; font-size: 15px; }
 
 /* ---------- buttons ---------- */
 .btn {
   position: absolute;
-  background: #2b2e33;
-  border: 1px solid #3a3e44;
+  background: #393939;
+  border: 1px solid #2a2a2a;
   border-radius: 4px;
-  color: #c6c9ce;
+  color: #e0e0e0;
   text-align: center;
   font-size: 11px;
   font-weight: bold;
@@ -87,20 +144,46 @@ html, body {
   -moz-box-sizing: border-box;
   box-sizing: border-box;
 }
-.btn.pressed { background: #43474e; }
+.btn.pressed { background: #6c6c6c; }
 .btn.on { color: #111; }
 .btn.blink { color: #111; -webkit-animation: blink 0.6s steps(1) infinite; animation: blink 0.6s steps(1) infinite; }
 
-.btn.on, .btn.blink { background: #d8dadd; border-color: #d8dadd; }
+.btn.on, .btn.blink { background: #e0e0e0; border-color: #e0e0e0; }
 .btn.b-rec.on, .btn.b-rec.blink, .btn.b-record.on, .btn.b-record.blink { background: #e5413b; border-color: #e5413b; }
-.btn.b-solo.on, .btn.b-solo.blink { background: #f0c330; border-color: #f0c330; }
-.btn.b-mute.on, .btn.b-mute.blink { background: #3d9bf0; border-color: #3d9bf0; }
+.btn.b-solo.on, .btn.b-solo.blink, .btn.b-solo_any.on { background: #f0c330; border-color: #f0c330; }
+.btn.b-mute.on, .btn.b-mute.blink, .btn.b-unmute_all.on { background: #3d9bf0; border-color: #3d9bf0; }
 .btn.b-select.on, .btn.b-select.blink { background: #e8e8e8; border-color: #e8e8e8; }
-.btn.b-play.on, .btn.b-cycle.on, .btn.b-click.on { background: #3ec46d; border-color: #3ec46d; }
+.btn.b-play.on, .btn.b-cycle.on, .btn.b-click.on { background: #4bd963; border-color: #4bd963; }
 .btn.b-cycle.on { background: #f0c330; border-color: #f0c330; }
+/* the bottom bar's other buttons: the same grey as the views, so they don't look switched off */
+.b-undo, .b-save, .b-marker { background: #565656; border-color: #6a6a6a; color: #f4f4f4; }
+/* Logic lights these nearly all the time (something to undo, changes to save): only a line */
+.btn.b-undo.on, .btn.b-save.on, .btn.b-marker.on,
+.btn.b-undo.blink, .btn.b-save.blink, .btn.b-marker.blink {
+  background: #565656; border-color: #6a6a6a; color: #f4f4f4; border-bottom-color: #ffa040;
+  -webkit-box-shadow: inset 0 -2px 0 #ffa040; box-shadow: inset 0 -2px 0 #ffa040;
+}
+.btn.b-undo.pressed, .btn.b-save.pressed, .btn.b-marker.pressed { background: #7c7c7c; }
 
 @-webkit-keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.35; } }
 @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.35; } }
+
+/* the views (Volume, Sends, Plug-ins): tabs in a tray of their own, so they
+   don't look like the buttons beside them that do something */
+.view-tray { position: absolute; background: #141414; border-radius: 8px; }
+.btn.view { background: #565656; border-color: #565656; border-radius: 6px; color: #fff; }
+.btn.view.pressed { background: #7a7a7a; }
+.btn.view.on, .btn.view.here { background: #4bd963; border-color: #4bd963; color: #0c1f10; }
+.view .icon { position: relative; margin: -2px 8px 0 0; }
+.view .icon:before, .view .icon:after { content: ""; position: absolute; }
+.i-fader { width: 14px; height: 18px; }
+.i-fader:before { left: 6px; top: 0; width: 2px; height: 18px; background: currentColor; }
+.i-fader:after { left: 1px; top: 5px; width: 12px; height: 6px; border-radius: 1px; background: currentColor; }
+.i-knob { width: 13px; height: 13px; border: 2px solid currentColor; border-radius: 9px; }
+.i-knob:after { left: 5px; top: 0; width: 2px; height: 7px; background: currentColor; }
+.view .i-plug { width: 14px; height: 8px; margin-top: 0; border-radius: 1px 1px 6px 6px; background: currentColor; }
+.i-plug:before { left: 3px; top: -6px; width: 4px; height: 5px; border: 0 solid currentColor; border-width: 0 2px; }
+.i-plug:after { left: 6px; top: 8px; width: 2px; height: 5px; background: currentColor; }
 
 /* transport icons drawn with CSS (no emoji / icon fonts on old devices) */
 .icon { display: inline-block; vertical-align: middle; }
@@ -117,12 +200,12 @@ html, body {
 .strip {
   position: absolute;
   top: 0;
-  border-right: 1px solid #23262a;
+  border-right: 1px solid #2a2a2a;
   -webkit-box-sizing: border-box;
   -moz-box-sizing: border-box;
   box-sizing: border-box;
 }
-.strip.master { background: #1b1d21; }
+.strip.selected { background: #6c6c6c; }
 .name, .value {
   position: absolute;
   left: 2px;
@@ -132,15 +215,15 @@ html, body {
   overflow: hidden;
   font-family: Menlo, Monaco, "Courier New", monospace;
 }
-.name { color: #e8eaed; font-weight: bold; }
-.value { color: #8fd3ff; }
-.strip.selected .name { color: #111; background: #e8e8e8; border-radius: 3px; }
+.name { color: #fff; background: #393939; font-weight: bold; }
+.value { color: #4bd963; background: #2a2a2a; border-radius: 3px; }
+.strip.selected .name { color: #111; background: #e8e8e8; }
 
 .vpot {
   position: absolute;
   border-radius: 50%;
-  background: #24272b;
-  border: 2px solid #3a3e44;
+  background: #2d2d2d;
+  border: 2px solid #1c1c1c;
   -webkit-box-sizing: border-box;
   -moz-box-sizing: border-box;
   box-sizing: border-box;
@@ -152,66 +235,81 @@ html, body {
   width: 3px;
   margin-left: -1px;
   height: 42%;
-  background: #67c1ff;
+  background: #4bd963;
   border-radius: 2px;
   -webkit-transform-origin: 50% 100%;
   -ms-transform-origin: 50% 100%;
   transform-origin: 50% 100%;
 }
-.vpot.center { border-color: #67c1ff; }
-.vpot.pressed { background: #3a3e44; }
+/* centred: the line becomes a small vertical stripe at the top of the rim */
+.vpot.center .pointer { top: -2px; height: 20%; min-height: 7px; }
+.vpot.pressed { background: #565656; }
 
-/* the Send view: no faders on the strips (the master keeps its own); the
-   bar at the bottom picks the send and what the knobs change */
-.send-view .strip .track,
-.send-view .strip .ruler,
-.send-view .strip .zone,
-.send-view .strip .cap,
-.send-view .strip .meter { display: none; }
-.send-view .master .track,
-.send-view .master .ruler,
-.send-view .master .zone,
-.send-view .master .cap { display: block; }
-/* the Plug-in view: the strips keep their names and buttons, the panel below
-   shows the selected track's plug-ins or a plug-in's settings */
-.plugin-view .strip .value,
-.plugin-view .strip .vpot,
-.plugin-view .strip .track,
-.plugin-view .strip .ruler,
-.plugin-view .strip .zone,
-.plugin-view .strip .cap,
-.plugin-view .strip .meter { display: none; }
-.plugin-view .master .track,
-.plugin-view .master .ruler,
-.plugin-view .master .zone,
-.plugin-view .master .cap { display: block; }
-.plugins { position: absolute; background: #16181b; border-top: 1px solid #2c2f34; }
+/* short screens (see d.compact in surface.js) */
+.compact .strip .grip, .compact .strip .value { display: none; }
+/* the Plug-ins and Sends views: the strips keep their names and buttons, the panel
+   below shows the selected track's plug-ins, a plug-in's settings or its sends */
+.panel-view .strip .value,
+.panel-view .strip .vpot,
+.panel-view .strip .track,
+.panel-view .strip .ruler,
+.panel-view .strip .zone,
+.panel-view .strip .cap,
+.panel-view .strip .meter { display: none; }
+.panel-view .master .track,
+.panel-view .master .ruler,
+.panel-view .master .zone,
+.panel-view .master .cap { display: block; }
+.plugins { position: absolute; background: #2d2d2d; border-top: 1px solid #1c1c1c; }
 .plugins-head, .plugins-body { position: absolute; }
-.plugins-title { position: absolute; color: #e8eaed; font-size: 14px; font-weight: bold; white-space: nowrap; overflow: hidden; }
-.plugins-note { position: absolute; color: #8a8f96; font-size: 13px; text-align: center; }
+.plugins-title { position: absolute; color: #f0f0f0; font-size: 14px; font-weight: bold; white-space: nowrap; overflow: hidden; }
+.plugins-note { position: absolute; color: #b0b0b0; font-size: 13px; text-align: center; }
 .plugin-tile { text-align: left; padding: 0 10px; }
-.plugin-tile .tile-label { color: #8a8f96; font-size: 11px; line-height: 14px; margin-top: 9px; white-space: nowrap; overflow: hidden; }
-.plugin-tile .tile-value { color: #8fd3ff; font-size: 16px; font-weight: bold; line-height: 22px; white-space: nowrap; overflow: hidden; }
-.plugin-tile.slot .tile-value { color: #e8eaed; }
+.plugin-tile .tile-label { color: #b0b0b0; font-size: 11px; line-height: 14px; margin-top: 9px; white-space: nowrap; overflow: hidden; }
+.plugin-tile .tile-value { color: #4bd963; font-size: 16px; font-weight: bold; line-height: 22px; white-space: nowrap; overflow: hidden; }
+.plugin-tile.slot .tile-value { color: #f0f0f0; }
 .plugin-tile.slot .tile-label, .plugin-tile.slot .tile-value { margin-right: 56px; }
-.plugin-tile.off .tile-value { color: #6d7278; }
+.plugin-tile.off .tile-value { color: #8c8c8c; }
 .tile-switch { position: absolute; right: 6px; top: 50%; margin-top: -15px; width: 46px; height: 28px; line-height: 28px;
-  border-radius: 14px; border: 1px solid #3a3e44; background: #1b1d21; color: #8a8f96; font-size: 12px; font-weight: bold; text-align: center; }
+  border-radius: 14px; border: 1px solid #4a4a4a; background: #1c1c1c; color: #b0b0b0; font-size: 12px; font-weight: bold; text-align: center; }
 .tile-switch.on { background: #2f7d4a; border-color: #3c9a5c; color: #fff; }
-.send-bar { position: absolute; background: #1b1d21; border-top: 1px solid #2c2f34; }
-.send-title { position: absolute; color: #8a8f96; font-size: 13px; font-weight: bold; text-align: center; }
+/* Sends: a knob for each send of the selected track (sendknobs.js) */
+.send-bus:after {
+  content: ''; display: inline-block; margin-left: 5px; vertical-align: middle;
+  border: 4px solid transparent; border-top-color: #b0b0b0; border-bottom-width: 0;
+}
+.send-add .vpot { border-style: dashed; color: #b0b0b0; font-size: 30px; text-align: center; }
+.send-add .send-level { color: #b0b0b0; }
+.send-knob.walking .vpot, .send-knob.walking .send-level { opacity: 0.35; }
+.send-picker { position: absolute; background: #2d2d2d; overflow: hidden; }
+.send-picker .btn { position: absolute; font-size: 12px; }
+.send-picker .btn div { overflow: hidden; white-space: nowrap; }
+.send-sub { font-size: 10px; font-weight: normal; color: #b0b0b0; }
+.send-picker .here .send-sub { color: #0c1f10; }
+.send-picker .btn.here { background: #4bd963; border-color: #4bd963; color: #0c1f10; }
+.send-knobs { overflow: hidden; }
+.send-knob { position: absolute; text-align: center; }
+.send-bus, .send-level { position: absolute; line-height: 18px; white-space: nowrap; overflow: hidden; font-weight: bold; }
+.send-bus { color: #f0f0f0; font-size: 13px; line-height: 26px; background: #454545; border-radius: 4px; }
+.send-level { color: #4bd963; font-size: 14px; }
+.send-knob .vpot { background: #1f1f1f; border-color: #4a4a4a; }
+.send-knob .vpot.pressed { background: #454545; }
+.send-knob .pointer { width: 4px; margin-left: -2px; }
+.send-knob.off .send-bus, .send-knob.off .send-level { color: #8c8c8c; }
+.send-knob.off .pointer { background: #8c8c8c; }
 
-.track {
+.track {      /* a thin slot, so it doesn't look like a meter */
   position: absolute;
-  width: 6px;
-  background: #050506;
-  border-radius: 3px;
+  background: #141414;
+  border-right: 1px solid #626262;
+  -webkit-box-sizing: border-box;
+  -moz-box-sizing: border-box;
+  box-sizing: border-box;
 }
 .meter {
   position: absolute;
-  width: 5px;
   bottom: 0;
-  background: #050506;
+  background: #1c1c1c;
   overflow: hidden;
 }
 .meter .level {
@@ -220,30 +318,44 @@ html, body {
   right: 0;
   bottom: 0;
   height: 0;
-  background: #3ec46d;
+  background: #4bd963;
 }
 .meter .level.hot { background: #f0c330; }
 .meter .level.clip { background: #e5413b; }
 
 .cap {
   position: absolute;
-  background: #50555c;
-  border: 1px solid #6a7078;
+  /* The color shows through the two images, so that .touched can change it: ridges (a dark and a
+     light line every 4px), and light from above on two rounded halves with a groove between. */
+  background-color: #b4b4b4;
+  background-image:
+    -webkit-linear-gradient(top, rgba(0, 0, 0, 0.28) 0, rgba(0, 0, 0, 0.28) 1px, rgba(255, 255, 255, 0.28) 1px, rgba(255, 255, 255, 0.28) 2px, rgba(255, 255, 255, 0) 2px, rgba(255, 255, 255, 0) 4px),
+    -webkit-linear-gradient(top, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0.2) 12%, rgba(0, 0, 0, 0.15) 32%, rgba(0, 0, 0, 0.55) 50%, rgba(255, 255, 255, 0.45) 51%, rgba(255, 255, 255, 0.1) 70%, rgba(0, 0, 0, 0.25) 88%, rgba(0, 0, 0, 0.6) 100%);
+  background-image:
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.28) 0, rgba(0, 0, 0, 0.28) 1px, rgba(255, 255, 255, 0.28) 1px, rgba(255, 255, 255, 0.28) 2px, rgba(255, 255, 255, 0) 2px, rgba(255, 255, 255, 0) 4px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0.2) 12%, rgba(0, 0, 0, 0.15) 32%, rgba(0, 0, 0, 0.55) 50%, rgba(255, 255, 255, 0.45) 51%, rgba(255, 255, 255, 0.1) 70%, rgba(0, 0, 0, 0.25) 88%, rgba(0, 0, 0, 0.6) 100%);
+  -webkit-background-size: 100% 4px, 100% 100%;
+  background-size: 100% 4px, 100% 100%;
+  border: 1px solid #141414;
   border-radius: 4px;
+  -webkit-box-shadow: 0 4px 7px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 4px 7px rgba(0, 0, 0, 0.55);
   -webkit-box-sizing: border-box;
   -moz-box-sizing: border-box;
   box-sizing: border-box;
 }
 .cap .line {
   position: absolute;
-  left: 15%;
-  right: 15%;
+  left: 0;
+  right: 0;
   top: 50%;
   height: 2px;
-  margin-top: -1px;
-  background: #e8eaed;
+  background: #fff;
+  border-top: 1px solid #141414;
+  border-bottom: 1px solid #141414;
+  margin-top: -2px;
 }
-.cap.touched { background: #6a7078; z-index: 5; }
+.cap.touched { background-color: #e6e6e6; z-index: 5; }
 /* the touched fader's level, above its cap where a finger doesn't cover it */
 .cap .tip {
   display: none;
@@ -253,8 +365,8 @@ html, body {
   right: -14px;
   margin-bottom: 6px;
   padding: 3px 0;
-  background: #e8eaed;
-  color: #16181b;
+  background: #f0f0f0;
+  color: #1c1c1c;
   border-radius: 4px;
   font-size: 12px;
   font-weight: bold;
@@ -268,7 +380,7 @@ html, body {
 .scale {
   position: absolute;
   font-size: 9px;
-  color: #5f646b;
+  color: #a0a0a0;
   text-align: right;
 }
 
@@ -278,7 +390,7 @@ html, body {
 .rail { position: absolute; left: 0; top: 0; }
 
 /* strips without a track (see updateEmpty in surface.js) */
-.strip.empty .name { color: #5f646b; font-weight: normal; }
+.strip.empty .name { color: #a0a0a0; font-weight: normal; }
 .strip.empty .value, .strip.empty .vpot, .strip.empty .btn, .strip.empty .meter,
 .strip.empty .track, .strip.empty .ruler, .strip.empty .cap { opacity: 0.3; }
 .empty-hint {
@@ -286,21 +398,22 @@ html, body {
   z-index: 4;
   display: none;
   padding: 12px 14px;
-  background: rgba(24, 26, 30, 0.94);
-  border: 1px solid #3a3e44;
+  background: rgba(45, 45, 45, 0.96);
+  border: 1px solid #4a4a4a;
   border-radius: 8px;
-  color: #b9bdc3;
+  color: #d0d0d0;
   font-size: 13px;
   line-height: 1.4;
   text-align: center;
   pointer-events: none;
 }
-.empty-hint b { display: block; margin-bottom: 4px; color: #e8eaed; font-size: 15px; }
-.empty-hint .empty-first { position: static; display: block; margin-top: 10px; padding: 10px; font-size: 14px; color: #e8eaed; }
+.empty-hint b { display: block; margin-bottom: 4px; color: #f0f0f0; font-size: 15px; }
+.empty-hint .empty-first { position: static; display: block; margin-top: 10px; padding: 10px; font-size: 14px; color: #f0f0f0; }
 .pan-zone { position: absolute; z-index: 2; }   /* swipe over the names to scroll */
-.scrollbar { position: absolute; z-index: 3; background: #23262a; display: none; }
-.scrollbar .thumb { position: absolute; top: 0; background: #67c1ff; border-radius: 2px; }
-.master-box { position: absolute; background: #1b1d21; border-left: 1px solid #2a2d31; }
+.scrollbar { position: absolute; z-index: 3; background: #2d2d2d; display: none; }
+.scrollbar .thumb { position: absolute; top: 0; background: #b0b0b0; border-radius: 2px; }
+.all-label { position: absolute; color: #b0b0b0; font-weight: bold; text-align: center; }
+.master-box { position: absolute; background: #474747; border-left: 1px solid #1c1c1c; }
 
 /* ---------- fader scale (image drawn by surface.js) ---------- */
 .ruler { position: absolute; background-repeat: no-repeat; pointer-events: none; }
@@ -309,14 +422,14 @@ html, body {
 .grip {
   position: absolute;
   border-radius: 3px;
-  background-color: #23262a;
+  background-color: #393939;
   /* vertical ridges, like a knurled wheel */
-  background-image: -webkit-linear-gradient(left, #50565e 0, #50565e 1px, transparent 1px, transparent 4px);
-  background-image: linear-gradient(to right, #50565e 0, #50565e 1px, transparent 1px, transparent 4px);
+  background-image: -webkit-linear-gradient(left, #6c6c6c 0, #6c6c6c 1px, transparent 1px, transparent 4px);
+  background-image: linear-gradient(to right, #6c6c6c 0, #6c6c6c 1px, transparent 1px, transparent 4px);
   -webkit-background-size: 4px 100%;
   background-size: 4px 100%;
 }
-.panning .grip { background-color: #2f4a5f; }
+.panning .grip { background-color: #565656; }
 .more {
   position: absolute;
   z-index: 1;   /* under the swipe zone, so touches on it still scroll */
@@ -324,8 +437,8 @@ html, body {
   text-align: center;
   font-size: 18px;
   font-weight: bold;
-  color: #67c1ff;
-  background: #16181b;
+  color: #fff;
+  background: #393939;
   pointer-events: none;
 }
 .more-left { border-radius: 0 4px 4px 0; }
@@ -335,9 +448,9 @@ html, body {
 .i-bar { width: 3px; height: 14px; background: currentColor; margin-right: 1px; }
 
 /* ---------- Channel EQ graph (eq.js) ---------- */
-.eq { position: absolute; z-index: 6; background: #16181b; }
-.eq-head { position: absolute; border-bottom: 1px solid #2a2d31; }
-.eq-title { position: absolute; font-size: 14px; font-weight: bold; color: #e8eaed; white-space: nowrap; }
+.eq { position: absolute; z-index: 6; background: #2d2d2d; }
+.eq-head { position: absolute; border-bottom: 1px solid #1c1c1c; }
+.eq-title { position: absolute; font-size: 14px; font-weight: bold; color: #f0f0f0; white-space: nowrap; }
 .eq-graph { position: absolute; border-radius: 4px; }
 .eq-info { position: absolute; }
 .eq-band { position: absolute; font-size: 15px; font-weight: bold; white-space: nowrap; overflow: hidden; }
@@ -345,11 +458,11 @@ html, body {
   position: absolute;
   font-family: Menlo, Monaco, "Courier New", monospace;
   font-size: 13px;
-  color: #d8dadd;
+  color: #e0e0e0;
   white-space: pre;
   overflow: hidden;
 }
-.eq-hint { position: absolute; text-align: center; font-size: 14px; color: #8f959d; pointer-events: none; }
+.eq-hint { position: absolute; text-align: center; font-size: 14px; color: #b0b0b0; pointer-events: none; }
 .eq .btn { font-size: 12px; }
 
 /* ---------- pairing screen (pair.js) ---------- */
@@ -363,7 +476,7 @@ html, body {
   padding: 14px 16px;
   z-index: 90;
   background: #f0c330;
-  color: #16181b;
+  color: #1c1c1c;
   border-radius: 6px;
   font-size: 15px;
   line-height: 20px;
@@ -381,7 +494,7 @@ html, body {
   right: 0;
   bottom: 0;
   z-index: 100;
-  background: #16181b;
+  background: #393939;
   overflow: auto;
 }
 .pair-panel {
@@ -391,7 +504,7 @@ html, body {
   text-align: center;
 }
 .pair h1 { font-size: 24px; font-weight: normal; margin: 0 0 12px 0; }
-.pair p { font-size: 15px; line-height: 1.4; color: #8a8f96; margin: 0 0 20px 0; }
+.pair p { font-size: 15px; line-height: 1.4; color: #b0b0b0; margin: 0 0 20px 0; }
 .pair-input, .pair-button {
   font-size: 24px;
   height: 48px;
@@ -409,8 +522,8 @@ html, body {
   text-align: center;
   letter-spacing: 2px;
   color: #ffffff;
-  background: #050506;
-  border: 1px solid #43474e;
+  background: #1c1c1c;
+  border: 1px solid #6c6c6c;
   -webkit-user-select: text;
   -moz-user-select: text;
   -ms-user-select: text;
@@ -418,11 +531,11 @@ html, body {
 }
 .pair-button {
   padding: 0 22px;
-  color: #16181b;
-  background: #3ec46d;
+  color: #1c1c1c;
+  background: #4bd963;
   border: 0;
   cursor: pointer;
 }
 .pair-button[disabled] { opacity: 0.5; }
-.pair-message { min-height: 20px; margin-top: 16px; font-size: 15px; color: #8a8f96; }
+.pair-message { min-height: 20px; margin-top: 16px; font-size: 15px; color: #b0b0b0; }
 .pair-error { color: #e5413b; }

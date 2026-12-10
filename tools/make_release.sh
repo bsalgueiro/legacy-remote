@@ -2,7 +2,8 @@
 # Build the download for a GitHub release: dist/Legacy-Remote.zip
 #
 # It holds only what's needed to run Legacy Remote (no tests or tools), in a
-# "Legacy Remote" folder. The file name stays the same for every version, so
+# "Legacy Remote" folder: the Mac app, and the version that runs in Terminal.
+# Building the app replaces dist/Legacy Remote.app. The file name stays the same for every version, so
 # https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip
 # always points to the newest release.
 set -euo pipefail
@@ -12,6 +13,9 @@ version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' bridge/legacy_remote/__init__.
 stage=$(mktemp -d)
 app="$stage/Legacy Remote"
 mkdir -p "$app/bridge" "$app/docs"
+
+./macos/build.sh
+cp -R "dist/Legacy Remote.app" "$app/"
 
 cp "Start Legacy Remote.command" README.md LICENSE "$app/"
 chmod +x "$app/Start Legacy Remote.command"

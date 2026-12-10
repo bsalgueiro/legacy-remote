@@ -107,13 +107,13 @@ LR.Pairing = (function () {
     } else if (status === 429 && data && data.wait > 0) {
       say('Too many wrong codes. Try again in ' + data.wait + ' seconds.', true);
     } else if (status === 429) {
-      say('Pairing is off after too many wrong codes. Restart the bridge on the Mac ' +
+      say('Pairing is off after too many wrong codes. Quit Legacy Remote on your Mac, open it again ' +
         'and use the new code.', true);
     } else if (status === 403) {
-      say('That code isn’t right. Check the code in the bridge window.', true);
+      say('That code isn’t right. Check the Legacy Remote window on your Mac.', true);
       input.value = '';
     } else {
-      say('Can’t reach the bridge. Check it is running, then try again.', true);
+      say('Can’t reach your Mac. Check Legacy Remote is running there, then try again.', true);
     }
   }
 
@@ -123,7 +123,7 @@ LR.Pairing = (function () {
     }
     var code = input.value.replace(/[^0-9]/g, '');
     if (!code) {
-      say('Type the code from the bridge window.', true);
+      say('Type the code from the Legacy Remote window on your Mac.', true);
       return;
     }
     busy = true;

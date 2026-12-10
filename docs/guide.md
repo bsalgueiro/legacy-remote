@@ -4,17 +4,16 @@
 
 Legacy Remote turns an old iPad, an Android tablet, a phone or a PC into a wireless controller for
 Logic Pro, **right in the device's web browser**. Nothing is installed on the device: you run a
-small program, the **bridge**, on your Mac, and the device opens the control page it serves, like
-any website.
+small app on your Mac, and the device opens the control page it serves, like any website.
 
 ```
-Device (browser)  ⇄  Wi-Fi  ⇄  Bridge on your Mac  ⇄  virtual MIDI  ⇄  Logic Pro
+Device (browser)  ⇄  Wi-Fi  ⇄  Legacy Remote on your Mac  ⇄  virtual MIDI  ⇄  Logic Pro
 ```
 
 Contents:
 [What you need](#what-you-need) ·
 [1. Get Legacy Remote](#1-get-legacy-remote) ·
-[2. Start the bridge](#2-start-the-bridge) ·
+[2. Start Legacy Remote](#2-start-legacy-remote) ·
 [3. Connect Logic](#3-connect-logic) ·
 [4. Open it on your device](#4-open-it-on-your-device) ·
 [Using it](#using-it) ·
@@ -25,9 +24,10 @@ Contents:
 ## What you need
 
 - **A Mac with Logic Pro.** Tested with Logic Pro 12 and 13; it should work with Logic Pro X (10.x) and
-  later.
+  later. The Legacy Remote app needs macOS 11 Big Sur or later; on an older macOS, use the
+  [Terminal version](#without-the-app).
 - **Python 3.7 or later on the Mac.** On macOS 10.15 Catalina and later, macOS offers to install
-  it the first time it's needed (it comes with Apple's Command Line Tools). On older macOS, get it
+  it when you first open Legacy Remote (it comes with Apple's Command Line Tools). On older macOS, get it
   from [python.org](https://www.python.org/downloads/macos/). Nothing else to install.
 - **A device with a web browser**, on the same network as the Mac:
 
@@ -46,9 +46,9 @@ Contents:
 
 ## 1. Get Legacy Remote
 
-On the Mac, **[download Legacy Remote](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip)** (a ZIP of about 400 KB).
-Double-click it to unzip, and move the **Legacy Remote** folder somewhere you'll keep it, for
-example Documents.
+On the Mac, **[download Legacy Remote](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip)** (a ZIP of about 1.5 MB).
+Double-click it to unzip, open the **Legacy Remote** folder and drag the **Legacy Remote** app to
+your **Applications** folder.
 
 Older versions are on the [releases page](https://github.com/bsalgueiro/legacy-remote/releases).
 If you use git, you can also clone the project instead:
@@ -57,59 +57,79 @@ If you use git, you can also clone the project instead:
 git clone https://github.com/bsalgueiro/legacy-remote.git
 ```
 
-## 2. Start the bridge
+## 2. Start Legacy Remote
 
-1. Open the **Legacy Remote** folder and double-click **`Start Legacy Remote.command`**.
+1. Open **Legacy Remote** from your Applications folder.
 
    The first time, macOS blocks it, because it was downloaded from the internet and isn't
    signed by Apple. See [If macOS blocks it](#if-macos-blocks-it) just below. You only need to
-   do this once.
-2. A Terminal window opens and shows something like:
+   do this once for each version you download.
+2. Its window shows the addresses to open on your device, and the **pairing code**:
 
-   ```
-   Legacy Remote 0.1.4
-   MIDI ports: Legacy Remote, Legacy Remote XT 1, … Legacy Remote XT 7 (64 strips)
+   <img src="images/mac-app.png" width="440" alt="The Legacy Remote window on the Mac: two addresses, the pairing code and the paired devices">
 
-   Open one of these addresses on your iPad, tablet or PC:
-       http://Your-Mac.local:8765
-       http://192.168.1.20:8765
-
-   Pairing code for new devices:  482 913
-   ```
-
-   Write down one of the addresses: you'll open it on your device. The **pairing code** is new
-   each time the bridge starts. A device only needs it the first time.
+   The code is new each time the app starts. A device only needs it the first time.
 3. If macOS asks whether to **allow incoming network connections** for Python, click **Allow**.
-   Without this your devices can't reach the bridge.
+   Without this your devices can't reach the Mac.
+
+Keep the app open while you work. You can close its window: it keeps running, with an icon in the
+menu bar. To stop it, choose **Quit Legacy Remote** there or press **Cmd+Q**.
+
+### In the app's window
+
+- **The eye** beside the code hides it, for when others can see your screen.
+- **New Code…** makes a new pairing code and disconnects every paired device. They all need the new
+  code to come back, so use it if someone has access who shouldn't.
+- **Low Lat and tempo** says whether macOS lets the app use those two
+  ([why it asks](#low-lat-and-the-tempo-need-your-permission)). Everything else works without it.
+- **Edit → Appearance** switches between light, dark and the same as your Mac.
+- **Window → Log** shows what the app is doing, useful if something goes wrong.
 
 ### If macOS blocks it
 
-The first time you double-click `Start Legacy Remote.command`, macOS says it can't verify that
-the file is free from malware. That's because Legacy Remote is a free project that isn't signed
-by Apple, not because something is wrong. All of its code is public on GitHub.
+The first time you open Legacy Remote, macOS says it can't verify that it's free from malware.
+That's because Legacy Remote is a free project that isn't signed by Apple, not because something is
+wrong. All of its code is public on GitHub.
 
 **macOS 15 Sequoia and later:**
 
 1. In the first message, click **Done** (not *Move to Bin*).
 2. Open **System Settings → Privacy & Security** and scroll down to **Security**. You'll see
-   *"Start Legacy Remote.command" was blocked*. Click **Open Anyway** and enter your password.
+   that *Legacy Remote* was blocked. Click **Open Anyway** and enter your password.
 3. macOS asks once more. Click **Open Anyway**:
 
    <img src="images/open-anyway.jpg" width="186" alt="macOS dialog with the buttons Move to Bin, Open Anyway and Done">
 
-**Older macOS:** right-click (or Control-click) the file, choose **Open**, then **Open** again.
+**Older macOS:** right-click (or Control-click) the app, choose **Open**, then **Open** again.
 
 After that it opens with a normal double-click.
 
-Keep this window open while you work. To stop the bridge, press **Ctrl+C** in it or close the
-window.
+### Without the app
+
+The download also has the version that runs in Terminal, for a macOS older than 11 or if you prefer
+it. Double-click **`Start Legacy Remote.command`** in the **Legacy Remote** folder. macOS blocks it
+the first time in the same way. A Terminal window shows the same addresses and pairing code:
+
+```
+Legacy Remote 0.2.0
+MIDI ports: Legacy Remote, Legacy Remote XT 1, … Legacy Remote XT 7 (64 strips)
+
+Open one of these addresses on your iPad, tablet or PC:
+    http://Your-Mac.local:8765
+    http://192.168.1.20:8765
+
+Pairing code for new devices:  482 913
+```
+
+Keep that window open while you work. To stop, press **Ctrl+C** in it or close it. Use one or the
+other, not both at once.
 
 ## 3. Connect Logic
 
 You only do this once.
 
-1. Start the bridge first (step 2), then open Logic Pro.
-2. Logic usually finds the bridge by itself: it sees **Legacy Remote** as a *Mackie Control* and
+1. Start Legacy Remote first (step 2), then open Logic Pro.
+2. Logic usually finds it by itself: it sees **Legacy Remote** as a *Mackie Control* and
    **Legacy Remote XT 1 … 7** as *Mackie Control Extenders*. If the page's status light turns
    green (step 4), you're done.
 3. If it doesn't, set it up by hand:
@@ -128,11 +148,11 @@ You only do this once.
 ## 4. Open it on your device
 
 1. Connect the device to the same Wi-Fi as the Mac.
-2. Open the browser and type one of the addresses from the bridge window, for example
+2. Open the browser and type one of the addresses from the app's window, for example
    `http://192.168.1.20:8765`. If the address ending in `.local` doesn't work (common on Android
    and older devices), use the one with numbers.
 3. The first time, the page asks you to **pair this device**: type the pairing code shown in the
-   bridge window and tap **Pair**. The device remembers it, also after the bridge or the device
+   app's window and tap **Pair**. The device remembers it, also after the app or the device
    restarts. You only need the code again if you open a different address (the `.local` one
    instead of the numbers, say), use another browser, or unpair your devices.
 4. **Add it to the Home Screen** so it opens full-screen, like an app:
@@ -143,11 +163,11 @@ The status light in the top-left corner tells you the connection state:
 
 | Light | Meaning |
 |---|---|
-| 🔴 Red | The page can't reach the bridge |
-| 🟡 Yellow | Connected to the bridge, but Logic isn't talking to it yet |
+| 🔴 Red | The page can't reach Legacy Remote on the Mac |
+| 🟡 Yellow | Connected to the Mac, but Logic isn't talking to it yet |
 | 🟢 Green | Everything connected; the number is the round-trip time in milliseconds |
 
-The page reconnects by itself if Wi-Fi drops, the device sleeps or the bridge restarts.
+The page reconnects by itself if Wi-Fi drops, the device sleeps or Legacy Remote restarts.
 
 ## Using it
 
@@ -155,15 +175,16 @@ The page reconnects by itself if Wi-Fi drops, the device sleeps or the bridge re
 
 The screenshot at the top of this guide shows the whole surface:
 
-- **Top bar:** status light, Logic's view display (`PN` in the Volume view, `S1` for the first
-  send, `PL` for plug-ins), the bar or time position, and the transport buttons. On narrow screens such as a phone held upright, the
-  transport buttons move to a row of their own.
-- **Channel strips:** one per Logic track, with the master fader fixed on the right.
-- **Bottom bar:** the views (Volume, Sends, Plug-in), then Undo, Save and Marker. On narrow
-  screens they take two rows.
+- **Top bar:** status light, Logic's view display (`PN` in the Volume view, `DL` in Sends,
+  `PL` for plug-ins), the bar or time position, the tempo, and the transport buttons. On narrow
+  screens such as a phone held upright, the transport buttons move to a row of their own.
+- **Channel strips:** one per Logic track, with the master fader fixed on the right, and above it
+  MUTE and SOLO [for all the tracks](#mute-and-solo-for-all-the-tracks).
+- **Bottom bar:** the views (Volume, Sends, Plug-ins; the green one is open), then Undo, Save and
+  Marker.
 
-On a phone held upright, the transport and bottom buttons get extra rows, and each strip's
-REC / SOLO / MUTE / SEL buttons stack in a column so they're easy to hit. Turn the phone sideways
+On a phone held upright, the transport buttons get a row of their own, and each strip's
+MUTE / SOLO / REC / SEL buttons stack in a column so they're easy to hit. Turn the phone sideways
 for longer faders.
 
 <p>
@@ -183,36 +204,61 @@ for longer faders.
 | ● | Record |
 | Cycle | Cycle (loop) on or off |
 | Click | Metronome on or off |
-| Low Lat | Low Latency Monitoring Mode on or off (see below) |
+| Low Lat | Low Latency Monitoring Mode on or off ([needs your permission](#low-lat-and-the-tempo-need-your-permission)) |
 
 Buttons light up to match Logic. A blinking button means Logic is waiting for something, for
 example record armed.
 
-**Low Lat** isn't part of Mackie Control, so the bridge switches it in Logic's **Record** menu
-for you, and lights the button while it's on (also when you switch it in Logic itself). For this,
-macOS has to allow the app running the bridge, usually **Terminal**, to control your Mac. The
-first time you tap the button, macOS asks whether "Terminal" may control "System Events" (the
-macOS helper the bridge uses to click the menu): choose **Allow**. If nothing happens, open
-**System Settings → Privacy & Security → Accessibility**, turn on **Terminal**, and tap the
-button again. macOS gives this permission per app: if you start the bridge from another app,
-it asks again for that one. It works with Logic set to English.
+### Tempo
 
-If the button lights up and then goes dark again, the bridge couldn't click the menu: check the
-permissions above.
+The green number beside the bar position is the project's tempo. Tap it to change it: **+** and
+**−** change it by 1 BPM (hold them to keep going), or type a whole number from 5 to 990 and tap
+**Set**. Tap anywhere else to close the keypad.
+
+<img src="images/ipad-tempo.png" alt="The tempo keypad: digits, plus and minus, Clear and Set" width="600">
+
+- For decimals, such as 98.5, set the tempo in Logic. The page shows them, and **+** and **−** keep
+  them.
+- The tempo has to be visible in Logic's control bar. If Logic doesn't show it, neither does the
+  page.
+- If your project has several tempos, the page tells you and nothing changes: edit them in Logic
+  itself, in its Tempo Track or Tempo List.
+- While the Mac's screen is off or locked, the page keeps showing the last tempo. You may have to
+  wake the Mac to change it.
+
+### Low Lat and the tempo need your permission
+
+These two aren't part of Mackie Control, so Legacy Remote uses Logic's own menu and control bar, in
+the background. macOS has to allow that:
+
+1. In the app's window, click **Allow…** (or tap **Low Lat** on your device), then **Open System
+   Settings** in the message macOS shows.
+2. Turn on **Legacy Remote** in the list. The app's window changes to *Low Lat and tempo: allowed*.
+
+This lets the app control other apps on your Mac. You can leave it off, and everything else still
+works. Both need Logic set to English.
+
+With the [Terminal version](#without-the-app), the permission goes to **Terminal** instead: turn it on
+in **System Settings → Privacy & Security → Accessibility** (if it isn't in the list, add it with
+**+**).
 
 ### Channel strips
 
 Each strip shows, from top to bottom:
 
-- **Track name**, and below it a **value line**. It normally shows the knob's value (the pan
-  position); while you touch a fader it shows the level in dB, e.g. `-7,6`.
+- **Value**: normally the knob's value (the pan position); while you touch a fader it shows the
+  level in dB, e.g. `-7,6`.
 - **Ridged grip band**: swipe here (or across the names) to scroll through the tracks.
 - **Knob (V-Pot)**: drag up or down to turn it; tap it to press (for example, to reset pan to the
-  centre). In the Volume view it's the pan; in the Sends view, a send.
-- **REC / SOLO / MUTE / SEL**: record arm, solo, mute and select the track.
+  centre). In the Volume view it's the pan.
+- **MUTE / SOLO / REC / SEL**: mute, solo, record arm and select the track.
 - **Fader** with a dB scale beside it.
+- **Track name**. The selected track's strip is lighter, with its name on white.
 
-**Moving faders:** put your finger anywhere in the lower part of the strip and drag. Movement is
+On a very short screen, such as a small phone held sideways, the value and the grip band are left
+out: swipe across the names to scroll.
+
+**Moving faders:** put your finger anywhere between the buttons and the track name and drag. Movement is
 relative, so touching a fader never makes it jump. While your finger is on a fader, Logic's
 automation and other devices don't move it.
 
@@ -220,9 +266,21 @@ A fader that looks **faded out** is one whose position Logic hasn't reported yet
 move it until Logic sends the position, so your mix can't jump; this normally clears within a
 moment.
 
+### Mute and solo for all the tracks
+
+The two buttons above the master, under **ALL**:
+
+- **MUTE** is lit while any track is muted. Tap it to unmute them all. It doesn't bring the mutes
+  back afterwards.
+- **SOLO** is lit while any track is soloed. Tap it to clear every solo, and again to bring the same
+  ones back. With none to bring back, it solos the selected track.
+
+While a track is soloed, Logic flashes MUTE on the others: they aren't really muted, and **ALL**
+leaves them out. Telling them apart can take a second.
+
 ### Scrolling through tracks
 
-Swipe left or right across the track names or the grip band. The thin blue bar along the top of
+Swipe left or right across the track names or the grip band. The thin bar along the top of
 the strips shows which part of the mixer you're seeing, and ‹ › arrows appear when there are more
 tracks off-screen. Strips after your last track are hidden; new tracks appear as soon as you add
 them in Logic.
@@ -231,34 +289,42 @@ them in Logic.
 
 | Button | What it does |
 |---|---|
-| Volume, Sends, Plug-in | Choose what the strips control. Volume (faders for volume, knobs for pan) is the usual one. [Sends](#sends) shows one send of every track; [Plug-in](#plug-ins) the selected track's plug-ins, the Channel EQ as a graph. |
-| Undo / Save / Marker | Undo, save the project, add a marker |
+| Volume, Sends, Plug-ins | Choose what the strips control. Volume (faders for volume, knobs for pan) is the usual one. [Sends](#sends) shows the selected track's sends; [Plug-ins](#plug-ins) its plug-ins, the Channel EQ as a graph. Legacy Remote starts in Volume. |
+| Undo / Save / Marker | Undo, save the project, add a marker. An orange line under Undo or Save means there's something to undo or save. |
 
 ### Sends
 
 A send copies some of a track's sound to a bus, usually to a shared effect such as a reverb on an
-Aux track. Tap **Sends**: the faders make way for a bigger knob on each strip, with the send's value
-under it, and a bar at the bottom. REC, SOLO, MUTE and SEL stay.
+Aux track. Tap **Sends** to see every send of the selected track (up to 8): a knob for each, with
+where it goes above and its level below. Tap **SEL** on another strip to see its sends.
 
-<img src="images/ipad-sends.png" alt="The Sends view: a bigger knob with the send's level on each strip, and the bar to pick the send" width="600">
+<img src="images/ipad-sends.png" alt="The Sends view: a knob for each send of the selected track, with where it goes and its level, and Add send" width="600">
 
-Like Logic's own Send view, the knobs work on one send at a time:
+- **Change the level**: drag a knob up or down.
+- **Change where a send goes**: tap the name above its knob and pick another from the list. It has
+  the buses that go to a track, with the track's name. **Other…** shows the rest, and **No send**
+  removes the send.
+- **Add a send**: tap **Add send** and pick where it goes. For a new bus, use **Other…**: if no
+  track receives it yet, Logic may create an aux for it.
 
-- **1** to **8** in the bar pick the send. Tracks without that send show nothing (or "--").
-- **Level** makes the knobs change how much of each track goes to its bus. The knob's ring and
-  the value under it show the level.
-- **Destination** makes the knobs choose the bus. A new bus applies when you let go of the knob
-  (Logic blinks it until then). To add a send, choose a send number the track doesn't use yet,
-  tap **Destination** and turn its knob. Choosing a bus nothing uses yet makes Logic create an Aux
-  track for it ("Instantiate"), where you can then add an effect such as a reverb.
+It takes Logic a few seconds to get to the bus you pick, because a control surface can only step
+through them one by one. Until the title stops saying "changing…", leave Logic's Send view alone.
+
+While Sends is open, Logic uses the control surface's faders for the sends, so every device shows
+it, and the strips only have **REC** and **SEL** (in this view, Logic uses Mute and Solo for the
+sends too). Tap **Volume** to get the faders back; your volumes don't change.
+
+Legacy Remote reads the track names from Logic when you open Sends, so after adding an aux or
+renaming one, open **Volume** and then **Sends** again (it looks at most every 30 seconds). Logic only
+tells about the tracks on the control surface: a bus whose aux isn't there shows its number.
 
 ### Plug-ins
 
-Tap **Plug-in** to work on the selected track's plug-ins (tap **SEL** on a strip to choose the
-track). The faders and knobs make way for a panel; the track names and REC, SOLO, MUTE and SEL
+Tap **Plug-ins** to work on the selected track's plug-ins (tap **SEL** on a strip to choose the
+track). The faders and knobs make way for a panel; the track names and MUTE, SOLO, REC and SEL
 stay.
 
-<img src="images/ipad-plugins.png" alt="The Plug-in view: the selected track's plug-ins as tiles, each with an On/Off switch" width="600">
+<img src="images/ipad-plugins.png" alt="The Plug-ins view: the selected track's plug-ins as tiles, each with an On/Off switch" width="600">
 
 - The panel lists the track's plug-ins as tiles. Tap one to open it, or tap its **On/Off**
   switch to turn it on or off (bypass it).
@@ -288,14 +354,21 @@ values may be cut short the same way.
 ### Several devices at once
 
 You can open the page on more than one device at the same time, for example an iPad for the
-faders and a phone for transport. Everything stays in sync. Pair each device once with the code
-from the bridge window.
+faders and a phone for transport. Everything stays in sync, the open view included: Logic has one
+view for all of them, so tapping **Sends** on one device opens it on the others too. Pair each device once with the code
+from the app's window.
 
 ## More than 64 tracks
 
-By default the bridge provides 64 strips (the main unit plus 7 extenders), and the page shows all
-of them. For bigger projects, start the bridge with more extenders, up to 15 (128 strips). In
-Terminal:
+By default Legacy Remote provides 64 strips (the main unit plus 7 extenders), and the page shows all
+of them. For bigger projects, start it with more extenders, up to 15 (128 strips). Quit the app, then
+open it from Terminal:
+
+```bash
+open -a "Legacy Remote" --args --extenders 15
+```
+
+That applies until you quit it. With the Terminal version:
 
 ```bash
 cd "path/to/Legacy Remote"
@@ -311,8 +384,8 @@ Other options (add them the same way):
 | `--port 8765` | Network port for the page (change it if 8765 is taken) |
 | `--extenders 7` | Number of extenders, 0–15. Strips = 8 × (1 + extenders). |
 | `--name "Legacy Remote"` | Name of the MIDI ports Logic sees |
-| `--debug` | Print every message, for troubleshooting |
-| `--forget-devices` | Unpair every device: each one needs the pairing code again |
+| `--debug` | Show every message (in the app: **Window → Log**), for troubleshooting |
+| `--forget-devices` | Unpair every device: each one needs the pairing code again (in the app, use **New Code…**) |
 | `--no-auth` | No pairing code: any device on your network can use it (not recommended) |
 | `--allow-any-address` | Also accept devices from outside your local network, for example over a VPN |
 
@@ -330,14 +403,14 @@ In that window, every row is a *group*. Controllers in the same row act as one w
   has no Flip button; tapping **Volume** turns Flip off.
 
 To give Legacy Remote its own row:
-1. Start the bridge, then choose **Logic Pro → Control Surfaces → Setup**.
+1. Start Legacy Remote, then choose **Logic Pro → Control Surfaces → Setup**.
 2. Drag **Legacy Remote** and its extenders (**XT 1 … XT 7**) to an empty row below the
    hardware controller, keeping them in order from left to right.
 
 Each row then pages through the tracks and switches modes on its own: the hardware and the page
 can show the same tracks, or different ones.
 
-If you only want a few strips on the page next to the hardware, start the bridge with fewer
+If you only want a few strips on the page next to the hardware, start Legacy Remote with fewer
 extenders, for example `--extenders 0` for 8 strips (see [More than 64 tracks](#more-than-64-tracks)
 for how to add options).
 
@@ -349,7 +422,7 @@ notice, and **Volume** for the usual volume and pan (it also turns Flip off). If
 controller, give Legacy Remote its own row in Logic's Control Surfaces Setup, see
 [Using it alongside another controller](#using-it-alongside-another-controller).
 
-**macOS says it can't verify `Start Legacy Remote.command`, or offers to move it to the Bin.**
+**macOS says it can't verify Legacy Remote, or offers to move it to the Bin.**
 Don't move it to the Bin. Allow it once in System Settings, see
 [If macOS blocks it](#if-macos-blocks-it).
 
@@ -357,24 +430,30 @@ Don't move it to the Bin. Allow it once in System Settings, see
 - Check the device and the Mac are on the same Wi-Fi network (guest networks often block
   devices from seeing each other).
 - Use the address with numbers instead of the `.local` one.
-- Check the bridge window is still open.
+- Check Legacy Remote is still running on the Mac: its icon is in the menu bar.
 - In **System Settings → Network → Firewall → Options**, make sure Python is allowed to receive
   incoming connections.
 
-**The page asks for the pairing code again.** That's normal when you open the bridge with another
-address or another browser, after clearing the browser's data, or after `--forget-devices`. Type
-the code shown in the bridge window right now (it changes each time the bridge starts).
+**The page asks for the pairing code again.** That's normal when you open the page with another
+address or another browser, after clearing the browser's data, or after **New Code…**. Type the code
+shown in the app's window right now (it changes each time the app starts).
 
 **"Too many wrong codes".** After a few wrong codes, a device has to wait a little before trying
-again. After many wrong codes the bridge stops pairing new devices altogether, in case someone is
-guessing. Already-paired devices keep working. Restart the bridge to get a new code.
+again. After many wrong codes Legacy Remote stops pairing new devices altogether, in case someone
+is guessing. Already-paired devices keep working. Quit the app and open it again to get a new code.
 
-**The status light stays yellow.** The bridge is running but Logic isn't using it. Restart the
-bridge, then check Logic's **Control Surfaces → Setup** (step 3) and that the ports are set to
+**The status light stays yellow.** Legacy Remote is running but Logic isn't using it. Quit it and
+open it again, then check Logic's **Control Surfaces → Setup** (step 3) and that the ports are set to
 **Legacy Remote** and **Legacy Remote XT …**.
 
 **The strips show the wrong tracks, or tracks appear in a strange order.** In Logic's Control
 Surfaces Setup, put the units in order from left to right: Legacy Remote, XT 1, XT 2, and so on.
+
+**Tracks go blank or their faders drop to 0 after leaving Sends, and sends show "Bus 24" instead of
+names.** Logic may have Legacy Remote twice, for example after two copies were open at the same time.
+The second set shows empty strips over the first. In **Logic Pro → Control Surfaces → Setup**, each
+name (Legacy Remote, XT 1 … XT 7) should be there once. Select the extra ones and press **Delete**,
+then quit Legacy Remote and open it again.
 
 **Moving things on the device does nothing in Logic, though the page updates from Logic.**
 Reload the page. If it still doesn't work, check the Input Port of each unit in Logic's Control
@@ -388,8 +467,19 @@ they play on a record-enabled track. Quit and reopen Logic, or in **Logic Pro �
 Surfaces → Setup** choose the Legacy Remote ports again as the Input and Output ports. To avoid
 it, connect your MIDI devices before opening Logic.
 
-**A fader stays faded out.** Logic hasn't reported where it is. Move it once in Logic, or restart
-the bridge: when it starts, it asks Logic for the position of every fader.
+**A fader stays faded out.** Logic hasn't reported where it is. Move it once in Logic, or quit
+Legacy Remote and open it again: when it starts, it asks Logic for the position of every fader.
+
+**"Legacy Remote is already running".** It's open twice, or the Terminal version is running too. Quit
+one of them: look for the icon in the menu bar, or a Terminal window.
+
+**There's no tempo on the page, or Low Lat does nothing.** Check that the app's window says *Low Lat
+and tempo: allowed* ([how](#low-lat-and-the-tempo-need-your-permission)), that Logic is in English,
+and that the tempo is showing in Logic's control bar.
+
+**The app keeps asking for the permission although Legacy Remote is on in the list.** The permission
+belongs to an older copy. In **System Settings → Privacy & Security → Accessibility**, select Legacy
+Remote, remove it with **−**, then click **Allow…** in the app again.
 
 **The page looks out of date after updating Legacy Remote.** Reload the page. On a Home Screen
 app, close it fully and open it again.
@@ -400,11 +490,11 @@ choose **Never** while you work. Plug it into power for long sessions.
 ## Good to know
 
 - **Is it safe?** Legacy Remote sends nothing over the internet. Only devices you've paired with
-  the code from the bridge window can control Logic. The bridge only answers devices on your local
-  network, and it refuses web pages from other sites that try to reach it. To unpair every device,
-  start it with `--forget-devices`. The connection is plain HTTP, which old tablets need, so it isn't
-  encrypted: use it on your home or studio network rather than public Wi-Fi, and close the bridge
-  window when you're done.
+  the code from the app's window can control Logic. It only answers devices on your local network,
+  and it refuses web pages from other sites that try to reach it. To unpair every device, click
+  **New Code…** in the app. The connection is plain HTTP, which old tablets need, so it isn't
+  encrypted: use it on your home or studio network rather than public Wi-Fi, and quit the app
+  when you're done.
 - The dB marks beside the faders come from Logic's own readout. Marks below -8 dB and above +1 dB
   are close estimates.
 - Legacy Remote is a Mackie Control surface, so it should also work with other music programs

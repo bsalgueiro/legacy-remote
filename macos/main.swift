@@ -1,0 +1,547 @@
+// Legacy Remote.app: a window and a menu bar icon around the Python bridge.
+//
+// The app starts the bridge (Resources/bridge) with --app and talks to it in JSON lines; see
+// bridge/legacy_remote/app_link.py. Running the bridge from here, rather than from Terminal,
+// means macOS gives its permissions to Legacy Remote alone.
+
+import AppKit
+import ApplicationServices
+
+// MARK: - Finding Python
+
+/// A Python 3 to run the bridge with. /usr/bin/python3 is only a stand-in that offers to install
+/// Apple's Command Line Tools until they are there, so check for them first.
+func findPython() -> String? {
+    let check = Process()
+    check.executableURL = URL(fileURLWithPath: "/usr/bin/xcode-select")
+    check.arguments = ["-p"]
+    check.standardOutput = FileHandle.nullDevice
+    check.standardError = FileHandle.nullDevice
+    if (try? check.run()) != nil {
+        check.waitUntilExit()
+        if check.terminationStatus == 0 { return "/usr/bin/python3" }
+    }
+    return ["/opt/homebrew/bin/python3", "/usr/local/bin/python3",
+            "/Library/Frameworks/Python.framework/Versions/Current/bin/python3"]
+        .first { FileManager.default.isExecutableFile(atPath: $0) }
+}
+
+// MARK: - The bridge process
+
+final class BridgeProcess {
+    var onEvent: (([String: Any]) -> Void)?
+    var onExit: ((Int32) -> Void)?
+    private let process = Process()
+    private let input = Pipe()
+    private var buffer = Data()
+
+    func start(python: String, arguments: [String]) throws {
+        let resources = Bundle.main.resourceURL!
+        let output = Pipe()
+        process.executableURL = URL(fileURLWithPath: python)
+        process.arguments = ["-m", "legacy_remote", "--app"] + arguments
+        process.currentDirectoryURL = resources.appendingPathComponent("bridge")
+        var environment = ProcessInfo.processInfo.environment
+        environment["PYTHONDONTWRITEBYTECODE"] = "1"   // new files would break the app's signature
+        environment["PYTHONIOENCODING"] = "utf-8"
+        process.environment = environment
+        process.standardInput = input
+        process.standardOutput = output
+        process.standardError = output                 // Python's own errors end up in the log
+        output.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            if data.isEmpty {
+                handle.readabilityHandler = nil
+            } else {
+                DispatchQueue.main.async { self?.received(data) }
+            }
+        }
+        process.terminationHandler = { [weak self] process in
+            let status = process.terminationStatus
+            // Let the last lines arrive first.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self?.onExit?(status) }
+        }
+        try process.run()
+    }
+
+    func send(_ message: [String: Any]) {
+        guard process.isRunning,
+              var data = try? JSONSerialization.data(withJSONObject: message) else { return }
+        data.append(0x0A)
+        try? input.fileHandleForWriting.write(contentsOf: data)
+    }
+
+    /// Closing its input asks the bridge to stop; it releases the MIDI ports on the way out.
+    func stop() {
+        onExit = nil
+        try? input.fileHandleForWriting.close()
+        let deadline = Date().addingTimeInterval(2)
+        while process.isRunning && Date() < deadline { usleep(20_000) }
+        if process.isRunning { process.terminate() }
+    }
+
+    private func received(_ data: Data) {
+        buffer.append(data)
+        while let end = buffer.firstIndex(of: 0x0A) {
+            let line = Data(buffer[buffer.startIndex..<end])
+            buffer = Data(buffer[buffer.index(after: end)...])
+            if let event = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] {
+                onEvent?(event)
+            } else if let text = String(data: line, encoding: .utf8), !text.isEmpty {
+                onEvent?(["event": "log", "text": text])
+            }
+        }
+    }
+}
+
+// MARK: - Light or dark
+
+enum Appearance: String, CaseIterable {
+    case system, light, dark
+
+    var title: String {
+        switch self {
+        case .system: return "Follow System"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
+
+    static var saved: Appearance {
+        get { Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "") ?? .system }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "appearance") }
+    }
+
+    /// For all of the app's windows. The menu bar icon keeps to the menu bar's own colors.
+    func apply() {
+        switch self {
+        case .system: NSApp.appearance = nil
+        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
+// MARK: - The app
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    private let bridge = BridgeProcess()
+    private var window: NSWindow!
+    private var logWindow: NSWindow?
+    private let logView = NSTextView()
+    private var logText = ""
+    private var statusItem: NSStatusItem!
+    private var activity: NSObjectProtocol?
+    private var trusted: Bool?
+    private var status: [String: Any] = [:]
+    private var failed = false
+
+    private let stateLabel = NSTextField(labelWithString: "Starting…")
+    private let addressStack = NSStackView()
+    private let codeLabel = NSTextField(labelWithString: "–")
+    private let codeButton = NSButton(title: "", target: nil, action: nil)
+    private let newCodeButton = NSButton(title: "New Code…", target: nil, action: nil)
+    private var codeHidden = UserDefaults.standard.bool(forKey: "hidePairingCode")
+    private let codeNote = NSTextField(labelWithString: "Only needed the first time on each device.")
+    private let devicesLabel = NSTextField(labelWithString: "")
+    private let permissionLabel = NSTextField(wrappingLabelWithString: "")
+    private let permissionButton = NSButton(title: "Allow…", target: nil, action: nil)
+    private let appearanceMenu = NSMenu(title: "Appearance")
+    private let menuState = NSMenuItem(title: "Starting…", action: nil, keyEquivalent: "")
+    private let menuCode = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Appearance.saved.apply()
+        buildMenus()
+        buildWindow()
+        #if SCREENSHOT
+        drawForDocs()
+        #endif
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        // Faders must stay quick while the app is in the background.
+        activity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
+            reason: "Controlling Logic from your devices")
+        startBridge()
+        checkPermission()
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.checkPermission() }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) { bridge.stop() }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        showWindow()
+        return true
+    }
+
+    // MARK: Bridge
+
+    private func startBridge() {
+        guard let python = findPython() else {
+            fail("Python 3 is needed", "Legacy Remote runs on Python 3, which comes with Apple's free "
+                + "Command Line Tools. Install them, then open Legacy Remote again.", install: true)
+            return
+        }
+        bridge.onEvent = { [weak self] in self?.handle($0) }
+        bridge.onExit = { [weak self] code in
+            guard let self = self, !self.failed else { return }
+            self.fail("The bridge stopped", "It ended unexpectedly (code \(code)). Choose Window → Log "
+                + "for details, or quit and open Legacy Remote again.")
+        }
+        // "open 'Legacy Remote.app' --args --extenders 15" works as on the command line.
+        let extra = Array(CommandLine.arguments.dropFirst()).filter { !$0.hasPrefix("-psn") }
+        do {
+            try bridge.start(python: python, arguments: extra)
+        } catch {
+            fail("The bridge couldn't start", error.localizedDescription)
+        }
+    }
+
+    private func handle(_ event: [String: Any]) {
+        switch event["event"] as? String {
+        case "status":
+            status = event
+            showStatus()
+        case "log":
+            log(event["text"] as? String ?? "")
+        case "permission":
+            askPermission()
+        case "error":
+            if event["in_use"] as? Bool == true {
+                fail("Legacy Remote is already running", "Its network port is taken. If you started the "
+                    + "bridge in Terminal, stop it there (Ctrl+C), then open Legacy Remote again.")
+            } else {
+                fail("The bridge couldn't start", event["text"] as? String ?? "")
+            }
+        default:
+            break
+        }
+    }
+
+    private func fail(_ title: String, _ text: String, install: Bool = false) {
+        failed = true
+        stateLabel.stringValue = title
+        stateLabel.textColor = .systemRed
+        menuState.title = title
+        log("\(title). \(text)")
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = text
+        alert.addButton(withTitle: install ? "Install…" : "OK")
+        if install { alert.addButton(withTitle: "Not Now") }
+        if alert.runModal() == .alertFirstButtonReturn && install {
+            _ = try? Process.run(URL(fileURLWithPath: "/usr/bin/xcode-select"), arguments: ["--install"])
+        }
+    }
+
+    private func showStatus() {
+        let connected = status["connected"] as? Int ?? 0
+        let paired = status["paired"] as? Int ?? 0
+        let code = status["code"] as? String
+        let state = connected == 0 ? "Running, no device connected"
+            : connected == 1 ? "1 device connected" : "\(connected) devices connected"
+        stateLabel.stringValue = state
+        stateLabel.textColor = connected > 0 ? .systemGreen : .secondaryLabelColor
+        menuState.title = state
+        codeNote.stringValue = code == nil ? "Any device on your network can use the surface."
+            : "Only needed the first time on each device."
+        showCode()
+        devicesLabel.stringValue = paired == 1 ? "1 paired device" : "\(paired) paired devices"
+
+        addressStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        let addresses = status["addresses"] as? [String] ?? []
+        for address in addresses {
+            let field = NSTextField(labelWithString: address)
+            field.isSelectable = true
+            field.font = .monospacedSystemFont(ofSize: 14, weight: .medium)
+            addressStack.addArrangedSubview(field)
+        }
+        if addresses.isEmpty {
+            addressStack.addArrangedSubview(NSTextField(labelWithString: "Not connected to a network"))
+        }
+        fitWindow()
+    }
+
+    /// The code, or dots when hidden (for screen sharing, or a screen others can see).
+    private func showCode() {
+        let code = status["code"] as? String
+        let shown = codeHidden ? code.map { String($0.map { $0.isNumber ? "•" : $0 }) } : code
+        codeLabel.stringValue = shown ?? (status.isEmpty ? "–" : "Off")
+        codeLabel.isSelectable = !codeHidden
+        codeButton.isHidden = code == nil
+        newCodeButton.isHidden = code == nil
+        let action = codeHidden ? "Show pairing code" : "Hide pairing code"
+        codeButton.image = NSImage(systemSymbolName: codeHidden ? "eye" : "eye.slash",
+                                   accessibilityDescription: action)
+        codeButton.toolTip = action
+        menuCode.title = code == nil ? "Pairing is off" : "Pairing code: " + (codeHidden ? "hidden" : code!)
+    }
+
+    @objc private func toggleCode() {
+        codeHidden.toggle()
+        UserDefaults.standard.set(codeHidden, forKey: "hidePairingCode")
+        showCode()
+    }
+
+    @objc private func chooseAppearance(_ sender: NSMenuItem) {
+        Appearance.saved = Appearance.allCases[sender.tag]
+        Appearance.saved.apply()
+        checkAppearance()
+    }
+
+    private func checkAppearance() {
+        for item in appearanceMenu.items {
+            item.state = Appearance.allCases[item.tag] == Appearance.saved ? .on : .off
+        }
+    }
+
+    // MARK: Permission
+
+    private func checkPermission() {
+        let now = AXIsProcessTrusted()
+        guard now != trusted else { return }
+        trusted = now
+        bridge.send(["cmd": "accessibility", "allowed": now])
+        permissionLabel.stringValue = now ? "Low Lat and tempo: allowed"
+            : "Low Lat and tempo: need your permission. Everything else works without it."
+        permissionButton.isHidden = now
+        fitWindow()
+    }
+
+    @objc private func askPermission() {
+        if AXIsProcessTrusted() {        // allowed a moment ago: the bridge only has to know
+            bridge.send(["cmd": "accessibility", "allowed": true])
+            return
+        }
+        // macOS shows its own prompt, with a button to System Settings.
+        let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+    }
+
+    // MARK: Actions
+
+    @objc private func showWindow() {
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc private func newCode() {
+        let paired = status["paired"] as? Int ?? 0
+        let alert = NSAlert()
+        alert.messageText = "Create a new pairing code?"
+        alert.informativeText = paired == 0 ? "The current code stops working."
+            : "The current code stops working, and "
+                + (paired == 1 ? "your paired device is" : "all \(paired) paired devices are")
+                + " disconnected. To use Legacy Remote again, a device needs the new code."
+        alert.addButton(withTitle: "New Code")
+        alert.addButton(withTitle: "Cancel")
+        if alert.runModal() == .alertFirstButtonReturn { bridge.send(["cmd": "new_code"]) }
+    }
+
+    @objc private func openGuide() {
+        NSWorkspace.shared.open(URL(string: "https://bsalgueiro.github.io/legacy-remote/guide")!)
+    }
+
+    private func log(_ text: String) {
+        let time = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
+        logText += "\(time)  \(text)\n"
+        if logText.count > 200_000 { logText = String(logText.suffix(100_000)) }
+        logView.string = logText
+        logView.scrollToEndOfDocument(nil)
+    }
+
+    @objc private func showLog() {
+        if logWindow == nil {
+            let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 640, height: 360))
+            scroll.hasVerticalScroller = true
+            logView.frame = scroll.bounds
+            logView.autoresizingMask = [.width]
+            logView.isEditable = false
+            logView.textColor = .textColor           // follows light and dark
+            logView.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+            logView.textContainerInset = NSSize(width: 8, height: 8)
+            scroll.documentView = logView
+            let log = NSWindow(contentRect: scroll.frame, styleMask: [.titled, .closable, .resizable],
+                               backing: .buffered, defer: false)
+            log.title = "Legacy Remote Log"
+            log.contentView = scroll
+            log.isReleasedWhenClosed = false
+            log.center()
+            logWindow = log
+        }
+        logWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    // MARK: Window and menus
+
+    private func heading(_ text: String) -> NSTextField {
+        let label = NSTextField(labelWithString: text)
+        label.font = .systemFont(ofSize: 12, weight: .semibold)
+        label.textColor = .secondaryLabelColor
+        return label
+    }
+
+    private func buildWindow() {
+        let icon = NSImageView(image: NSApp.applicationIconImage)
+        icon.widthAnchor.constraint(equalToConstant: 56).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 56).isActive = true
+        let title = NSTextField(labelWithString: "Legacy Remote")
+        title.font = .systemFont(ofSize: 20, weight: .bold)
+        let titles = NSStackView(views: [title, stateLabel])
+        titles.orientation = .vertical
+        titles.alignment = .leading
+        titles.spacing = 2
+        let header = NSStackView(views: [icon, titles])
+        header.spacing = 12
+
+        addressStack.orientation = .vertical
+        addressStack.alignment = .leading
+        addressStack.spacing = 4
+        codeLabel.font = .monospacedDigitSystemFont(ofSize: 30, weight: .semibold)
+        codeButton.target = self
+        codeButton.action = #selector(toggleCode)
+        codeButton.isBordered = false
+        codeButton.imagePosition = .imageOnly
+        codeButton.contentTintColor = .secondaryLabelColor
+        codeButton.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 16, weight: .regular)
+        newCodeButton.target = self
+        newCodeButton.action = #selector(newCode)
+        let codeRow = NSStackView(views: [codeLabel, codeButton, newCodeButton])
+        codeRow.spacing = 12
+        codeRow.setCustomSpacing(20, after: codeButton)
+        showCode()
+        for label in [codeNote, devicesLabel, permissionLabel] {
+            label.font = .systemFont(ofSize: 12)
+            label.textColor = .secondaryLabelColor
+        }
+        permissionLabel.preferredMaxLayoutWidth = 260
+        permissionButton.target = self
+        permissionButton.action = #selector(askPermission)
+        permissionButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let permission = NSStackView(views: [permissionLabel, permissionButton])
+        permission.spacing = 12
+
+        let line = NSBox()
+        line.boxType = .separator
+        let stack = NSStackView(views: [
+            header, heading("Open one of these addresses on your device"), addressStack,
+            heading("Pairing code"), codeRow, codeNote, line, devicesLabel, permission])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 8
+        stack.setCustomSpacing(20, after: header)
+        stack.setCustomSpacing(20, after: addressStack)
+        stack.setCustomSpacing(2, after: codeRow)
+        stack.setCustomSpacing(18, after: codeNote)
+        stack.setCustomSpacing(14, after: line)
+        stack.edgeInsets = NSEdgeInsets(top: 20, left: 24, bottom: 22, right: 24)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.widthAnchor.constraint(greaterThanOrEqualToConstant: 400).isActive = true
+        line.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -48).isActive = true
+
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 380),
+                          styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+        window.title = "Legacy Remote"
+        window.contentView = stack
+        window.isReleasedWhenClosed = false     // closing it leaves the bridge and the menu bar icon
+        fitWindow()
+        window.center()
+    }
+
+    private func fitWindow() {
+        guard let window = window, let content = window.contentView else { return }
+        content.layoutSubtreeIfNeeded()
+        let top = window.frame.maxY
+        window.setContentSize(content.fittingSize)
+        window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: top))
+    }
+
+    private func item(_ title: String, _ action: Selector?, _ key: String = "", target: AnyObject? = nil) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        item.target = target
+        return item
+    }
+
+    private func buildMenus() {
+        let main = NSMenu()
+        func add(_ title: String, _ items: [NSMenuItem]) {
+            let menu = NSMenu(title: title)
+            items.forEach(menu.addItem)
+            let holder = NSMenuItem()
+            holder.submenu = menu
+            main.addItem(holder)
+        }
+        add("Legacy Remote", [
+            item("About Legacy Remote", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            .separator(),
+            item("New Pairing Code…", #selector(newCode), target: self),
+            .separator(),
+            item("Hide Legacy Remote", #selector(NSApplication.hide(_:)), "h"),
+            item("Quit Legacy Remote", #selector(NSApplication.terminate(_:)), "q")])
+        for (index, choice) in Appearance.allCases.enumerated() {
+            let entry = item(choice.title, #selector(chooseAppearance(_:)), target: self)
+            entry.tag = index
+            appearanceMenu.addItem(entry)
+        }
+        checkAppearance()
+        let appearance = item("Appearance", nil)
+        appearance.submenu = appearanceMenu
+        add("Edit", [item("Copy", #selector(NSText.copy(_:)), "c"),
+                     item("Select All", #selector(NSText.selectAll(_:)), "a"),
+                     .separator(), appearance])
+        add("Window", [item("Legacy Remote", #selector(showWindow), "1", target: self),
+                       item("Log", #selector(showLog), "l", target: self),
+                       item("Close", #selector(NSWindow.performClose(_:)), "w")])
+        add("Help", [item("Legacy Remote Guide", #selector(openGuide), target: self)])
+        NSApp.mainMenu = main
+
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let image = NSImage(systemSymbolName: "slider.vertical.3", accessibilityDescription: "Legacy Remote")
+        image?.isTemplate = true
+        statusItem.button?.image = image
+        let menu = NSMenu()
+        for entry in [menuState, menuCode, .separator(),
+                      item("Show Legacy Remote", #selector(showWindow), target: self), .separator(),
+                      item("Quit Legacy Remote", #selector(NSApplication.terminate(_:)))] {
+            menu.addItem(entry)
+        }
+        statusItem.menu = menu
+    }
+}
+
+#if SCREENSHOT
+extension AppDelegate {
+    /// Draws the window with example values to a PNG, without starting the bridge.
+    /// See tools/make_app_screenshot.sh: arguments are the icon and the file to write.
+    private func drawForDocs() {
+        NSApp.applicationIconImage = NSImage(contentsOfFile: CommandLine.arguments[1])
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        buildWindow()
+        handle(["event": "status", "code": "482 913", "paired": 2, "connected": 1,
+                "addresses": ["http://Your-Mac.local:8765", "http://192.168.1.20:8765"]])
+        permissionLabel.stringValue = "Low Lat and tempo: allowed"
+        permissionButton.isHidden = true
+        fitWindow()
+        let view = window.contentView!
+        let size = view.bounds.size
+        let image = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        image.size = size
+        view.cacheDisplay(in: view.bounds, to: image)
+        try! image.representation(using: .png, properties: [:])!
+            .write(to: URL(fileURLWithPath: CommandLine.arguments[2]))
+        exit(0)
+    }
+}
+#endif
+
+signal(SIGPIPE, SIG_IGN)        // writing to a bridge that just stopped must not end the app
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.regular)
+app.run()

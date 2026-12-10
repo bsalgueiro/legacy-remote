@@ -117,6 +117,15 @@ class Pairing(object):
         self.save()
         return count
 
+    def start_over(self):
+        """A new code, and no paired devices. Returns how many were forgotten."""
+        old = self.code
+        while self.code == old:
+            self.code = new_code()
+        self._failures.clear()
+        self.wrong_total = 0
+        return self.forget_all()
+
     # ----- checks -----
 
     def token_ok(self, tokens):

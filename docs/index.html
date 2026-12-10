@@ -143,6 +143,8 @@
     font: 600 18px/38px Menlo, Monaco, Consolas, monospace;
   }
 
+  .mac-app { display: block; width: 400px; max-width: 100%; height: auto; margin: 0 0 0 -32px; }
+
   table { border-collapse: collapse; margin: 24px 0; min-width: 320px; }
   th, td { text-align: left; padding: 10px 24px 10px 0; border-bottom: 1px solid #23262a; }
   th { color: #8a8f96; font-weight: 600; font-size: 14px; }
@@ -190,7 +192,10 @@
   /* ---------- motion and effects ----------
      Everything below is decoration: without JavaScript, or with reduced motion,
      the page looks the same minus the movement. */
-  body { overflow-x: hidden; }
+  /* Both: the hero's light is wider than a phone, which would show the page zoomed out. Clip
+     (not hidden) on the body keeps the top bar sticky. */
+  html { overflow-x: hidden; }
+  body { overflow-x: clip; }
 
   /* sticky top bar that frosts once you scroll */
   .nav { position: -webkit-sticky; position: sticky; top: 0; z-index: 10;
@@ -444,18 +449,18 @@
     <h2>A real controller, in sync both ways</h2>
     <p class="lede">
       Logic sees Legacy Remote as a Mackie Control surface. Move a fader on the iPad and it
-      moves in Logic; change something in Logic and the iPad follows. Sends for every track, the
-      plug-ins with settings values you can change, and a graph Channel EQ.
+      moves in Logic; change something in Logic and the iPad follows. Each track's sends and plug-ins are
+      there too, with the Channel EQ as a graph, and so is the project's tempo.
     </p>
     <div class="shots views">
       <figure>
         <div class="tablet"><img src="images/ipad-sends.png" width="1024" height="768" loading="lazy"
-             alt="The Sends view: a big knob with each track's send level, and a bar to pick the send"></div>
-        <figcaption><b>Sends.</b> Pick send 1 to 8, then turn each track's level, or choose its bus.</figcaption>
+             alt="The Sends view: a knob for each send of the selected track, with where it goes and its level, and Add send"></div>
+        <figcaption><b>Sends.</b> All the sends of the selected track. Set their levels, pick the track they go to from a list, or add more.</figcaption>
       </figure>
       <figure>
         <div class="tablet"><img src="images/ipad-plugins.png" width="1024" height="768" loading="lazy"
-             alt="The Plug-in view: the selected track's plug-ins as tiles with On/Off switches"></div>
+             alt="The Plug-ins view: the selected track's plug-ins as tiles with On/Off switches"></div>
         <figcaption><b>Plug-ins.</b> The selected track's plug-ins as tiles. Switch one off, or tap it to open it.</figcaption>
       </figure>
       <figure>
@@ -468,19 +473,29 @@
              alt="The Channel EQ as a graph"></div>
         <figcaption><b>Channel EQ.</b> Drag the points to shape the curve, like in Logic.</figcaption>
       </figure>
+      <figure>
+        <div class="tablet"><img src="images/ipad-tempo.png" width="1024" height="768" loading="lazy"
+             alt="The tempo keypad: digits, plus and minus, Clear and Set"></div>
+        <figcaption><b>Tempo.</b> See the project's tempo. Tap it to nudge it with + and −, or type a new one.</figcaption>
+      </figure>
+      <figure>
+        <div class="tablet"><img src="images/phone-landscape.png" width="844" height="390" loading="lazy"
+             alt="Legacy Remote on a phone held sideways"></div>
+        <figcaption><b>On a phone too.</b> The same faders, knobs and buttons, held sideways.</figcaption>
+      </figure>
     </div>
     <div class="grid">
       <div class="card"><div>
         <h3>Up to 128 tracks</h3>
-        <p>64 tracks with faders out of the box, up to 128 if you need them. Swipe across the names to scroll; the master stays put.</p>
+        <p>64 tracks with faders out of the box, up to 128 if you need them. Swipe across the names at the bottom to scroll; the master stays put.</p>
       </div></div>
       <div class="card"><div>
         <h3>Mute, solo, record</h3>
-        <p>Record arm, solo, mute and select on every strip, lit up to match Logic.</p>
+        <p>Record arm, solo, mute and select on every strip, lit up to match Logic. One button clears every mute, another turns your solos off and back on.</p>
       </div></div>
       <div class="card"><div>
         <h3>Transport</h3>
-        <p>Play, stop, record, rewind, fast-forward, cycle, metronome and go to beginning, with the bar position on screen.</p>
+        <p>Play, stop, record, rewind, fast-forward, cycle, metronome, Low Latency Mode and go to beginning, with the bar position on screen.</p>
       </div></div>
       <div class="card"><div>
         <h3>Undo, save and markers</h3>
@@ -490,6 +505,10 @@
         <h3>Several devices at once</h3>
         <p>Faders on the iPad, transport on your phone. Every device stays in sync, and each one
         pairs once with a code, so nobody else on your network can join.</p>
+      </div></div>
+      <div class="card"><div>
+        <h3>A small Mac app</h3>
+        <p>Shows the address and the pairing code, then stays out of the way in the menu bar.</p>
       </div></div>
     </div>
   </div>
@@ -531,12 +550,15 @@
     <h2>Get started in a few minutes</h2>
     <ol class="steps">
       <li>
-        <h3>Download and start the bridge</h3>
+        <h3>Download and open the app</h3>
         <p class="muted"><a href="https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip">Download Legacy Remote</a>,
-        unzip it and double-click <code>Start Legacy Remote.command</code>. Nothing else to install.</p>
+        unzip it, move <b>Legacy Remote</b> to your Applications folder and open it. It runs on Python 3:
+        if your Mac doesn't have it, the app offers to install it.</p>
         <p class="muted">The first time, macOS blocks it because it isn't signed by Apple. Click
         <b>Done</b>, then open System Settings → Privacy &amp; Security and click <b>Open Anyway</b>.
         <a href="guide#if-macos-blocks-it">How to allow it</a></p>
+        <img class="mac-app" src="images/mac-app.png" width="482" height="460" loading="lazy"
+             alt="The Legacy Remote app on the Mac: two addresses, the pairing code and the paired devices">
       </li>
       <li>
         <h3>Open Logic Pro</h3>
@@ -547,9 +569,15 @@
       </li>
       <li>
         <h3>Open the address on your device</h3>
-        <p class="muted">The bridge window shows an address like <code>http://192.168.1.20:8765</code>
+        <p class="muted">The app's window shows an address like <code>http://192.168.1.20:8765</code>
         and a pairing code. Open the address in the device's browser, type the code once, and add it
         to the Home Screen.</p>
+      </li>
+      <li>
+        <h3>Allow Low Lat and the tempo <span class="muted">(optional)</span></h3>
+        <p class="muted">These two use Logic's own controls, so macOS asks for your permission: click
+        <b>Allow…</b> in the app's window. Everything else works without it.
+        <a href="guide#low-lat-and-the-tempo-need-your-permission">What it allows</a></p>
       </li>
     </ol>
     <div class="buttons" style="margin-left: -6px">
@@ -568,8 +596,8 @@
     <details>
       <summary>Which versions of Logic Pro and macOS does it need?</summary>
       <p>It's tested with Logic Pro 12 and 13, and should work with Logic Pro X (10.x) and later. The Mac
-      needs Python 3.7 or later: on macOS 10.15 Catalina and later, macOS offers to install it the
-      first time it's needed.</p>
+      needs macOS 11 Big Sur or later for the app, and Python 3.7 or later, which the app offers to install
+      if it's missing. On an older macOS, use the <a href="guide#without-the-app">Terminal version</a>, included in the download.</p>
     </details>
     <details>
       <summary>Can I use it together with my hardware controller, like a Behringer X-Touch?</summary>
@@ -580,20 +608,14 @@
     <details>
       <summary>Is it safe to use?</summary>
       <p>Legacy Remote only runs on your own network and sends nothing over the internet. Each new
-      device has to type a short pairing code from the bridge window, once, before it can control
-      Logic. The bridge ignores devices outside your local network and pages from other websites.
+      device has to type a short pairing code from the app's window, once, before it can control
+      Logic. The app ignores devices outside your local network and pages from other websites.
       The connection isn't encrypted, because old tablets can't handle that, so use it on your home
       or studio network rather than public Wi-Fi.</p>
     </details>
     <details>
       <summary>Do I need an internet connection?</summary>
       <p>No. The device and the Mac only need to be on the same local network. Nothing goes over the internet.</p>
-    </details>
-    <details>
-      <summary>Does it work with other music software?</summary>
-      <p>Legacy Remote is a standard Mackie Control surface, so it should also work with other
-      programs that support Mackie Control, such as Cubase, Reaper or Ableton Live. So far it has
-      only been tested with Logic Pro.</p>
     </details>
   </div>
 </section>

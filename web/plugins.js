@@ -1,43 +1,52 @@
 /*
- * The Plug-in view: the selected track's plug-ins as tiles, and a plug-in's
+ * The Plug-ins view: the selected track's plug-ins as tiles, and a plug-in's
  * settings as tiles you drag sideways. The Channel EQ opens as a graph
  * (eq.js).
  *
- * Logic shows all this on the Mackie displays (display.js reads them):
- * - Plug-in, pressed once, shows one insert of every track ("P1"); pressed
- *   again, the selected track's eight inserts ("PL"). The page presses it
- *   again for you, so you always get the selected track.
- * - In that list, pressing a knob opens the plug-in in that slot, its settings
- *   spread over the knobs of every unit. The Channel EQ opens through EQ
- *   (pressed twice the same way), which eq.js draws as a graph.
- * - The names and values only both show with Name/Value on (otherwise line 1
- *   is a header, "... Page 1/1"), so the view turns it on while it's open;
- *   surface.js turns it off again in the other views.
+ * Logic shows all this on the Mackie displays; display.js readPlugin() says
+ * what they hold. Logic redraws them piece by piece, so the view waits until
+ * they are still (settle) and then takes one step:
+ * - every track's plug-ins ("P1", Plug-in pressed once): press it again, for
+ *   the selected track's ("PL"). Only after the list was asked for: pressing it
+ *   in an open plug-in would close that;
+ * - that list: show it. A tap presses a knob, which opens that plug-in;
+ * - names without values (Name/Value is off): press Name/Value;
+ * - the first unit's values on every unit (a quirk of Logic's after opening a
+ *   plug-in): press Name/Value, which leads to the step above;
+ * - settings: show them.
+ * Until then the tiles stay as they were. Only the device in use presses
+ * anything, and only a few times, so it can't go round in circles.
  *
- * Logic's instrument view (entered from Logic or another controller) shows
- * the same way; the page has no button for it. ES5 only.
+ * After a knob turned, Logic may put the old value back: so once it's still the
+ * view presses Name/Value twice as well, and Logic redraws everything.
+ *
+ * ES5 only.
  */
 (function () {
   'use strict';
 
   var display = window.LR.display;
   var LEAVE_WAIT = 600;     // ms Logic must be out of these views before the panel closes
-  var SINGLE_WAIT = 2000;   // ms after a tap here that "P1" means "press again"
-  var NAMES_WAIT = 2000;    // ms between Name/Value presses
-  var HEADER_WAIT = 1200;   // ms the header must stay before Name/Value is pressed
-                            // (the EQ graph turns it off and on to refresh: not that)
+  var QUIET = 150;          // ms without changes that the displays count as still
+  var QUIET_MAX = 600;      // ...and the longest to wait for that (a value may never be still)
+  var TURN_WAIT = 1200;     // ms after the last turn that Logic still shows its long name
+  var EQ_NAMES_WAIT = 1200; // ms the EQ graph gets to turn Name/Value on again by itself
+  var OPEN_WAIT = 3000;     // ms for Logic to show what was asked for
+  var LOAD_WAIT = 15000;    // ...and to open a plug-in: some take long
+  var PRESS_GAP = 300;      // ms between presses of the view's own
+  var PRESS_MAX = 6;        // most of those...
+  var PRESS_TIME = 8000;    // ...in this many ms
   var STEP_PX = 8;          // drag distance per knob step
   var HEAD_H = 40;
   var TILE_W = 150;
   var TILE_H = 58;
   var GAP = 6;
   var SWITCH_W = 54;        // the On/Off switch at the right of a plug-in tile
-  var BUTTONS = { plugin: 'plugin', eq: 'eq', instrument: 'instrument' };
 
   /*
    * host.el, host.place, host.setText, host.bindPointer, host.send(msg),
-   * host.tap(name): press and release a button, host.lcd(): Logic's displays
-   * ([unit][line]), host.trackName(): the selected track, host.shown(on).
+   * host.tap(name): press and release a button, host.lcd(): Logic's displays as
+   * sent ([unit][line]), host.trackName(): the selected track, host.shown(on).
    */
   function createPluginView(host, parent) {
     var root = host.el('div', 'plugins', parent);
@@ -54,15 +63,25 @@
     var tiles = [];
     var shown = false;
     var view = null;          // 'plugin', 'eq' or 'instrument'
+    var assigned = '';        // Logic's two characters
     var leaveTimer = null;
-    var single = null;        // { button, until }: the page asked for one track
-    var namesAt = 0;
-    var namesTries = 0;       // Name/Value presses this visit (at most 2, never a loop)
-    var headerSince = 0;      // when the header (Name/Value off) appeared
-    var mine = false;         // this device opened the view: only it presses Name/Value,
-                              // so two open pages don't undo each other's press
-    var across = false;       // Logic shows every track's setting (P1): not ours to show
-    var recheck = null;       // timer to look at the header again
+    var mine = false;         // this device is the one in use: only it presses buttons,
+                              // so two open pages don't undo each other's presses
+    var waiting = null;       // 'list' or 'settings': asked for, not shown by Logic yet
+    var waitingSince = 0;
+    var acrossLine = '';      // the names Logic shows with every track's plug-ins
+    var acrossSeen = '';      // ...what they seem to be, until the list follows
+    var kind = '';            // what the tiles show: 'list' or 'settings'
+    var plugin = '';          // the open plug-in's name
+    var problem = '';         // why there is nothing to show
+    var settleTimer = null;
+    var changedAt = 0;        // the first change since the displays were last still
+    var presses = [];         // when the view pressed a button by itself
+    var redraw = false;       // values may be old: have Logic redraw them
+    var redrawing = false;    // Name/Value was turned off for that
+    var turned = null;        // the setting being turned: { u, ch, from: its value before }
+    var turnedAt = 0;
+    var dragging = false;
     var placed = [];          // each tile's last position, so it isn't set again
     var items = [];           // what the tiles show
     var page = 0;
@@ -85,15 +104,31 @@
       });
     }
 
-    // Press a mode button, and once more if Logic shows every track's setting.
-    function enter(button) {
+    function time() {
+      return new Date().getTime();
+    }
+
+    // Something was asked for: forget what was there.
+    function ask(what) {
       mine = true;
-      single = { button: button, until: new Date().getTime() + SINGLE_WAIT };
-      host.tap(button);
+      waiting = what;
+      waitingSince = time();
+      presses = [];
+      redraw = redrawing = false;
+      turned = null;
+      items = [];
+      kind = problem = '';
+      page = 0;
+      if (eq) {
+        eq.stop();
+      }
+      changed();
+      render();
     }
 
     onTap(back, function () {
-      enter('plugin');
+      ask('list');
+      host.tap('plugin');
     });
     onTap(prev, function () {
       page = Math.max(0, page - 1);
@@ -124,19 +159,19 @@
       t.value = host.el('div', 'tile-value', t.root);
       t.toggle = host.el('div', 'tile-switch', t.root);
       host.bindPointer(t.root, function () {
-        var startX, sent, moved, onSwitch;
+        var startX, sent, moved, onSwitch, item;
         return {
           start: function (x) {
             startX = x;
             sent = 0;
             moved = false;
+            item = t.item;    // stays this one, whatever the tile shows meanwhile
             var r = t.root.getBoundingClientRect();
-            onSwitch = !!(t.item && t.item.slot) && x > r.right - SWITCH_W - GAP;
+            onSwitch = !!(item && item.slot) && x > r.right - SWITCH_W - GAP;
             t.root.className += ' pressed';
           },
           move: function (x) {
-            var item = t.item;
-            if (!item || item.slot) {
+            if (!item || item.slot || kind !== 'settings' || waiting) {
               return;
             }
             if (Math.abs(x - startX) > 6) {
@@ -144,21 +179,33 @@
             }
             var steps = Math.round((x - startX) / STEP_PX);
             if (steps !== sent) {
+              dragging = true;
+              turn(item);
               host.send({ t: 'vpot', u: item.u, ch: item.ch, d: Math.max(-15, Math.min(15, steps - sent)) });
               sent = steps;
             }
           },
           end: function () {
             t.root.className = t.root.className.replace(/ pressed/g, '');
-            var item = t.item;
-            if (!item || moved) {
+            dragging = false;
+            if (!item || moved || waiting || (item.slot ? 'list' : 'settings') !== kind) {
               return;
             }
             if (onSwitch) {
+              mine = true;
               toggle(item);
-            } else if (item.slot && display.isChannelEq(item.value)) {
-              enter('eq');
+            } else if (item.slot) {
+              plugin = item.value;
+              var isEq = display.isChannelEq(item.value);
+              ask('settings');
+              if (isEq) {
+                host.tap('eq');
+              } else {
+                knob(item, true);
+                knob(item, false);
+              }
             } else {
+              turn(item);
               knob(item, true);
               knob(item, false);
             }
@@ -168,39 +215,189 @@
       return t;
     }
 
-    // What Logic shows now: the selected track's plug-ins, or a plug-in's settings.
-    function read() {
-      var lcd = host.lcd();
-      var list = [];
-      if (!lcd[0]) {
-        return { items: list };
+    // A setting is changed here.
+    function turn(item) {
+      mine = true;
+      if (!turned || turned.u !== item.u || turned.ch !== item.ch) {
+        turned = { u: item.u, ch: item.ch, from: item.value };
       }
-      if (display.showsHeader(lcd[0])) {
-        return { items: list, header: true };
+      turnedAt = time();
+      redraw = true;
+      redrawing = false;
+      changed();
+    }
+
+    // ----- following Logic's displays -----
+
+    function changed() {
+      var t = time();
+      changedAt = changedAt || t;
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(settle, Math.max(0, Math.min(QUIET, changedAt + QUIET_MAX - t)));
+    }
+
+    // Look again later, without a change.
+    function again(ms) {
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(settle, ms);
+    }
+
+    // Press a button for the user. Returns 'done', 'later' (too soon after the last
+    // one: settle() comes back to it), or '' when it was done too often already.
+    function press(name) {
+      var t = time();
+      while (presses.length && t - presses[0] > PRESS_TIME) {
+        presses.shift();
       }
-      var found = display.slots(lcd[0]);
-      if (found) {
-        for (var i = 0; i < found.length; i++) {
-          if (found[i].name) {
-            list.push({ u: 0, ch: found[i].ch, slot: found[i].slot, on: found[i].on,
-                        label: 'Insert ' + found[i].slot, value: found[i].name });
-          }
+      if (!mine || presses.length >= PRESS_MAX) {
+        return '';
+      }
+      var wait = presses.length ? presses[presses.length - 1] + PRESS_GAP - t : 0;
+      if (wait > 0) {
+        again(wait);
+        return 'later';
+      }
+      presses.push(t);
+      host.tap(name);
+      again(OPEN_WAIT);     // in case Logic doesn't react
+      return 'done';
+    }
+
+    function settle() {
+      settleTimer = null;
+      changedAt = 0;
+      if (!shown || leaveTimer) {
+        return;
+      }
+      var t = time(), pressed;
+      if (turned) {
+        // Logic's long name covers the names around it: wait until it's gone.
+        if (dragging || t - turnedAt < TURN_WAIT) {
+          again(Math.max(50, turnedAt + TURN_WAIT - t));
+          return;
         }
-        return { items: list, slots: true };
+        turned = null;
       }
-      for (var u = 0; u < lcd.length; u++) {
-        // Logic sometimes repeats the first unit's text on the others: skip those.
-        if (!lcd[u] || (u > 0 && lcd[u][0] === lcd[0][0] && lcd[u][1] === lcd[0][1])) {
+      var now = display.readPlugin(host.lcd(), assigned, acrossLine, waiting === 'list' || !acrossLine);
+      var graph = !!eq && eq.isOpen();
+      if (now.plugin) {
+        plugin = now.plugin;
+      }
+      var late = waiting && t - waitingSince > (waiting === 'settings' ? LOAD_WAIT : OPEN_WAIT);
+      if (now.kind === 'wait') {
+        waiting = late ? null : waiting;
+        problem = late ? 'Logic isn\u2019t showing anything here. Tap Plug-ins to try again.' : '';
+      } else if (now.kind === 'across') {
+        // Plug-in (or EQ) once more, but only on the way to what was asked for.
+        var onTheWay = waiting === 'list' && view === 'plugin' || waiting === 'settings' && view === 'eq';
+        if (onTheWay && view === 'plugin') {
+          acrossSeen = host.lcd()[0][0];
+        }
+        if (waiting === 'settings' && !onTheWay && !late) {
+          problem = '';                           // the plug-in is still opening
+        } else if (!onTheWay || !press(view)) {
+          waiting = null;
+          items = [];
+          problem = 'Tap Plug-ins for the selected track\u2019s plug-ins.';
+        }
+      } else if (now.kind === 'list') {
+        if (waiting !== 'settings' || late) {     // else the plug-in is still opening
+          waiting = null;
+          redrawing = false;
+          acrossLine = acrossSeen || acrossLine;
+          acrossSeen = '';
+          plugin = '';
+          take('list', now.items);
+        }
+      } else if (waiting === 'list' && !late && now.kind !== 'names') {
+        problem = '';                             // still the plug-in from before
+      } else if (graph) {
+        // The EQ graph has Logic redraw by itself: only help if the values stay away.
+        waiting = null;
+        kind = 'settings';
+        items = [];
+        redraw = redrawing = false;
+        if (now.kind === 'names' && t - namesSince(t) >= EQ_NAMES_WAIT) {
+          press('name_value');
+        } else if (now.kind === 'names') {
+          again(EQ_NAMES_WAIT);
+        }
+      } else if (now.kind === 'names') {
+        redraw = false;
+        pressed = press('name_value');
+        if (pressed) {
+          redrawing = true;
+        } else if (display.isInsertNames(now.items)) {
+          waiting = null;
+          items = [];
+          problem = 'Tap Plug-ins for the selected track\u2019s plug-ins.';
+        } else {
+          redrawing = false;
+          take('settings', now.items);            // names are better than nothing
+        }
+      } else {
+        pressed = (now.kind === 'repeated' || redraw) && !redrawing ? press('name_value') : '';
+        if (pressed) {
+          redrawing = pressed === 'done';
+        } else {
+          redraw = redrawing = false;
+          take('settings', now.items);
+        }
+      }
+      if (now.kind !== 'names') {
+        namesAt = 0;
+      }
+      if (waiting && !settleTimer) {
+        again(OPEN_WAIT + 50);
+      }
+      render();
+    }
+
+    var namesAt = 0;        // since when the names show without values
+
+    function namesSince(t) {
+      namesAt = namesAt || t;
+      return namesAt;
+    }
+
+    function take(what, list) {
+      if (kind !== what) {
+        page = 0;
+      }
+      waiting = null;
+      problem = '';
+      kind = what;
+      items = [];
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        if (what === 'settings') {
+          items.push(it);
+        } else if (it.name) {
+          items.push({ u: 0, ch: it.ch, slot: it.slot, on: it.on, label: 'Insert ' + it.slot, value: it.name });
+        }
+      }
+    }
+
+    // The value being turned moves right away.
+    function live() {
+      var lcd = host.lcd();
+      if (kind !== 'settings' || waiting || redrawing || (assigned && display.held(assigned))) {
+        return;
+      }
+      for (var i = 0; turned && i < items.length; i++) {
+        var it = items[i];
+        if (!lcd[it.u] || display.showsHeader(lcd[it.u])) {
           continue;
         }
-        for (var ch = 0; ch < 8; ch++) {
-          var label = display.cell(lcd[u][0], ch);
-          if (label) {
-            list.push({ u: u, ch: ch, label: label, value: display.cell(lcd[u][1], ch) });
+        if (turned && turned.u === it.u && turned.ch === it.ch) {
+          var over = lcd[it.u][0].substr(it.ch * display.CELL, it.cells * display.CELL);
+          var v = display.liveValue(lcd[it.u][1], it);
+          // With its short name back, Logic may show the value from before.
+          if (v && (dragging || v !== turned.from || over.replace(/\s+$/, '') !== it.label)) {
+            it.value = v;
           }
         }
       }
-      return { items: list };
     }
 
     function setVisible(e, on) {
@@ -215,42 +412,19 @@
       if (!shown || leaveTimer) {
         return;
       }
-      var now = across ? { items: [], header: true } : read();
-      items = now.items;
-      // Name/Value off: only names. Turn it on to see the values too.
-      var t = new Date().getTime();
-      if (!now.header || across) {
-        headerSince = 0;
-      } else if (!headerSince) {
-        headerSince = t;
-      }
-      if (now.header && mine && !across && namesTries < 2 && !recheck) {
-        // Look again once the header has stayed (no display update may come).
-        recheck = setTimeout(function () {
-          recheck = null;
-          render();
-        }, Math.max(HEADER_WAIT - (t - headerSince), NAMES_WAIT - (t - namesAt), 0) + 50);
-      }
-      if (now.header && mine && !across && t - headerSince > HEADER_WAIT &&
-          t - namesAt > NAMES_WAIT && namesTries < 2) {
-        namesAt = t;
-        namesTries++;
-        host.tap('name_value');
-      }
+      var graph = !!eq && eq.isOpen();
+      var list = kind === 'list' && !waiting;
       var name = host.trackName();
-      host.setText(title, (name ? name + ' · ' : '') +
-        (now.slots ? 'Plug-ins' : view === 'instrument' ? 'Instrument' : view === 'eq' ? 'EQ' : 'Settings'));
-      setVisible(back, !now.slots);
-      if (eq && eq.isOpen()) {
-        items = [];     // the graph covers the tiles
-      }
+      var what = waiting === 'list' || list ? 'Plug-ins' : graph ? 'EQ' :
+        plugin || (view === 'instrument' ? 'Instrument' : 'Settings');
+      host.setText(title, (name ? name + ' · ' : '') + what);
+      setVisible(back, !list && waiting !== 'list');
       var pages = Math.max(1, Math.ceil(items.length / perPage));
       page = Math.min(page, pages - 1);
-      setVisible(prev, pages > 1);
-      setVisible(next, pages > 1);
-      host.setText(note, now.header || !host.lcd()[0] ? 'Loading…' :
-        now.slots && !items.length ? 'No plug-ins on this track. Tap SEL on another track.' :
-        !items.length ? 'Nothing to show' : '');
+      setVisible(prev, pages > 1 && !graph);
+      setVisible(next, pages > 1 && !graph);
+      host.setText(note, graph ? '' : problem ? problem : waiting === 'settings' ? 'Opening…' : waiting || !kind ? 'Loading…' :
+        items.length ? '' : list ? 'No plug-ins on this track. Tap SEL on another track.' : 'Nothing to show');
       var first = page * perPage;
       for (var i = 0; i < perPage || i < tiles.length; i++) {
         var item = items[first + i];
@@ -291,10 +465,18 @@
       }
       shown = on;
       page = 0;
-      namesTries = 0;
-      headerSince = 0;
+      items = [];
+      kind = plugin = problem = '';
+      turned = null;
+      redraw = redrawing = false;
       if (!on) {
         mine = false;
+        waiting = null;
+        clearTimeout(settleTimer);
+        settleTimer = null;
+        changedAt = 0;
+      } else {
+        changed();
       }
       setVisible(root, on);
       host.shown(on);
@@ -314,27 +496,21 @@
         return shown;
       },
 
-      // The page's own Plug-in button was tapped.
-      entered: function (button) {
-        mine = true;
-        single = { button: BUTTONS[button], until: new Date().getTime() + SINGLE_WAIT };
+      // The page's own Plug-ins button was tapped.
+      entered: function () {
+        ask('list');
       },
 
       // Logic's two-character display.
       assign: function (text) {
+        assigned = text;
         var v = display.viewOf(text);
         if (v === 'plugin' || v === 'eq' || v === 'instrument') {
           view = v;
-          across = display.acrossTracks(text);
           clearTimeout(leaveTimer);
           leaveTimer = null;
-          if (single && display.acrossTracks(text) && single.button === BUTTONS[v] &&
-              new Date().getTime() < single.until) {
-            single = null;
-            host.tap(BUTTONS[v]);   // every track's setting: go on to the selected track
-          }
           if (shown) {
-            render();   // the displays may have changed before the view's name did
+            changed();
           } else {
             show(true);
           }
@@ -346,13 +522,22 @@
         }
       },
 
-      update: render,
+      // Logic's displays changed.
+      update: function () {
+        if (shown) {
+          if (eq && waiting === 'list') {
+            eq.stop();    // Logic's displays may still hold the EQ for a moment
+          }
+          live();
+          changed();
+          render();
+        }
+      },
 
       // The page's own Volume or Send button was tapped: close now.
       leave: function () {
         clearTimeout(leaveTimer);
         leaveTimer = null;
-        single = null;
         show(false);
       },
 

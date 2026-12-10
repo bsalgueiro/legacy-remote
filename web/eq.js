@@ -308,7 +308,7 @@
           readValues(lcd);
         }
       }
-      // Names only (Name/Value off): the Plug-in view (plugins.js) turns it on.
+      // Names only (Name/Value off): the Plug-ins view (plugins.js) turns it on.
       view.dirty = true;
     }
 
@@ -633,7 +633,7 @@
       }
       var c = ctx, W = view.w, H = view.h, k, x, y, f, g;
       c.setTransform(view.ratio, 0, 0, view.ratio, 0, 0);
-      c.fillStyle = '#0d0e10';
+      c.fillStyle = '#1c1c1c';
       c.fillRect(0, 0, W, H);
 
       // grid
@@ -644,23 +644,23 @@
       var freqs = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
       for (k = 0; k < freqs.length; k++) {
         x = Math.round(fToX(freqs[k])) + 0.5;
-        c.strokeStyle = '#22252a';
+        c.strokeStyle = '#303030';
         c.beginPath();
         c.moveTo(x, 0);
         c.lineTo(x, H);
         c.stroke();
-        c.fillStyle = '#5c626a';
+        c.fillStyle = '#8c8c8c';
         c.fillText(freqs[k] >= 1000 ? freqs[k] / 1000 + 'k' : String(freqs[k]), x + 3, H - 14);
       }
       c.textBaseline = 'middle';
       for (g = -18; g <= 18; g += 6) {
         y = Math.round(gToY(g)) + 0.5;
-        c.strokeStyle = g === 0 ? '#3a3e44' : '#22252a';
+        c.strokeStyle = g === 0 ? '#505050' : '#303030';
         c.beginPath();
         c.moveTo(0, y);
         c.lineTo(W, y);
         c.stroke();
-        c.fillStyle = g === 0 ? '#8f959d' : '#5c626a';
+        c.fillStyle = g === 0 ? '#b0b0b0' : '#8c8c8c';
         c.fillText((g > 0 ? '+' : '') + g, 4, y - 7);
       }
 
@@ -736,7 +736,7 @@
           c.fillStyle = bb.color;
           c.fill();
         } else {
-          c.fillStyle = '#16181b';
+          c.fillStyle = '#1c1c1c';
           c.fill();
           c.strokeStyle = bb.color;
           c.lineWidth = 2;

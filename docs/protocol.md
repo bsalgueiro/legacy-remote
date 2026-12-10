@@ -50,7 +50,7 @@ other pages carry on.
 | Slow readers | A page that doesn't take an update within 2 s is disconnected; each page has its own queue |
 
 Events with wrong types or out-of-range values (`ch` as a string, `u` past the last unit,
-`NaN`, a missing field, …) are ignored. Problems are logged in the bridge window at most once
+`NaN`, a missing field, …) are ignored. Problems are logged by the bridge (in the app: Window → Log) at most once
 a minute per kind and address.
 
 The bridge emulates several Mackie units: unit `u` = 0 is the main Mackie Control
@@ -65,11 +65,15 @@ One JSON object per message (an array of objects is also accepted).
 |---|---|
 | `{"t":"btn","name":"play","down":true}` | Global button pressed / released (`down:false`) |
 | `{"t":"btn","u":1,"name":"mute","ch":0,"down":true}` | Strip button; `name` is `rec`, `solo`, `mute`, `select` or `vpot` |
-| `{"t":"btn","name":"low_latency","down":true}` | Not Mackie Control: the bridge toggles Low Latency Monitoring Mode in Logic's Record menu (macOS UI scripting) and reports its state as the `low_latency` LED |
+| `{"t":"btn","name":"low_latency","down":true}` | Not Mackie Control: the bridge toggles Low Latency Monitoring Mode in Logic's Record menu (macOS Accessibility) and reports its state as the `low_latency` LED |
+| `{"t":"btn","name":"unmute_all","down":true}` | Not Mackie Control: the bridge unmutes every track (Option + a lit Mute). Nothing happens if none is muted. Its LED is on while any is |
+| `{"t":"btn","name":"solo_any","down":true}` | Not Mackie Control: the bridge clears every solo or, with none, brings the last ones back; without any to bring back, it solos the selected track. Its LED is on while any track is soloed |
+| `{"t":"tempo","v":120.5}` | Not Mackie Control: change the project's tempo (5–990 BPM). Logic only moves in steps of 1 BPM, so it ends up at the nearest it can reach: send whole tempos, or the current one ± whole BPM. The bridge answers with the `tempo` Logic shows afterwards; of several quick requests, only the newest counts |
 | `{"t":"touch","u":1,"ch":0,"down":true}` | Finger on / off a fader; master = `u` 0, `ch` 8. Send before moving. |
 | `{"t":"fader","u":1,"ch":0,"v":12000}` | Fader position, 0–16383 |
+| `"sends":true` in `touch` / `fader` / `vpot`, and in `btn` for a knob | The fader is a send of the selected track: Logic's "All Sends" view (`assign` is `DL`) puts them on the first eight faders. The first eight knobs walk through its destinations, and pressing one takes the destination shown. The bridge drops messages that don't match Logic's view, so a finger left on a volume fader can't move a send. In that view it also drops `mute`, `solo`, `unmute_all` and `solo_any`: Logic uses Mute and Solo for the sends there |
 | `{"t":"vpot","u":1,"ch":0,"d":1}` | Turn a V-Pot; `d` is steps, negative = left (max ±15) |
-| `{"t":"log","msg":"…"}` | Printed in the bridge window (the page reports its errors this way) |
+| `{"t":"log","msg":"…"}` | Printed in the bridge's log (the page reports its errors this way) |
 | `{"t":"jog","d":-2}` | Turn the jog wheel |
 | `{"t":"ping","id":1}` | Bridge replies with `{"t":"pong","id":1}` (latency check) |
 
@@ -99,13 +103,18 @@ only the latest value per item is sent.
 | `{"t":"vpot","ch":0,"v":23}` | Raw V-Pot LED ring value from Logic |
 | `{"t":"meter","ch":0,"v":9}` | Level meter 0–12 (12 = clip); the page should let it fall on its own |
 | `{"t":"tc","text":"  1. 1. 1.  1"}` | Timecode / bars display |
+| `{"t":"inputs","v":{"24":["Reverb"]}}` | Which tracks each bus goes to (bus number → names). The bridge reads them from Logic's track Input view when a page presses Send, at most every 30 seconds, and holds the displays back meanwhile. Also in `state` |
+| `{"t":"names","u":0,"v":"Kick   Snare  …"}` | A unit's track names, 7 characters each, as the Volume view shows them, without the messages Logic writes over them for a moment ("Solo"). Use these rather than `lcd`'s first line |
+| `{"t":"tempo","v":120.5}` | The project's tempo in BPM, or `null` while the bridge can't tell |
+| `{"t":"tempo_refused","reason":"multiple"}` | Only to the page that asked: the project has tempo changes, so Logic didn't take the new tempo. With `"reason":"screen"`, the bridge couldn't reach it because the Mac's screen is off or locked |
 | `{"t":"assign","text":"PN"}` | Two-character assignment display |
 | `{"t":"pong","id":1}` | Reply to `ping` (`id` echoed if it is a number or a string) |
 | `{"t":"unpaired"}` | The device isn't paired: show the pairing screen (the connection then closes with code 4001) |
 
 Every event from a unit carries its `u`. `lcd` lines belong to that unit's 8 strips.
 
-`state` fields: `logic`, `tc`, `assign`, `version`, and `units`: one object per unit with
+`state` fields: `logic`, `tc`, `assign`, `tempo`, `inputs`, `names` (one line per unit, `null` until the bridge
+has seen it), `version`, and `units`: one object per unit with
 `faders` (9 values; index 8 is the master on unit 0; `null` while Logic has not sent that
 position yet, so the page must not move it), `leds` (keyed `play`, `mute2`, …),
 `lcd` (2 lines), `vpots` (8) and `meters` (8).

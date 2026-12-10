@@ -28,7 +28,8 @@
 
   var LEVEL_RE = /([-+]?\d+(?:[.,]\d+)?)\s*dB|(-?(?:inf|\u221e))/i;
   var MESSAGE_RE = / parameter: /i;
-  var SEND_MENU_RE = /Dest\s+Level\s+Pos\s+Mute|CStrip|Ds\/Lv/;
+  // (And the menu of the Track view, which the bridge opens to read the tracks' inputs.)
+  var SEND_MENU_RE = /Dest\s+Level\s+Pos\s+Mute|CStrip|Ds\/Lv|TrkFmt|DisplP/;
   // Name/Value mode: line 2 holds what the knobs control, not values.
   var KNOB_NAME_RE = /^(?:Pan|Volume|Sen\d+[A-Za-z]+)$/;   // "Pan", "Sen2De"
   var SEND_LABEL_RE = /^Send \d+ /;                    // "Send 2 Destination", "Send 2  Bus 4"
@@ -72,12 +73,85 @@
     return count >= 2;
   }
 
+  // The first line of Logic's views of one track's sends ("Sen1In Send 1 Sen1Po
+  // Sen1Mu..."): knob names, where the other Send views have the track names.
+  function isSendNames(line) {
+    var count = 0;
+    if (/All Sends:/.test(line || '')) {
+      return true;
+    }
+    for (var ch = 0; ch < PER_UNIT; ch++) {
+      var c = cell(line, ch);
+      if (!/^(Se(n|nd )?\d+\w*|-)$/.test(c)) {
+        return false;
+      }
+      count += c === '-' ? 0 : 1;
+    }
+    return count !== 1;
+  }
+
+  // A destination as Logic writes it: "Bus 12", "*B 12", "Output 3", "Out 3", "--".
+  function busName(text) {
+    return trimEnds(text).replace(/^\*/, '').replace(/^B (\d+)$/, 'Bus $1').replace(/^Out (\d+)$/, 'Output $1');
+  }
+
+  function trimEnds(text) {
+    return text.replace(/^\s+|\s+$/g, '');
+  }
+
+  // The destination Logic shows for send ch + 1 in that layout, also while its knob
+  // walks through them ("Send 1 Destination" over "Output 11", three cells wide), or
+  // null while it blinks or can't be read.
+  function sendDestination(lcd, ch) {
+    var lines = lcd[0];
+    if (lines && new RegExp('Send ' + (ch + 1) + ' (Destination|Instantiate)').test(lines[0])) {
+      var wide = lines[1].substr(ch * CELL, 3 * CELL);
+      if (!trimEnds(wide)) {              // the last ones have no room to their right
+        wide = lines[1].substr((PER_UNIT - 3) * CELL, 3 * CELL);
+      }
+      var m = /^ *(--|[A-Za-z*][^ ]*( [^ ]+)*)/.exec(wide);
+      return m ? busName(m[1]) : null;
+    }
+    var buses = sendBuses(lcd);
+    return buses && buses[ch].bus !== null ? buses[ch].bus || '--' : null;
+  }
+
+  // The "All Sends" layout: [{ bus, off }] for sends 1 to 8 (bus '' without one),
+  // or null if no display shows them now. Every unit shows the same, and a
+  // message or the fader being moved only covers one.
+  function sendBuses(lcd) {
+    for (var pass = 0; pass < 2; pass++) {
+      for (var u = 0; u < lcd.length; u++) {
+        var lines = lcd[u];
+        if (lines && (pass ? /All Sends:/ : /^(Sen[1-8]\w\w ?){8}$/).test(lines[0])) {
+          var list = [];
+          for (var ch = 0; ch < PER_UNIT; ch++) {
+            var raw = cell(lines[1], ch);
+            // "*": off, and shortened to make room for it ("*B 16").
+            // Nothing: the blink of a destination waiting for its knob to be pressed.
+            var bus = busName(raw);
+            list.push({ bus: bus === '--' ? '' : bus || null, off: raw.charAt(0) === '*' });
+          }
+          return list;
+        }
+      }
+    }
+    return null;
+  }
+
+  // A level Logic shows at strip ch while its fader moves: "-21.1 dB", or null.
+  function sendLevelAt(lines, ch) {
+    var m = /^ ?([+-]?\d+[.,]\d) ?dB/.exec((lines ? lines[1] : '').substr(ch * CELL, 10)) ||
+      /^ ?([+-]?\d+[.,]\d) ?dB/.exec((lines ? lines[1] : '').substr(Math.max(0, ch * CELL - 1), 10));
+    return m ? m[1].replace(',', '.').replace(/^\+0\.0$/, '0.0') + ' dB' : null;
+  }
+
   function portsChanged(lines) {
     return /MIDI ports changed/.test(lines[0] || '');
   }
 
   // Which view Logic's two-character display names: 'volume' (PN), 'send'
-  // (S1..S8), 'plugin' (P1..P8, PL), 'eq' (E1..E8, EQ), 'instrument' (I1..I8,
+  // (S1..S8), 'trackSends' (DL: every send of one track), 'plugin' (P1..P8, PL, and PM while Shift is held), 'eq' (E1..E8, EQ), 'instrument' (I1..I8,
   // IN), or null (also for "S_", "P_"...: see held()).
   function viewOf(assign) {
     var a = assign || '';
@@ -87,7 +161,10 @@
     if (/^S[1-8]$/.test(a)) {
       return 'send';
     }
-    if (/^P[1-8L]$/.test(a)) {
+    if (a === 'DL') {
+      return 'trackSends';
+    }
+    if (/^P[1-8LM]$/.test(a)) {
       return 'plugin';
     }
     if (/^E[1-8QL]$/.test(a)) {
@@ -105,16 +182,17 @@
     return /^._$/.test(assign || '');
   }
 
-  // One setting of every track ("P1": each track's first insert) rather than
-  // the selected track's settings.
+  // A number: one setting of every track ("P1": each track's first insert), or,
+  // for plug-ins, also the open plug-in's slot: see readPlugin().
   function acrossTracks(assign) {
     return /^[PEI][1-8]$/.test(assign || '');
   }
 
   // With Name/Value off, a one-track view's first line is a header such as
-  // 'Track 7 "Lead Vx"   EQs   Page 1/1', and the names are on line 2.
+  // 'Track 7 "Lead Vx"   EQs   Page 1/1', and the names are on line 2. A long
+  // one is cut short: 'Track 12 "EZDrummer 3" Ins.1 "Channel EQ (s/s)" Page 1/'.
   function showsHeader(lines) {
-    return /Page \d+\/\d+/.test(lines[0] || '');
+    return /^Track \d+ "|Page \d+\//.test(lines[0] || '');
   }
 
   // The selected track's insert slots: "Ins1Pl".."Ins8Pl" over the knobs and
@@ -125,24 +203,121 @@
     for (var ch = 0; ch < PER_UNIT; ch++) {
       var m = /^Ins(\d+)Pl$/.exec(cell(lines[0], ch));
       if (m) {
-        // Logic puts "*" before a plug-in that is on (Apple's guide says
-        // "muted", but every working plug-in shows it).
+        // Logic puts "*" before a plug-in that is bypassed (off).
         var raw = cell(lines[1], ch);
         var name = raw.replace(/^\*/, '');
-        list.push({ ch: ch, slot: +m[1], name: name === '--' ? '' : name, on: raw.charAt(0) === '*' });
+        list.push({ ch: ch, slot: +m[1], name: name === '--' ? '' : name, on: !!raw && raw.charAt(0) !== '*' && name !== '--' });
       }
     }
-    return list.length >= 4 ? list : null;
+    return list.length === PER_UNIT ? list : null;
+  }
+
+  function blank(line) {
+    return !trim((line || '').replace(/-/g, ' '));
+  }
+
+  // Opening a plug-in with Name/Value on, Logic can put the first unit's values
+  // on every unit (until Name/Value is pressed twice).
+  function repeatsValues(lcd) {
+    return !!lcd[0] && !!lcd[1] && !blank(lcd[0][1]) && lcd[0][1] === lcd[1][1];
+  }
+
+  // One unit's knobs with a name: [{ ch, label, value }]. With few parameters
+  // Logic gives each one two knobs, and its name and value 14 characters.
+  function knobs(lines, namesOnly) {
+    var list = [], wide = !namesOnly && !blank(lines[1]), ch, n, label;
+    for (ch = 1; ch < PER_UNIT; ch += 2) {
+      wide = wide && !cell(lines[1], ch);
+    }
+    n = wide ? 2 : 1;
+    for (ch = 0; ch < PER_UNIT; ch += n) {
+      label = trim((namesOnly ? lines[1] : lines[0]).substr(ch * CELL, n * CELL));
+      if (label && label !== '-') {
+        list.push({ ch: ch, cells: n, label: label,
+                    value: namesOnly ? '' : trim(lines[1].substr(ch * CELL, n * CELL)) });
+      }
+    }
+    return list;
+  }
+
+  /*
+   * What the displays hold in the Plug-in, EQ and Instrument views.
+   * assign: Logic's two characters. "P1" is every track's first insert, but also
+   * the plug-in open in slot 1. known: the names line of every track's view, if
+   * it was seen (it tells them apart); guess: also go by how the display looks.
+   * Returns { kind, items, plugin }, kind being
+   *   'wait'     nothing to show, or a message of Logic's is over the display
+   *   'across'   one setting of every track
+   *   'list'     the selected track's inserts: items are slots()
+   *   'settings' a plug-in's settings: items [{ u, ch, cells, label, value }]
+   *   'names'    the same without values (Name/Value is off)
+   *   'repeated' the same, but only the first unit's values can be trusted
+   */
+  function readPlugin(lcd, assign, known, guess) {
+    var empty = true, k;
+    for (k = 0; k < lcd.length; k++) {
+      empty = empty && (!lcd[k] || (blank(lcd[k][0]) && blank(lcd[k][1])));
+    }
+    if (!lcd[0] || empty) {
+      return { kind: 'wait', items: [] };
+    }
+    var header = showsHeader(lcd[0]);
+    var found = header ? null : slots(lcd[0]);
+    if (found) {
+      return { kind: 'list', items: found };
+    }
+    // Part of the list under a message ("Insert 1 Instantiate Ins4Pl Ins5Pl ...").
+    if (/Ins\dPl Ins\dPl/.test(lcd[0][0])) {
+      return { kind: 'wait', items: [] };
+    }
+    var repeated = !header && repeatsValues(lcd);
+    var u, i, inserts = 0;
+    if (acrossTracks(assign) && !header) {
+      if (assign.charAt(0) !== 'P') {
+        return { kind: 'across', items: [] };
+      }
+      for (u = 0; u < lcd.length && !(repeated && u); u++) {
+        for (i = 0; lcd[u] && i < PER_UNIT; i++) {
+          if (/^(--|\*.+|Ins\dPl)$/.test(cell(lcd[u][1], i))) {
+            inserts++;
+          }
+        }
+      }
+      if (known ? lcd[0][0] === known || (guess && inserts) : guess) {
+        return { kind: 'across', items: [] };
+      }
+    }
+    var list = [];
+    for (u = 0; u < lcd.length && !(repeated && u); u++) {
+      var unit = lcd[u] ? knobs(lcd[u], header) : [];
+      for (i = 0; i < unit.length; i++) {
+        unit[i].u = u;
+        list.push(unit[i]);
+      }
+    }
+    var name = /Ins\.\d+ "([^"]+?)(?: \([^()"]*\))?"/.exec(lcd[0][0]);
+    return { kind: header ? 'names' : repeated ? 'repeated' : 'settings', items: list,
+             plugin: header && name ? name[1] : '' };
+  }
+
+  // The names of the insert list ("Ins1Pl" "Ins2Pl" ...), not a plug-in's settings.
+  function isInsertNames(items) {
+    return items.length > 0 && /^Ins\dPl$/.test(items[0].label);
+  }
+
+  // The value of a setting while its knob turns: Logic writes the long name over
+  // the names around it ("Peak 3 Frequency"), and the value stays over the knob.
+  // On the last strip it may start in the cell before.
+  function liveValue(line, item) {
+    var start = item.ch * CELL, end = (item.ch + item.cells) * CELL;
+    while (item.ch === PER_UNIT - 1 && start > 0 && line.charAt(start - 1) !== ' ') {
+      start--;
+    }
+    return trim(line.substr(start, end - start));
   }
 
   function isChannelEq(name) {
     return /^Ch(a|annel)? ?EQ$/i.test(name || '');
-  }
-
-  // Which send and parameter Logic names: { slot: 2, param: 'dest' } or null.
-  function sendParam(line) {
-    var m = PARAM_RE.exec(line || '');
-    return m ? { slot: +m[1], param: PARAMS[m[2].toLowerCase()] } : null;
   }
 
   // The level Logic shows for strip ch: in a 14-character field over it and the
@@ -300,12 +475,18 @@
     isSendMenu: isSendMenu,
     showsNames: showsNames,
     portsChanged: portsChanged,
-    sendParam: sendParam,
+    isSendNames: isSendNames,
+    sendBuses: sendBuses,
+    sendLevelAt: sendLevelAt,
+    sendDestination: sendDestination,
     viewOf: viewOf,
     acrossTracks: acrossTracks,
     held: held,
     showsHeader: showsHeader,
     slots: slots,
+    readPlugin: readPlugin,
+    isInsertNames: isInsertNames,
+    liveValue: liveValue,
     isChannelEq: isChannelEq,
     createReader: createReader
   };

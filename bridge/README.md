@@ -13,7 +13,8 @@ CoreMIDI via `ctypes`. Works with the Python that ships with macOS (3.9) and new
 
 ## Run
 
-Double-click **`Start Legacy Remote.command`** in the project folder, or:
+The Mac app ([macos/](../macos/README.md)) runs it for you. Without the app, double-click
+**`Start Legacy Remote.command`** in the project folder, or:
 
 ```bash
 cd bridge
@@ -26,7 +27,8 @@ and `--no-midi` (run without CoreMIDI, e.g. to work on the page on another OS).
 
 Access: new devices must type the pairing code shown at start-up (see [docs/protocol.md](../docs/protocol.md#connecting-and-pairing)).
 Paired devices are kept in `~/Library/Application Support/Legacy Remote/devices.json` (token hashes only).
-`--forget-devices` unpairs them all, `--no-auth` turns pairing off, and `--allow-any-address` also accepts
+In the app, **New Code…** makes a new code and unpairs them all; here, `--forget-devices` does.
+`--no-auth` turns pairing off, and `--allow-any-address` also accepts
 devices outside the local network (loopback, 10/8, 172.16/12, 192.168/16, link-local and IPv6 ULA are
 always accepted).
 
@@ -42,10 +44,16 @@ python3 -m unittest discover -s tests -t .
 | File | Purpose |
 |---|---|
 | `legacy_remote/coremidi.py` | Virtual MIDI source + destination via CoreMIDI (ctypes) |
+| `legacy_remote/inputs.py` | Which tracks each bus goes to, read from Logic's display |
+| `legacy_remote/mutesolo.py` | Which tracks are muted or soloed, for the MUTE and SOLO buttons above the master |
+| `legacy_remote/logic_menu.py` | Low Latency Monitoring Mode and the tempo, through Logic's own controls |
+| `legacy_remote/accessibility.py` | The macOS Accessibility calls that needs (ctypes) |
+| `legacy_remote/app_link.py` | Reports to the Mac app that runs the bridge (`--app`) |
 | `legacy_remote/midiparse.py` | Reassembles MIDI messages (running status, split SysEx) |
 | `legacy_remote/mackie.py` | Mackie Control state, handshake and translation (no I/O) |
 | `legacy_remote/websocket.py` | Minimal RFC 6455 WebSocket on asyncio (strict about malformed frames) |
 | `legacy_remote/server.py` | HTTP static files + WebSocket + batching, with size limits and timeouts |
+| `legacy_remote/errors.py` | Why Logic's own controls couldn't be used: no permission, several tempos |
 | `legacy_remote/pairing.py` | Pairing codes, device tokens and the local-network check |
 | `legacy_remote/__main__.py` | Command line entry point |
 
@@ -54,8 +62,10 @@ The messages between the page and the bridge are described in [docs/protocol.md]
 ## Making a release
 
 1. Set the version in `legacy_remote/__init__.py`.
-2. Run `tools/make_release.sh`: it builds `dist/Legacy-Remote.zip` with only what's needed to run
-   (no tests or tools), in a **Legacy Remote** folder.
+2. Run `tools/make_release.sh`: it builds the Mac app and `dist/Legacy-Remote.zip`, with only
+   what's needed to run (the app, the `.command` version and the guide), in a **Legacy Remote** folder.
+   Sign every release with the same certificate, or people have to allow Low Lat and the tempo again
+   (see [macos/README.md](../macos/README.md)).
 3. Publish it: `gh release create v0.1.0 dist/Legacy-Remote.zip --title "Legacy Remote 0.1.0"`.
 
 Keep the file name `Legacy-Remote.zip`: the download links in the README, guide and webpage point to

@@ -24,6 +24,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "bridge"))
 
+from legacy_remote.errors import MultipleTempos  # noqa: E402
 from legacy_remote.pairing import Pairing, format_code  # noqa: E402
 from legacy_remote.server import Bridge  # noqa: E402
 
@@ -47,12 +48,95 @@ class NoMidi(object):
                 if SIM:
                     SIM[0].from_page(self.index, msg)
                 held_display(BRIDGE[0], self.index, msg)
+                track_view(BRIDGE[0], self.index, msg)
+                mute_solo(BRIDGE[0], self.index, msg)
 
 
 # Like Logic: while a view button is held its display shows "P_" (for Pan as well as
 # Plug-in), "S_"...; the view's own name comes back on release.
-HELD_LETTER = {0x28: "T", 0x29: "S", 0x2A: "P", 0x2B: "P", 0x2C: "E", 0x2D: "I"}
+HELD_LETTER = {0x29: "S", 0x2A: "P", 0x2B: "P", 0x2C: "E", 0x2D: "I"}
+MUTED, SOLOED, OPTION = {11}, {1}, [False]
+FLASH = [0]
+SOLO_TEXT = [0]
+
+
+def mute_solo(bridge, unit, msg):
+    """MUTE and SOLO. With Option: every track like the one pressed. While a track is soloed
+    the others' MUTE lights flash (seen in a recording)."""
+    if msg[0] != 0x90:
+        return
+    if msg[1] == 0x47:
+        OPTION[0] = bool(msg[2])
+    if not msg[2] or not 0x08 <= msg[1] <= 0x17 or SEND_VIEW.get("one"):
+        return
+    group, g = (SOLOED if msg[1] < 0x10 else MUTED), unit * 8 + msg[1] % 8
+    if g >= len(TRACKS):
+        return
+    on = g not in group
+    for track in (range(len(TRACKS)) if OPTION[0] else [g]):
+        (group.add if on else group.discard)(track)
+    FLASH[0] += 1
+    flash(bridge, FLASH[0], True)
+    if msg[1] < 0x10:      # as recorded: over this name and the next one, for two seconds
+        at = min(g % 8, 6) * 7
+        lcd(bridge, unit, at, "Solo".ljust(14))
+        lcd(bridge, unit, 56 + g % 8 * 7, ("Soloed" if on else "--").ljust(7))
+        SOLO_TEXT[0] += 1
+        turn = SOLO_TEXT[0]
+
+        def back():
+            if turn == SOLO_TEXT[0]:
+                for u in range((len(TRACKS) + 7) // 8):
+                    names = TRACKS[u * 8:u * 8 + 8]
+                    lcd(bridge, u, 0, "".join(n[:7].ljust(7) for n in names).ljust(56))
+                    lcd(bridge, u, 56, "".join(PAN_VALUE for _ in names).ljust(56))
+        bridge.loop.call_later(2.0, back)
+
+
+def flash(bridge, turn, on):
+    if turn != FLASH[0]:
+        return
+    for g in range(len(TRACKS)):
+        note(bridge, g // 8, 0x08 + g % 8, g in SOLOED)
+        note(bridge, g // 8, 0x10 + g % 8, g in MUTED or (on and bool(SOLOED) and g not in SOLOED))
+    if SOLOED:
+        bridge.loop.call_later(0.4, flash, bridge, turn, not on)
+
+
 HELD = {}
+TRACK_MENU = "Volume Pan    TrkFmt Input  Output Auto   DisplP Setup  "
+INPUTS = {0: "--", 1: "--", 11: "Bus 12", 12: "Bus 1", 13: "Bus 2"}
+
+
+def track_view(bridge, unit, msg):
+    """Holding Track shows its menu; its Input item, every track's input (as recorded)."""
+    if unit or msg[0] != 0x90:
+        return
+    if msg[1] == 0x28 and msg[2]:
+        HELD["track"] = True
+        bridge.loop.call_later(0.04, track_menu, bridge)
+    elif msg[1] == 0x28:
+        HELD.pop("track", None)
+    elif msg[1] == 0x23 and msg[2] and HELD.get("track") and bridge.loop.time() - HELD.get("menu", 1e9) > 0.08:
+        # (Right after the menu appears, Logic doesn't take a press yet.)
+        bridge.loop.call_later(0.04, track_inputs, bridge)
+
+
+def track_menu(bridge):
+    HELD["menu"] = bridge.loop.time()
+    assign_display(bridge, "C_")
+    for unit in range(1 + EXTENDERS):
+        lcd(bridge, unit, 0, " " * 56)
+        lcd(bridge, unit, 56, TRACK_MENU)
+
+
+def track_inputs(bridge):
+    assign_display(bridge, "CS")
+    for unit in range(1 + EXTENDERS):
+        g = unit * 8
+        lcd(bridge, unit, 0, "".join(n[:7].ljust(7) for n in TRACKS[g:g + 8]).ljust(56))
+        lcd(bridge, unit, 56, "".join(INPUTS.get(g + ch, "").ljust(7) for ch in range(8)))
+    lcd(bridge, 0, 21, "Channel Strip parameter: -  ")
 
 
 def held_display(bridge, unit, msg):
@@ -64,7 +148,38 @@ def held_display(bridge, unit, msg):
         HELD["view"] = bridge.surface.snapshot()["assign"]
         assign_display(bridge, HELD_LETTER[msg[1]] + "_")
     elif "view" in HELD:
-        bridge.loop.call_later(0.05, assign_display, bridge, HELD.pop("view"))
+        view = HELD.pop("view")
+        if msg[1] == 0x29 and SEND_VIEW["on"]:       # the Send menu may have changed it
+            view = "DL" if SEND_VIEW.get("one") else "S%d" % SEND_VIEW["slot"]
+        bridge.loop.call_later(0.05, assign_display, bridge, view)
+
+
+class DemoMenu(object):
+    """Stands in for LogicMenu: Low Latency Monitoring Mode and the tempo."""
+
+    def __init__(self, multiple_tempos=False):
+        self.on = False
+        self.bpm = 120.0
+        self.multiple_tempos = multiple_tempos
+
+    def low_latency(self):
+        return self.on
+
+    def toggle_low_latency(self):
+        self.on = not self.on
+        return True
+
+    def screen_off(self):
+        return False
+
+    def tempo(self):
+        return self.bpm
+
+    def set_tempo(self, bpm):
+        if self.multiple_tempos:
+            raise MultipleTempos(self.bpm)
+        self.bpm = bpm
+        return bpm
 
 
 SIM = []   # the ChannelEq simulation, once the bridge exists
@@ -111,12 +226,21 @@ def eq_text(kind, v):
 # Plug-ins: each track's first insert ("P1"), and the selected track's (Lead Vx) eight.
 FIRST_INSERT = {0: "Cha EQ", 1: "Comp", 3: "Cha EQ", 6: "Cha EQ"}
 INSERTS = ["Cha EQ", "Comp", "", "", "", "", "", ""]
-INSERTS_ON = [True, True, False, False, False, False, False, False]   # Logic shows "*" before each
+INSERTS_ON = [True, True, False, False, False, False, False, False]   # Logic shows "*" before one that is off
 COMP_PARAMS = [["Thresh", -20.0, "%.1f dB", 0.5], ["Ratio", 4.0, "%.1f:1", 0.1],
                ["Attack", 15.0, "%.1fms", 0.5], ["Releas", 50.0, "%.0fms", 5],
                ["Knee", 0.5, "%.1f", 0.1], ["MakeUp", 0.0, "%.1f dB", 0.5],
                ["Mix", 100.0, "%.0f%%", 1], ["Lookah", 0.0, "%.1fms", 0.5],
                ["OutLvl", 0.0, "%.1f dB", 0.5]]
+
+
+# --reverb adds a plug-in that is slow to open and has "--" as the value of some settings.
+REVERB_PARAMS = [["Dry", 0.0, "%.1f dB", 0.5], ["Wet", -6.0, "%.1f dB", 0.5],
+                 ["PreDly", 0.0, "%.0f ms", 1], ["Length", 100.0, "%.0f%%", 1],
+                 ["Size", 1.0, "%.1f", 0.1], ["LoShel", 0.0, "--", 0], ["HiShel", 0.0, "--", 0],
+                 ["FltOff", 0.0, "--", 0], ["Density", 50.0, "%.0f%%", 1]]
+COMP_ONLY = list(COMP_PARAMS)
+SLOW = {"delay": 0.1}
 
 
 class ChannelEq(object):
@@ -131,6 +255,8 @@ class ChannelEq(object):
         self.bridge = bridge
         self.mode = "pan"
         self.name_value = False
+        self.loading = False     # a plug-in is opening: the display stays as it was
+        self.real_mutes = None   # the MUTE lights to put back (see flash_mutes)
         self.garbled = False
         self.values = [p[2] for p in EQ_PARAMS]
         self.drawn = list(self.values)    # what a full redraw last showed
@@ -148,6 +274,7 @@ class ChannelEq(object):
                 self.garbled = self.mode == "eq" and self.name_value
             elif note == 0x2B:    # Plug-in: every track's first insert, then the selected track's
                 self.mode = "pl" if self.mode == "p1" else "p1"
+                self.garbled = False
             elif note == 0x2A:    # Pan
                 self.mode = "pan"
             elif note in (0x28, 0x29, 0x2D):   # other views: the rest of the demo draws them
@@ -156,20 +283,37 @@ class ChannelEq(object):
             elif self.mode == "pl" and unit == 0 and 0x20 <= note <= 0x27 and getattr(self, "shift", False):
                 if INSERTS[note - 0x20]:        # Shift + knob: switch that plug-in on or off
                     INSERTS_ON[note - 0x20] = not INSERTS_ON[note - 0x20]
+                    self.message("Insert %d Bypass (%s (s))" % (note - 0x1F, INSERTS[note - 0x20]))
+                    self.flash_mutes()
+                    return
             elif self.mode == "pl" and unit == 0 and 0x20 <= note <= 0x27:
                 plugin = INSERTS[note - 0x20]   # a knob pressed: open that slot's plug-in
-                if plugin == "Comp":
+                if plugin in ("Comp", "SpacD"):
+                    COMP_PARAMS[:] = COMP_ONLY if plugin == "Comp" else REVERB_PARAMS
+                    SLOW["name"] = "Compressor" if plugin == "Comp" else "Space Designer"
                     self.mode = "comp"
+                    self.slot = note - 0x1F
+                    self.garbled = self.name_value
+                    self.comp_drawn = [p[1] for p in COMP_PARAMS]
+                    self.message("Insert %d Instantiate" % self.slot)
+                    self.loading = True
+                    self.bridge.loop.call_later(SLOW["delay"] if plugin == "SpacD" else 0.1, self.loaded)
+                    return
                 elif plugin == "Cha EQ":
                     self.mode = "eq"
                 else:
                     return
+            elif self.mode == "comp" and 0x20 <= note <= 0x27:
+                i = unit * 8 + note - 0x20      # a setting's knob pressed: here, 0 or back to 1
+                if i < len(COMP_PARAMS):
+                    COMP_PARAMS[i][1] = 0.0 if COMP_PARAMS[i][1] else 1.0
             elif note == 0x34:    # Name/Value
                 self.name_value = not self.name_value
                 self.garbled = False
             else:
                 return
             self.drawn = list(self.values)
+            self.comp_drawn = [p[1] for p in COMP_PARAMS]
             self.draw()
         elif msg[0] == 0xB0 and 0x10 <= msg[1] <= 0x17 and self.mode in ("eq", "comp"):
             steps = msg[2] & 0x0F
@@ -179,7 +323,43 @@ class ChannelEq(object):
                 self.turn(i, d)
             elif i < len(COMP_PARAMS):
                 COMP_PARAMS[i][1] = round(COMP_PARAMS[i][1] + d * COMP_PARAMS[i][3], 2)
+                self.touched = (i, self.bridge.loop.time() + 1.0)
                 self.draw()
+
+    def flash_mutes(self):
+        """As recorded: the MUTE lights show the bypassed inserts ("PM"), then all
+        of them light for a moment, then the real ones come back."""
+        units = range(1 + EXTENDERS)
+        if self.real_mutes is None:
+            self.real_mutes = [[self.bridge.units[u].surface.leds.get("mute%d" % ch, 0) for ch in range(8)]
+                               for u in units]
+
+        def lights(of):
+            for u in units:
+                for ch in range(8):
+                    note(self.bridge, u, 0x10 + ch, of(u, ch))
+
+        def back():
+            if self.real_mutes and self.bridge.loop.time() > self.mutes_back:
+                real, self.real_mutes = self.real_mutes, None
+                lights(lambda u, ch: real[u][ch])
+                self.draw()
+
+        self.draw()
+        assign_display(self.bridge, "PM")
+        lights(lambda u, ch: bool(INSERTS[ch]) and not INSERTS_ON[ch])
+        self.bridge.loop.call_later(0.1, lambda: (assign_display(self.bridge, "PL"), lights(lambda u, ch: True)))
+        self.mutes_back = self.bridge.loop.time() + 0.35
+        self.bridge.loop.call_later(0.4, back)
+
+    def loaded(self):
+        self.loading = False
+        self.draw()
+
+    def message(self, text):
+        """Logic's message over the start of the first display, for a moment."""
+        lcd(self.bridge, 0, 0, text.ljust((len(text) // 7 + 1) * 7))
+        self.bridge.loop.call_later(0.6, self.draw)
 
     def turn(self, i, d):
         if i >= len(EQ_PARAMS):
@@ -210,6 +390,8 @@ class ChannelEq(object):
         self.bridge.loop.call_later(0.2, self._tick)
 
     def draw(self):
+        if self.loading:
+            return
         if self.mode == "pan":
             setup(self.bridge)
             return
@@ -275,26 +457,38 @@ def _draw_plugins(self):
             g = unit * 8
             names = TRACKS[g:g + 8]
             line1 = "".join(n[:7].ljust(7) for n in names)
-            line2 = "".join((("*" + FIRST_INSERT[g + ch]) if (g + ch) in FIRST_INSERT else
+            line2 = "".join((FIRST_INSERT[g + ch] if (g + ch) in FIRST_INSERT else
                              "--" if g + ch < len(TRACKS) else "-")[:7].ljust(7) for ch in range(8))
         elif self.mode == "pl":
             names = ["Ins%dPl" % (ch + 1) for ch in range(8)]
-            values = [(("*" if on else "") + v) if v else "--" for v, on in zip(INSERTS, INSERTS_ON)]
+            values = [(("" if on else "*") + v) if v else "--" for v, on in zip(INSERTS, INSERTS_ON)]
             line1 = "".join(n.ljust(7) for n in names) if self.name_value else header
             line2 = "".join(v[:7].ljust(7) for v in (values if self.name_value else names))
         else:
-            params = COMP_PARAMS[unit * 8:unit * 8 + 8]
-            names = [p[0] for p in params]
-            values = [p[2] % p[1] for p in params]
+            # As recorded from Logic: the slot's number instead of "PL"; opened with Name/Value on,
+            # the first unit's values on every unit; after a turn the value from before
+            # comes back with the short name, until the next full redraw.
+            live = self.touched[0] if self.touched else None
+            first = unit * 8
+            params = COMP_PARAMS[first:first + 8]
+            names = [p[0] for p in params] + ["-"] * (8 - len(params))
+            shown = COMP_PARAMS[:8] if self.garbled else params
+            values = [p[2] if "%" not in p[2] else p[2] % (p[1] if live == COMP_PARAMS.index(p) else self.comp_drawn[COMP_PARAMS.index(p)])
+                      for p in shown] + ["-"] * (8 - len(shown))
             if self.name_value:
                 line1 = "".join(n.ljust(7) for n in names)
                 line2 = "".join(v[:7].ljust(7) for v in values)
+                if live is not None and live // 8 == unit:
+                    ch = live % 8
+                    long = ("Circuit %s" % names[ch]).ljust(21)[:56 - ch * 7] if ch < 7 else names[ch]
+                    line1 = (line1[:ch * 7] + long + line1[ch * 7 + len(long):])[:56]
+                    line2 = (line2[:ch * 7 + 7] + " " * 14 + line2[ch * 7 + 21:])[:56]
             else:
-                line1 = header if unit == 0 else ""
+                line1 = 'Track 12 "Lead Vocal 1" Ins.%d "%s (s/s)" Page 1/ ' % (self.slot, SLOW["name"])
                 line2 = "".join(n.ljust(7) for n in names)
         lcd(self.bridge, unit, 0, line1.ljust(56)[:56])
         lcd(self.bridge, unit, 56, line2.ljust(56)[:56])
-    text = "P1" if self.mode == "p1" else "PL"
+    text = "P1" if self.mode == "p1" else "PL" if self.mode == "pl" else "P%d" % self.slot
     for i, code in enumerate([ord(text[0]), ord(text[1])]):
         self.bridge.handle_midi([0xB0, 0x4B - i, code], 0)
 
@@ -324,9 +518,92 @@ def assign_display(bridge, text):
 
 # Each track's sends: send number -> [destination, level in dB]
 SENDS = {1: {1: ["Bus 1", -12.0]}, 4: {2: ["Bus 2", -6.0]},
-         6: {1: ["Bus 1", -8.0], 2: ["Bus 2", -20.0]}, 7: {1: ["Bus 1", -15.0]}}
+         6: {1: ["Bus 1", -8.0], 2: ["Bus 2", -20.0], 3: ["Bus 5", -3.1], 4: ["Bus 12", -30.0]},
+         7: {1: ["Bus 1", -15.0]}}
+# Fader position of a send's level (points measured in Logic)
+LEVELS = [(0, -90.0), (500, -60.0), (2000, -45.0), (4000, -30.0), (5167, -21.1), (6400, -15.3), (7600, -10.1),
+          (8962, -7.6), (11208, -3.1), (12443, 0.0), (13650, 3.0), (14900, 6.0), (16383, 6.0)]
+SELECTED = [6]
+
+
+def scale(x, points):
+    for (a, b), (c, d) in zip(points, points[1:]):
+        if x <= c:
+            return b + (x - a) * (d - b) / float(c - a)
+    return points[-1][1]
+
+
+def all_sends(bridge):
+    """Logic's "All Sends" layout, as recorded: every unit shows the selected track's
+    buses on the displays and its levels on the faders."""
+    sends = SENDS.get(SELECTED[0], {})
+    for unit in range(1 + EXTENDERS):
+        lcd(bridge, unit, 0, "".join(("Sen%dIn" % n).ljust(7) for n in range(1, 9)))
+        lcd(bridge, unit, 56, "".join((sends[n][0] if n in sends else "--").ljust(7) for n in range(1, 9)))
+        for n in range(1, 9):
+            v = int(scale(sends[n][1], [(b, a) for a, b in LEVELS])) if n in sends else 0
+            bridge.handle_midi([0xE0 | (n - 1), v & 0x7F, v >> 7], unit)
+
+
+def all_sends_message(bridge):
+    if SEND_VIEW.get("one"):
+        lcd(bridge, 0, 7, "All Sends: Destination on VPots, Level on Faders ")
+        bridge.loop.call_later(2, lambda: SEND_VIEW.get("one") and all_sends(bridge))
+
+
+def all_sends_knob(bridge, ch, steps):
+    """A knob turned there proposes another bus, which blinks until it's pressed."""
+    send = SENDS.get(SELECTED[0], {}).get(ch + 1)
+    dest = PROPOSED.get(ch, send[0] if send else "--")
+    at = BUSES.index(dest)
+    PROPOSED[ch] = BUSES[max(0, min(len(BUSES) - 1, at + steps))]
+    # As recorded: it passes through some on the way.
+    for delay, n in ((0.03, at + steps // 2), (0.09, at + steps)):
+        bridge.loop.call_later(delay, all_sends_proposal, bridge, ch, BUSES[max(0, min(len(BUSES) - 1, n))])
+    BLINK[0] += 1
+    bridge.loop.call_later(1.2, blink, bridge, ch, BLINK[0], False)
+
+
+def all_sends_proposal(bridge, ch, dest, what="Destination"):
+    if SEND_VIEW.get("one"):
+        at = min(ch, 5) * 7
+        all_sends(bridge)
+        lcd(bridge, 0, at, ("Send %d %s" % (ch + 1, what)).ljust(21))
+        lcd(bridge, 0, 56 + at, dest.ljust(21))
+
+
+BLINK = [0]
+
+
+def blink(bridge, ch, turn, on):
+    if turn == BLINK[0] and ch in PROPOSED and SEND_VIEW.get("one"):
+        all_sends(bridge)
+        lcd(bridge, 0, 56 + ch * 7, (PROPOSED[ch].replace("Output", "Out") if on else "").ljust(7))
+        bridge.loop.call_later(0.35, blink, bridge, ch, turn, not on)
+
+
+def all_sends_press(bridge, ch):
+    dest = PROPOSED.pop(ch, None)
+    if dest is None:
+        return
+    sends = SENDS.setdefault(SELECTED[0], {})
+    if dest == "--":
+        sends.pop(ch + 1, None)
+    else:
+        sends.setdefault(ch + 1, [dest, -90.0])[0] = dest
+    all_sends_proposal(bridge, ch, dest, "Instantiate")
+    bridge.loop.call_later(0.6, lambda: SEND_VIEW.get("one") and all_sends(bridge))
+
+
+def leave_all_sends(bridge):
+    if SEND_VIEW.pop("one", None):
+        PROPOSED.clear()
+        assign_display(bridge, "S_")
+        for g in range(8 * (1 + EXTENDERS)):     # the faders are volumes again
+            v = FADERS[g] if g < len(TRACKS) else 0
+            bridge.handle_midi([0xE0 | g % 8, v & 0x7F, v >> 7], g // 8)
 PAN_VALUE = "0".ljust(7)   # Logic's Pan view shows each pan's value ("Pan" is Name/Value mode)
-BUSES = ["--"] + ["Bus %d" % n for n in range(1, 9)]
+BUSES = ["--"] + ["Output %d" % n for n in range(1, 21)] + ["Bus %d" % n for n in range(1, 257)]
 PROPOSED = {}      # strip number -> destination shown but not confirmed yet
 
 
@@ -345,6 +622,8 @@ def send_text(g):
 
 
 def send_display(bridge):
+    if SEND_VIEW.get("one"):
+        return
     for unit in range(1 + EXTENDERS):
         cells = [send_text(unit * 8 + ch)[:7].ljust(7) for ch in range(8)]
         lcd(bridge, unit, 56, "".join(cells))
@@ -366,13 +645,21 @@ def send_view_key(bridge, number):
             send_display(bridge)
         return
     if number == 0x29:
+        leave_all_sends(bridge)
         view["on"] = True
     elif 0x28 <= number <= 0x2D:
+        leave_all_sends(bridge)
         if view["on"]:
             view["on"] = False
             for unit in range(1 + EXTENDERS):
                 unit_display(bridge, unit)
         assign_display(bridge, {0x28: "TR", 0x2A: "PN", 0x2B: "PL", 0x2C: "EQ", 0x2D: "IN"}[number])
+        return
+    elif view["on"] and view["held"] and number == 0x27:
+        view["one"] = True
+        assign_display(bridge, "DL")
+        all_sends(bridge)
+        bridge.loop.call_later(0.05, all_sends_message, bridge)
         return
     elif view["on"] and view["held"] and 0x20 <= number <= 0x23:
         view["param"] = number - 0x20      # a knob pressed under Logic's Send menu
@@ -422,6 +709,8 @@ def send_menu(bridge, held):
 
 
 def restore_names(bridge, unit):
+    if SEND_VIEW.get("one"):
+        return
     names = TRACKS[unit * 8:unit * 8 + 8]
     lcd(bridge, unit, 0, "".join(n[:7].ljust(7) for n in names).ljust(56))
 
@@ -464,15 +753,37 @@ def touch_from_page(bridge, unit, msg):
     if unit == 0 and msg[0] == 0x90 and msg[1] == 0x29:
         SEND_VIEW["held"] = bool(msg[2])
         if SEND_VIEW["on"]:
-            send_menu(bridge, bool(msg[2]))
+            if msg[2] or not SEND_VIEW.get("one"):
+                send_menu(bridge, bool(msg[2]))
     if unit == 0 and msg[0] == 0x90 and msg[2]:
         send_view_key(bridge, msg[1])
     if (SEND_VIEW["on"] and not SEND_VIEW["held"] and msg[0] == 0x90 and msg[2]
             and 0x20 <= msg[1] <= 0x27):
+        if SEND_VIEW.get("one"):
+            all_sends_press(bridge, msg[1] - 0x20)
+            return
         confirm_dest(bridge, unit * 8 + msg[1] - 0x20)
     if SEND_VIEW["on"] and msg[0] == 0xB0 and 0x10 <= msg[1] <= 0x17:
         steps = -(msg[2] & 0x0F) if msg[2] & 0x40 else msg[2] & 0x0F
+        if SEND_VIEW.get("one"):
+            all_sends_knob(bridge, msg[1] - 0x10, steps)
+            return
         send_knob(bridge, unit, msg[1] - 0x10, steps)
+    if msg[0] == 0x90 and msg[2] and 0x18 <= msg[1] <= 0x1F and unit * 8 + msg[1] - 0x18 < len(TRACKS):
+        note(bridge, SELECTED[0] // 8, 0x18 + SELECTED[0] % 8, False)
+        SELECTED[0] = unit * 8 + msg[1] - 0x18
+        note(bridge, unit, msg[1])
+        if SEND_VIEW.get("one"):
+            PROPOSED.clear()
+            all_sends(bridge)
+    if SEND_VIEW.get("one") and msg[0] & 0xF0 == 0xE0 and msg[0] & 0x0F < 8:
+        send = SENDS.get(SELECTED[0], {}).get((msg[0] & 0x0F) + 1)
+        if send and not unit:
+            send[1] = scale(msg[1] | msg[2] << 7, LEVELS)
+            all_sends(bridge)
+            lcd(bridge, 0, (msg[0] & 0x0F) * 7, ("Send %d Level" % ((msg[0] & 0x0F) + 1)).ljust(14)[:56 - (msg[0] & 0x0F) * 7])
+            lcd(bridge, 0, 56 + (msg[0] & 0x0F) * 7, ("%+.1f dB" % send[1]).replace(".", ",").ljust(14)[:56 - (msg[0] & 0x0F) * 7])
+        return
     if msg[0] == 0x90 and FADER_TOUCH <= msg[1] <= FADER_TOUCH + 8:
         if msg[2]:
             TOUCHED[unit] = msg[1] - FADER_TOUCH
@@ -546,10 +857,14 @@ def setup(bridge):
         bridge.handle_midi([0xE8, 0, 0], unit)   # like Logic: extenders get a master at 0
     note(bridge, 0, 0x5E)          # Play
     note(bridge, 0, 0x2A)          # Pan assignment
+    note(bridge, 0, 0x50)          # Save: there are changes
+    note(bridge, 0, 0x51)          # Undo: there's something to undo
     note(bridge, 0, 0x00 + 6)      # Lead Vx record armed
-    note(bridge, 0, 0x18 + 6)      # Lead Vx selected
-    note(bridge, 0, 0x08 + 1)      # Snare solo
-    note(bridge, 1, 0x10 + 3)      # Pad muted
+    note(bridge, SELECTED[0] // 8, 0x18 + SELECTED[0] % 8)      # Lead Vx selected
+    for g in SOLOED:               # Snare
+        note(bridge, g // 8, 0x08 + g % 8)
+    for g in MUTED:                # Pad
+        note(bridge, g // 8, 0x10 + g % 8)
     for i, code in enumerate([ord("P"), ord("N")]):   # assignment display "PN"
         bridge.handle_midi([0xB0, 0x4B - i, code], 0)
 
@@ -583,9 +898,15 @@ async def main():
                         help="a track on every strip, as in a project with more tracks than strips")
     parser.add_argument("--pairing", action="store_true",
                         help="ask devices for a pairing code (paired devices are forgotten on exit)")
+    parser.add_argument("--multiple-tempos", action="store_true",
+                        help="a project with tempo changes, whose tempo can't be set")
     parser.add_argument("--eq", action="store_true",
                         help="start in the simulated Channel EQ of the selected track")
+    parser.add_argument("--reverb", type=float, metavar="SECONDS",
+                        help="add a plug-in that takes this long to open")
     args = parser.parse_args()
+    if args.reverb is not None:
+        INSERTS[2], INSERTS_ON[2], SLOW["delay"] = "SpacD", True, args.reverb
     if args.no_tracks:
         del TRACKS[:]
     if args.full:
@@ -598,7 +919,7 @@ async def main():
         store = os.path.join(tempfile.mkdtemp(prefix="legacy-remote-demo-"), "devices.json")
         pairing = Pairing(store, log=print)
     bridge = Bridge(os.path.join(ROOT, "web"), NoMidi, log=lambda *a: None, extenders=EXTENDERS,
-                    pairing=pairing)
+                    pairing=pairing, logic_menu=DemoMenu(args.multiple_tempos))
     await bridge.start("0.0.0.0", args.port)
     setup(bridge)
     BRIDGE.append(bridge)

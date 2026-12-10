@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import errno
 import os
 import re
 import signal
@@ -104,6 +105,7 @@ def main(argv=None):
                         help="unpair all devices (they need the code again), then start")
     parser.add_argument("--allow-any-address", action="store_true",
                         help="also accept devices outside your local network (e.g. over a VPN)")
+    parser.add_argument("--app", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if not 0 <= args.extenders <= MAX_EXTENDERS:
         parser.error("--extenders must be between 0 and %d" % MAX_EXTENDERS)
@@ -133,6 +135,12 @@ def main(argv=None):
             name = args.name if index == 0 else "%s XT %d" % (args.name, index)
             return VirtualPort(name, on_message)
 
+    link = None
+    if args.app:
+        from .app_link import AppLink
+        link = AppLink()
+    log = link.log if link else print
+
     menu = None
     if sys.platform == "darwin" and not args.no_midi:
         from .logic_menu import LogicMenu
@@ -140,17 +148,24 @@ def main(argv=None):
     from .pairing import Pairing, format_code
     pairing = None
     if not args.no_auth or args.forget_devices:
-        pairing = Pairing()
+        pairing = Pairing(log=log)
     if args.forget_devices:
         count = pairing.forget_all()
-        print("Forgot %d paired device%s." % (count, "" if count == 1 else "s"))
+        log("Forgot %d paired device%s." % (count, "" if count == 1 else "s"))
     if args.no_auth:
         pairing = None
     bridge = Bridge(args.web, factory, debug=args.debug, extenders=args.extenders,
-                    logic_menu=menu, pairing=pairing, allow_any_address=args.allow_any_address)
+                    logic_menu=menu, pairing=pairing, allow_any_address=args.allow_any_address,
+                    log=log, on_no_permission=(lambda: link.emit("permission")) if link else None)
+    if link:
+        bridge.allow_menu(False)         # until the app says macOS allows it
 
     async def run():
         server = await bridge.start(args.host, args.port)
+        if link:
+            async with server:
+                await link.run(bridge, pairing, args.port,
+                               lambda: _lan_addresses(args.allow_any_address))
         print("Legacy Remote %s" % __version__)
         names = ", ".join(u.port.name for u in bridge.units)
         print("MIDI ports: %s (%d strips)" % (names, 8 * len(bridge.units)))
@@ -173,9 +188,13 @@ def main(argv=None):
     try:
         asyncio.run(run())
     except KeyboardInterrupt:
-        print("\nStopped.")
+        if not link:
+            print("\nStopped.")
     except OSError as exc:
-        print("Could not start: %s" % exc)
+        if link:
+            link.emit("error", text=str(exc), in_use=exc.errno == errno.EADDRINUSE)
+        else:
+            print("Could not start: %s" % exc)
         return 1
     finally:
         bridge.close()
