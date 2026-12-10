@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 tmp=$(mktemp -d)
 cat > "$tmp/page.html" <<HTML
-<!DOCTYPE html><html><body style="margin:0;background:#0d1117">
+<!DOCTYPE html><html><body style="margin:0;background:#474747">
 <img src="file://$PWD/tools/icon.svg" width="180" height="180" style="display:block">
 </body></html>
 HTML

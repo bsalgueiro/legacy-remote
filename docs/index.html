@@ -81,7 +81,7 @@
     display: inline-block; padding: 10px; background: #23262b;
     border: 1px solid #3a3e44; border-radius: 30px; vertical-align: top;
   }
-  .phone img { display: block; height: auto; border-radius: 20px; }
+  .phone img { display: block; max-width: 100%; height: auto; border-radius: 20px; }
 
   /* features */
   .grid { display: -webkit-box; display: -webkit-flex; display: flex;
@@ -446,42 +446,30 @@
 
 <section id="features">
   <div class="wrap">
-    <h2>A real controller, in sync both ways</h2>
+    <h2>A real controller for Logic</h2>
     <p class="lede">
-      Logic sees Legacy Remote as a Mackie Control surface. Move a fader on the iPad and it
-      moves in Logic; change something in Logic and the iPad follows. Each track's sends and plug-ins are
-      there too, with the Channel EQ as a graph, and so is the project's tempo.
+      Faders, sends, plug-ins and the Channel EQ, on any screen you already have.
     </p>
     <div class="shots views">
       <figure>
         <div class="tablet"><img src="images/ipad-sends.png" width="1024" height="768" loading="lazy"
              alt="The Sends view: a knob for each send of the selected track, with where it goes and its level, and Add send"></div>
-        <figcaption><b>Sends.</b> All the sends of the selected track. Set their levels, pick the track they go to from a list, or add more.</figcaption>
+        <figcaption><b>Sends.</b> Send to tracks and busses from the app.</figcaption>
       </figure>
       <figure>
         <div class="tablet"><img src="images/ipad-plugins.png" width="1024" height="768" loading="lazy"
              alt="The Plug-ins view: the selected track's plug-ins as tiles with On/Off switches"></div>
-        <figcaption><b>Plug-ins.</b> The selected track's plug-ins as tiles. Switch one off, or tap it to open it.</figcaption>
+        <figcaption><b>Plug-ins.</b> Toggle or tap it to open it.</figcaption>
       </figure>
       <figure>
         <div class="tablet"><img src="images/ipad-plugin-settings.png" width="1024" height="768" loading="lazy"
              alt="A compressor's settings as tiles"></div>
-        <figcaption><b>Plug-in settings.</b> Drag a setting sideways to change it.</figcaption>
+        <figcaption><b>Plug-in settings.</b> Slide sideways to change values.</figcaption>
       </figure>
       <figure>
         <div class="tablet"><img src="images/ipad-eq.png" width="1024" height="768" loading="lazy"
              alt="The Channel EQ as a graph"></div>
-        <figcaption><b>Channel EQ.</b> Drag the points to shape the curve, like in Logic.</figcaption>
-      </figure>
-      <figure>
-        <div class="tablet"><img src="images/ipad-tempo.png" width="1024" height="768" loading="lazy"
-             alt="The tempo keypad: digits, plus and minus, Clear and Set"></div>
-        <figcaption><b>Tempo.</b> See the project's tempo. Tap it to nudge it with + and −, or type a new one.</figcaption>
-      </figure>
-      <figure>
-        <div class="tablet"><img src="images/phone-landscape.png" width="844" height="390" loading="lazy"
-             alt="Legacy Remote on a phone held sideways"></div>
-        <figcaption><b>On a phone too.</b> The same faders, knobs and buttons, held sideways.</figcaption>
+        <figcaption><b>Channel EQ.</b> Graph interface EQ like in Logic.</figcaption>
       </figure>
     </div>
     <div class="grid">
@@ -491,7 +479,7 @@
       </div></div>
       <div class="card"><div>
         <h3>Mute, solo, record</h3>
-        <p>Record arm, solo, mute and select on every strip, lit up to match Logic. One button clears every mute, another turns your solos off and back on.</p>
+        <p>Record arm, solo, mute and select on every strip, lit up to match Logic.</p>
       </div></div>
       <div class="card"><div>
         <h3>Transport</h3>
@@ -529,6 +517,10 @@
       <figure>
         <div class="phone"><img src="images/ipad-portrait.png" width="300" alt="Legacy Remote on an iPad held upright"></div>
         <figcaption>iPad, upright</figcaption>
+      </figure>
+      <figure>
+        <div class="phone"><img src="images/phone-landscape.png" width="480" alt="Legacy Remote on a phone held sideways"></div>
+        <figcaption>Phone, sideways</figcaption>
       </figure>
     </div>
     <table>
@@ -577,7 +569,7 @@
         <h3>Allow Low Latency Mode and the tempo <span class="muted">(optional)</span></h3>
         <p class="muted">These two use Logic's own controls, so macOS asks for your permission: click
         <b>Allow…</b> in the app's window. Everything else works without it.
-        <a href="guide#low-lat-and-the-tempo-need-your-permission">What it allows</a></p>
+        <a href="guide#low-latency-mode-and-the-tempo-need-your-permission">What it allows</a></p>
       </li>
     </ol>
     <div class="buttons" style="margin-left: -6px">

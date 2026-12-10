@@ -5,7 +5,7 @@
 <p>
   <img src="docs/images/ipad-sends.png" alt="The Sends view: a knob for each send of the selected track, with where it goes and its level" width="32%">
   <img src="docs/images/ipad-eq.png" alt="The Channel EQ as a graph" width="32%">
-  <img src="docs/images/ipad-tempo.png" alt="The tempo keypad" width="32%">
+  <img src="docs/images/ipad-plugins.png" alt="The Plug-ins view: the selected track's plug-ins as tiles" width="32%">
 </p>
 
 **Turn an old iPad, tablet or PC into a wireless controller for Logic Pro, right in its web browser. Nothing to install on the device.**
@@ -31,7 +31,7 @@ Old device (browser)  ⇄  Wi-Fi  ⇄  Bridge on your Mac  ⇄  virtual MIDI  �
 - **Mac app** (`macos/`): a window and a menu bar icon with the address and the pairing code. It runs the bridge.
 - **Bridge** (`bridge/`): the program that serves the control page to your devices and creates a virtual MIDI port.
 - **Web surface** (`web/`): a lightweight page that runs on old browsers. Add it to the Home Screen for a full-screen, app-like experience.
-- **Logic Pro** sees the bridge as a **Mackie Control** surface, so it works in both directions: faders, buttons and track names stay in sync.
+- **Logic Pro** sees the bridge as a **Mackie Control** surface.
 
 ## Planned for v1
 
@@ -76,7 +76,7 @@ The full step-by-step guide, with how to use every control and troubleshooting, 
 1. **[Download](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip) and unzip it**, move the **Legacy Remote** app to Applications and open it. Its window shows the address to open on your device.
    The first time, macOS blocks it because it isn't signed by Apple: click **Done**, then go to **System Settings → Privacy & Security**, click **Open Anyway** and confirm with **Open Anyway** ([details](docs/guide.md#if-macos-blocks-it)).
    If macOS asks whether to allow incoming connections, click **Allow**.
-   For Low Lat and the tempo, click **Allow…** in the window too: they use Logic's own controls, which needs your permission ([details](docs/guide.md#low-lat-and-the-tempo-need-your-permission)).
+   For Low Latency Mode and the tempo, click **Allow…** in the window too: they use Logic's own controls, which needs your permission ([details](docs/guide.md#low-latency-mode-and-the-tempo-need-your-permission)).
 2. **Connect Logic** (once): Logic usually detects the ports by itself: **Legacy Remote** as a Mackie Control
    and **Legacy Remote XT 1–7** as Mackie Control Extenders.
    If not: Logic Pro → Control Surfaces → Setup → New → Install → *Mackie Designs · Mackie Control* (and

@@ -56,7 +56,7 @@ VIEW_WAIT = 1.0           # seconds after Logic's first answer, to see which vie
 INPUTS_READ = 0.8         # ...and at most this long for the inputs to be there
 INPUTS_WAIT = 0.5         # ...and how long Logic gets for each step of it
 LOW_LATENCY_GRACE = 15.0 # seconds Logic gets to switch the mode after a tap
-MENU_HELP = ("Low Lat and tempo: macOS doesn't let the bridge use Logic's controls. In System "
+MENU_HELP = ("Low Latency Mode and tempo: macOS doesn't let the bridge use Logic's controls. In System "
              "Settings → Privacy & Security → Accessibility, allow the app running the bridge "
              "(usually Terminal), then try again.")
 
@@ -272,6 +272,13 @@ class Bridge(object):
         """The app knows whether macOS allows the menus, so the bridge needn't find out."""
         self.menu_allowed = allowed
         self._menu_warned = False
+        if not allowed:
+            # Nothing follows Logic's any more: don't leave the last ones on the pages.
+            self._expect = None
+            if self.low_latency:
+                self._queue({"t": "led", "u": 0, "name": "low_latency", "ch": None, "v": 0})
+            self.low_latency = None
+            self._show_tempo(None)
 
     async def _menu_call(self, fn):
         """Run a blocking LogicMenu call in a thread; None if it can't tell."""
@@ -286,10 +293,10 @@ class Bridge(object):
                     self.log(MENU_HELP)
             return None
         self._menu_warned = False
-        return state
+        return state if self.menu_allowed else None     # it may have been removed meanwhile
 
     def _set_low_latency(self, state):
-        if state is None or state == self.low_latency:
+        if state is None or state == self.low_latency or not self.menu_allowed:
             return
         self.low_latency = state
         self._queue({"t": "led", "u": 0, "name": "low_latency", "ch": None, "v": 1 if state else 0})

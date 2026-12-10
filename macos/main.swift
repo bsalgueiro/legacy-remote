@@ -94,6 +94,44 @@ final class BridgeProcess {
     }
 }
 
+// MARK: - Accessibility
+
+/// When the permission is removed, macOS can keep answering "allowed" to a process that had it,
+/// and then wouldn't prompt for it either. A new process gets the real answer, so the app runs
+/// itself with one of these arguments; macOS counts it as the same app.
+enum AccessibilityHelper: String {
+    case check = "--check-accessibility"
+    case ask = "--ask-accessibility"
+
+    /// In the new process: answer with the exit code.
+    static func runIfAsked() {
+        guard CommandLine.arguments.count == 2,
+              let request = AccessibilityHelper(rawValue: CommandLine.arguments[1]) else { return }
+        let allowed = request == .ask ? promptForAccessibility() : AXIsProcessTrusted()
+        exit(allowed ? 0 : 1)
+    }
+
+    /// In the app: `done` gets the answer on the main thread, or nil if there was none.
+    func run(_ done: @escaping (Bool?) -> Void) {
+        let process = Process()
+        process.executableURL = Bundle.main.executableURL
+        process.arguments = [rawValue]
+        process.terminationHandler = { process in
+            let answer: Bool? = process.terminationReason != .exit ? nil
+                : process.terminationStatus == 0 ? true : process.terminationStatus == 1 ? false : nil
+            DispatchQueue.main.async { done(answer) }
+        }
+        do { try process.run() } catch { done(nil) }
+    }
+}
+
+/// macOS shows its own prompt, with a button to System Settings.
+@discardableResult
+func promptForAccessibility() -> Bool {
+    let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+    return AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+}
+
 // MARK: - Light or dark
 
 enum Appearance: String, CaseIterable {
@@ -133,12 +171,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var statusItem: NSStatusItem!
     private var activity: NSObjectProtocol?
     private var trusted: Bool?
+    private var checkAfresh: Date?      // ask AccessibilityHelper, at least until then
+    private var checking = false
     private var status: [String: Any] = [:]
     private var failed = false
 
     private let stateLabel = NSTextField(labelWithString: "Starting…")
     private let addressStack = NSStackView()
     private let codeLabel = NSTextField(labelWithString: "–")
+    private lazy var codeWidth = codeLabel.widthAnchor.constraint(equalToConstant: 0)
     private let codeButton = NSButton(title: "", target: nil, action: nil)
     private let newCodeButton = NSButton(title: "New Code…", target: nil, action: nil)
     private var codeHidden = UserDefaults.standard.bool(forKey: "hidePairingCode")
@@ -146,6 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let devicesLabel = NSTextField(labelWithString: "")
     private let permissionLabel = NSTextField(wrappingLabelWithString: "")
     private let permissionButton = NSButton(title: "Allow…", target: nil, action: nil)
+    private let removeButton = NSButton(title: "Remove in Settings…", target: nil, action: nil)
     private let appearanceMenu = NSMenu(title: "Appearance")
     private let menuState = NSMenuItem(title: "Starting…", action: nil, keyEquivalent: "")
     private let menuCode = NSMenuItem(title: "", action: nil, keyEquivalent: "")
@@ -266,8 +308,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// The code, or dots when hidden (for screen sharing, or a screen others can see).
     private func showCode() {
         let code = status["code"] as? String
-        let shown = codeHidden ? code.map { String($0.map { $0.isNumber ? "•" : $0 }) } : code
-        codeLabel.stringValue = shown ?? (status.isEmpty ? "–" : "Off")
+        let dots = code.map { String($0.map { $0.isNumber ? "•" : $0 }) }
+        // As wide as the wider of the two, so that hiding the code doesn't move the buttons.
+        codeWidth.constant = [code, dots].compactMap { $0 }.map { text -> CGFloat in
+            codeLabel.stringValue = text
+            return ceil(codeLabel.intrinsicContentSize.width)
+        }.max() ?? 0
+        codeWidth.isActive = code != nil
+        codeLabel.stringValue = (codeHidden ? dots : code) ?? (status.isEmpty ? "–" : "Off")
         codeLabel.isSelectable = !codeHidden
         codeButton.isHidden = code == nil
         newCodeButton.isHidden = code == nil
@@ -299,24 +347,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // MARK: Permission
 
     private func checkPermission() {
-        let now = AXIsProcessTrusted()
+        guard let until = checkAfresh else {
+            permissionIs(AXIsProcessTrusted())
+            return
+        }
+        guard !checking else { return }
+        checking = true
+        AccessibilityHelper.check.run { [weak self] allowed in
+            guard let self = self else { return }
+            self.checking = false
+            guard let allowed = allowed else { return }
+            self.permissionIs(allowed)
+            // Once macOS tells the app the same, there's no need for the helper.
+            if Date() > until && allowed == AXIsProcessTrusted() { self.checkAfresh = nil }
+        }
+    }
+
+    private func permissionIs(_ now: Bool) {
         guard now != trusted else { return }
         trusted = now
         bridge.send(["cmd": "accessibility", "allowed": now])
-        permissionLabel.stringValue = now ? "Low Lat and tempo: allowed"
-            : "Low Lat and tempo: need your permission. Everything else works without it."
-        permissionButton.isHidden = now
+        showPermission(now)
+    }
+
+    private func showPermission(_ allowed: Bool) {
+        permissionLabel.stringValue = allowed ? "Low Latency Mode and tempo: allowed"
+            : "Low Latency Mode and tempo: need your permission. Everything else works without it."
+        permissionButton.isHidden = allowed
+        removeButton.isHidden = !allowed
         fitWindow()
     }
 
     @objc private func askPermission() {
-        if AXIsProcessTrusted() {        // allowed a moment ago: the bridge only has to know
-            bridge.send(["cmd": "accessibility", "allowed": true])
+        guard AXIsProcessTrusted() else {
+            promptForAccessibility()
             return
         }
-        // macOS shows its own prompt, with a button to System Settings.
-        let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+        // Allowed a moment ago, and the bridge only has to know; or removed, and macOS didn't say.
+        AccessibilityHelper.ask.run { [weak self] allowed in
+            guard let self = self, let allowed = allowed else { return }
+            if allowed {
+                self.bridge.send(["cmd": "accessibility", "allowed": true])
+            } else {
+                self.checkAfresh = Date()
+                self.permissionIs(false)
+            }
+        }
+    }
+
+    /// Only the user can turn the permission off, in System Settings. The timer sees it.
+    @objc private func openPermissionSettings() {
+        checkAfresh = Date().addingTimeInterval(600)
+        NSWorkspace.shared.open(URL(string:
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 
     // MARK: Actions
@@ -420,7 +503,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         permissionButton.target = self
         permissionButton.action = #selector(askPermission)
         permissionButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-        let permission = NSStackView(views: [permissionLabel, permissionButton])
+        removeButton.target = self
+        removeButton.action = #selector(openPermissionSettings)
+        removeButton.isBordered = false          // a link
+        removeButton.attributedTitle = NSAttributedString(string: removeButton.title, attributes: [
+            .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.linkColor])
+        removeButton.toolTip = "Opens System Settings → Privacy & Security → Accessibility, where you can turn Legacy Remote off"
+        removeButton.isHidden = true
+        let permission = NSStackView(views: [permissionLabel, permissionButton, removeButton])
         permission.spacing = 12
 
         let line = NSBox()
@@ -521,9 +611,7 @@ extension AppDelegate {
         buildWindow()
         handle(["event": "status", "code": "482 913", "paired": 2, "connected": 1,
                 "addresses": ["http://Your-Mac.local:8765", "http://192.168.1.20:8765"]])
-        permissionLabel.stringValue = "Low Lat and tempo: allowed"
-        permissionButton.isHidden = true
-        fitWindow()
+        showPermission(true)
         let view = window.contentView!
         let size = view.bounds.size
         let image = NSBitmapImageRep(
@@ -539,6 +627,7 @@ extension AppDelegate {
 }
 #endif
 
+AccessibilityHelper.runIfAsked()
 signal(SIGPIPE, SIG_IGN)        // writing to a bridge that just stopped must not end the app
 let app = NSApplication.shared
 let delegate = AppDelegate()

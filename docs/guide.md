@@ -80,8 +80,9 @@ menu bar. To stop it, choose **Quit Legacy Remote** there or press **Cmd+Q**.
 - **The eye** beside the code hides it, for when others can see your screen.
 - **New Code…** makes a new pairing code and disconnects every paired device. They all need the new
   code to come back, so use it if someone has access who shouldn't.
-- **Low Lat and tempo** says whether macOS lets the app use those two
-  ([why it asks](#low-lat-and-the-tempo-need-your-permission)). Everything else works without it.
+- **Low Latency Mode and tempo** says whether macOS lets the app use those two
+  ([why it asks](#low-latency-mode-and-the-tempo-need-your-permission)). Everything else works without
+  it. **Allow…** gives the permission, and **Remove in Settings…** opens the place to take it back.
 - **Edit → Appearance** switches between light, dark and the same as your Mac.
 - **Window → Log** shows what the app is doing, useful if something goes wrong.
 
@@ -111,7 +112,7 @@ it. Double-click **`Start Legacy Remote.command`** in the **Legacy Remote** fold
 the first time in the same way. A Terminal window shows the same addresses and pairing code:
 
 ```
-Legacy Remote 0.2.0
+Legacy Remote 0.2.1
 MIDI ports: Legacy Remote, Legacy Remote XT 1, … Legacy Remote XT 7 (64 strips)
 
 Open one of these addresses on your iPad, tablet or PC:
@@ -204,7 +205,7 @@ for longer faders.
 | ● | Record |
 | Cycle | Cycle (loop) on or off |
 | Click | Metronome on or off |
-| Low Lat | Low Latency Monitoring Mode on or off ([needs your permission](#low-lat-and-the-tempo-need-your-permission)) |
+| Low Lat | Low Latency Monitoring Mode on or off ([needs your permission](#low-latency-mode-and-the-tempo-need-your-permission)) |
 
 Buttons light up to match Logic. A blinking button means Logic is waiting for something, for
 example record armed.
@@ -226,17 +227,24 @@ The green number beside the bar position is the project's tempo. Tap it to chang
 - While the Mac's screen is off or locked, the page keeps showing the last tempo. You may have to
   wake the Mac to change it.
 
-### Low Lat and the tempo need your permission
+<a name="low-lat-and-the-tempo-need-your-permission"></a>
+
+### Low Latency Mode and the tempo need your permission
 
 These two aren't part of Mackie Control, so Legacy Remote uses Logic's own menu and control bar, in
 the background. macOS has to allow that:
 
 1. In the app's window, click **Allow…** (or tap **Low Lat** on your device), then **Open System
    Settings** in the message macOS shows.
-2. Turn on **Legacy Remote** in the list. The app's window changes to *Low Lat and tempo: allowed*.
+2. Turn on **Legacy Remote** in the list. The app's window changes to *Low Latency Mode and
+   tempo: allowed*.
 
 This lets the app control other apps on your Mac. You can leave it off, and everything else still
 works. Both need Logic set to English.
+
+To take the permission back, click **Remove in Settings…** in the app's window and turn **Legacy
+Remote** off in the list. The tempo then disappears from your devices and **Low Lat** stops working,
+until you click **Allow…** again.
 
 With the [Terminal version](#without-the-app), the permission goes to **Terminal** instead: turn it on
 in **System Settings → Privacy & Security → Accessibility** (if it isn't in the list, add it with
@@ -473,8 +481,8 @@ Legacy Remote and open it again: when it starts, it asks Logic for the position 
 **"Legacy Remote is already running".** It's open twice, or the Terminal version is running too. Quit
 one of them: look for the icon in the menu bar, or a Terminal window.
 
-**There's no tempo on the page, or Low Lat does nothing.** Check that the app's window says *Low Lat
-and tempo: allowed* ([how](#low-lat-and-the-tempo-need-your-permission)), that Logic is in English,
+**There's no tempo on the page, or Low Lat does nothing.** Check that the app's window says *Low
+Latency Mode and tempo: allowed* ([how](#low-latency-mode-and-the-tempo-need-your-permission)), that Logic is in English,
 and that the tempo is showing in Logic's control bar.
 
 **The app keeps asking for the permission although Legacy Remote is on in the list.** The permission

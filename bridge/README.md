@@ -64,7 +64,7 @@ The messages between the page and the bridge are described in [docs/protocol.md]
 1. Set the version in `legacy_remote/__init__.py`.
 2. Run `tools/make_release.sh`: it builds the Mac app and `dist/Legacy-Remote.zip`, with only
    what's needed to run (the app, the `.command` version and the guide), in a **Legacy Remote** folder.
-   Sign every release with the same certificate, or people have to allow Low Lat and the tempo again
+   Sign every release with the same certificate, or people have to allow Low Latency Mode and the tempo again
    (see [macos/README.md](../macos/README.md)).
 3. Publish it: `gh release create v0.1.0 dist/Legacy-Remote.zip --title "Legacy Remote 0.1.0"`.
 

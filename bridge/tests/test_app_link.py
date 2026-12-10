@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import queue
@@ -133,6 +134,25 @@ class MenuPermissionTest(unittest.IsolatedAsyncioTestCase):
         await bridge._toggle_low_latency()
         await bridge._toggle_low_latency()
         self.assertEqual(len(asked), 2)      # and the menu (a bare object) was never touched
+
+    async def test_removing_the_permission_clears_what_the_pages_show(self):
+        bridge = Bridge(".", None, logic_menu=object(), on_no_permission=lambda: None)
+        bridge.loop = asyncio.get_running_loop()
+        sent = []
+        bridge._queue = sent.append
+        bridge._set_low_latency(True)
+        bridge._show_tempo(120)
+        del sent[:]
+
+        def removed_while_reading():
+            bridge.loop.call_soon_threadsafe(bridge.allow_menu, False)
+            return 121
+        reading = asyncio.ensure_future(bridge._menu_call(removed_while_reading))
+        self.assertIsNone(await reading)
+        self.assertEqual(sent, [{"t": "led", "u": 0, "name": "low_latency", "ch": None, "v": 0},
+                                {"t": "tempo", "v": None}])
+        bridge._set_low_latency(True)           # a late answer doesn't bring it back
+        self.assertEqual((bridge.low_latency, bridge.tempo, len(sent)), (None, None, 2))
 
 
 if __name__ == "__main__":
