@@ -3,12 +3,14 @@
 import argparse
 import asyncio
 import os
+import re
 import signal
 import socket
 import subprocess
 import sys
 
 from . import __version__
+from .pairing import is_local_address
 
 DEFAULT_PORT = 8765
 DEFAULT_EXTENDERS = 7    # 64 strips
@@ -29,7 +31,42 @@ class NullPort(object):
         pass
 
 
-def _lan_addresses():
+def _interface_addresses(ifconfig):
+    """The Mac's own addresses on the local network, from ifconfig's output.
+
+    Leaves out loopback, VPN tunnels (point-to-point) and public addresses: devices on the
+    Wi-Fi can't use those. Wi-Fi and Ethernet (en0, en1...) win over virtual networks, such as
+    a virtual machine's, and those over self-assigned addresses (169.254...).
+    """
+    found = []
+    name, usable = "", False
+    for line in ifconfig.splitlines():
+        header = re.match(r"(\S+): flags=\w+<([^>]*)>", line)
+        if header:
+            name, flags = header.group(1), header.group(2).split(",")
+            usable = "UP" in flags and "LOOPBACK" not in flags and "POINTOPOINT" not in flags
+            continue
+        inet = re.match(r"\s+inet (\d+\.\d+\.\d+\.\d+)", line)
+        if inet and usable and is_local_address(inet.group(1)):
+            address = inet.group(1)
+            rank = 2 if address.startswith("169.254.") else 0 if re.match(r"en\d+$", name) else 1
+            found.append((rank, address))
+    best = min([rank for rank, _ in found] or [0])
+    return [address for rank, address in found if rank == best]
+
+
+def _routed_address():
+    """The address the system would use to reach a local network, or None."""
+    try:
+        # Connecting a UDP socket sends nothing; it only picks the outgoing interface.
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))
+            return s.getsockname()[0]
+    except OSError:
+        return None
+
+
+def _lan_addresses(allow_any=False):
     names = []
     try:
         local = subprocess.check_output(["scutil", "--get", "LocalHostName"],
@@ -39,14 +76,15 @@ def _lan_addresses():
     except (OSError, subprocess.CalledProcessError):
         pass
     try:
-        # Connecting a UDP socket sends nothing; it only picks the outgoing interface.
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("10.255.255.255", 1))
-        names.append(s.getsockname()[0])
-        s.close()
-    except OSError:
-        pass
-    return names
+        addresses = _interface_addresses(subprocess.check_output(
+            ["/sbin/ifconfig"], stderr=subprocess.DEVNULL).decode("utf-8", "replace"))
+    except (OSError, subprocess.CalledProcessError):
+        addresses = []
+    if not addresses:
+        routed = _routed_address()
+        if routed and (allow_any or is_local_address(routed)):
+            addresses = [routed]
+    return names + addresses
 
 
 def main(argv=None):
@@ -118,7 +156,7 @@ def main(argv=None):
         print("MIDI ports: %s (%d strips)" % (names, 8 * len(bridge.units)))
         print("")
         print("Open one of these addresses on your iPad, tablet or PC:")
-        for name in _lan_addresses():
+        for name in _lan_addresses(args.allow_any_address):
             print("    http://%s:%d" % (name, args.port))
         print("")
         if pairing:
