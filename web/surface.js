@@ -120,6 +120,7 @@
 
   var state = {
     bridge: false,
+    paused: false,
     logic: false,
     latency: null,
     units: 0,
@@ -302,6 +303,21 @@
       h.end();
     }
   }, false);
+
+  // Let go of everything at once, as if the fingers were lifted.
+  function endTouches() {
+    var held = activeTouches, mouse = mouseHandler;
+    activeTouches = {};
+    mouseHandler = null;
+    for (var id in held) {
+      if (held.hasOwnProperty(id)) {
+        held[id].end();
+      }
+    }
+    if (mouse) {
+      mouse.end();
+    }
+  }
 
   // ---------- sending ----------
 
@@ -884,6 +900,9 @@
     var cls = '', text;
     if (!state.bridge) {
       text = 'Connecting to bridge…';
+    } else if (state.paused) {
+      cls = 'bridge';
+      text = 'Paused';
     } else if (!state.logic) {
       cls = 'bridge';
       text = 'Waiting for Logic';
@@ -893,6 +912,7 @@
     }
     ui.status.className = cls;
     setText(ui.statusText, text);
+    ui.paused.style.display = state.bridge && state.paused ? 'block' : 'none';
     if (ui.emptyHint) {
       updateEmpty();
     }
@@ -1038,8 +1058,19 @@
     }
   }
 
+  // Paused on the Mac: the page still follows Logic, under a shade that takes every
+  // touch. (The bridge ignores the page meanwhile; this only shows it.)
+  function setPaused(on) {
+    if (on && !state.paused) {
+      endTouches();
+    }
+    state.paused = !!on;
+    renderStatus();
+  }
+
   function applyState(ev) {
     setTheme(ev.theme);
+    setPaused(ev.paused);
     var units = ev.units || [];
     if (units.length !== state.units) {
       buildStrips(units.length);
@@ -1173,6 +1204,9 @@
         break;
       case 'theme':
         setTheme(ev.v);
+        break;
+      case 'paused':
+        setPaused(ev.v);
         break;
       case 'tempo':
         tempo.set(ev.v);
@@ -1687,6 +1721,13 @@
       el: el, place: place, setText: setText, tap: tap
     });
     pluginView.setEq(ui.eq);
+    ui.paused = el('div', 'paused', document.body);
+    var pausedBox = el('div', 'paused-box', ui.paused);
+    setText(el('b', null, pausedBox), 'Paused on the Mac');
+    setText(el('div', null, pausedBox), 'The controls work again once Legacy Remote resumes the devices there.');
+    bindPointer(ui.paused, function () {
+      return { start: function () {}, move: function () {}, end: function () {} };
+    });
     bindPan(ui.panZone);
     bindPan(ui.namesZone);
     buildStrips(1);   // until the bridge says how many units there are

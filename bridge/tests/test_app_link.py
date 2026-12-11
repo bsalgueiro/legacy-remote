@@ -27,12 +27,12 @@ def free_port():
 class AppModeTest(unittest.TestCase):
     """Runs the bridge as the Mac app does, with a home folder of its own."""
 
-    def start(self, port):
+    def start(self, port, *options):
         home = tempfile.TemporaryDirectory()
         self.addCleanup(home.cleanup)
         process = subprocess.Popen(
             [sys.executable, "-m", "legacy_remote", "--app", "--no-midi", "--host", "127.0.0.1",
-             "--port", str(port)], cwd=BRIDGE, env=dict(os.environ, HOME=home.name),
+             "--port", str(port)] + list(options), cwd=BRIDGE, env=dict(os.environ, HOME=home.name),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         self.addCleanup(process.stdout.close)
         self.addCleanup(process.wait)
@@ -90,6 +90,16 @@ class AppModeTest(unittest.TestCase):
             event = events.get(timeout=5)
             if event["event"] == "status" and wanted(event):
                 return event
+
+    def test_the_app_pauses_the_devices(self):
+        process, events = self.start(free_port(), "--paused")    # as it was when the app closed
+        status = events.get(timeout=10)
+        self.assertIs(status["paused"], True)
+        for on in ("false", "true", "false"):
+            process.stdin.write('{"cmd": "pause", "on": %s}\n' % on)
+            process.stdin.flush()
+            after = self.wait_for(events, lambda e: e["paused"] is (on == "true"))
+            self.assertEqual(after["code"], status["code"])      # nothing to pair again
 
     def test_new_code_kicks_out_paired_devices(self):
         port = free_port()

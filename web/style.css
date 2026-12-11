@@ -54,6 +54,7 @@ html.dark, .dark body { background: #262626; }
 .dark .send-bus { background: #373737; }
 .dark .tempo-panel, .dark .tempo-notice { background: #1e1e1e; border-color: #4f4f4f; }
 .dark .empty-hint { background: rgba(30, 30, 30, 0.96); }
+.dark .paused-box { background: #1e1e1e; border-color: #4f4f4f; }
 .dark .pair { background: #1e1e1e; }
 
 .bar {
@@ -520,6 +521,34 @@ html.dark, .dark body { background: #262626; }
 @media (max-width: 500px) {
   .ports-warning { left: 8px; right: 8px; width: auto; margin-left: 0; }
 }
+
+/* over everything while the Mac has the devices paused (setPaused in surface.js) */
+.paused {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 95;
+  background: rgba(0, 0, 0, 0.5);
+}
+.paused-box {
+  position: absolute;
+  left: 50%;
+  top: 35%;
+  width: 250px;
+  margin-left: -141px;
+  padding: 18px 15px;
+  background: #2d2d2d;
+  border: 1px solid #4a4a4a;
+  border-radius: 8px;
+  color: #d0d0d0;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+}
+.paused-box b { display: block; margin-bottom: 6px; color: #f0f0f0; font-size: 18px; }
 
 .pair {
   display: none;

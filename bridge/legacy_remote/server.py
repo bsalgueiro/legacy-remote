@@ -59,7 +59,7 @@ INPUTS_READ = 0.8         # ...and at most this long for the inputs to be there
 INPUTS_WAIT = 0.5         # ...and how long Logic gets for each step of it
 LOW_LATENCY_GRACE = 15.0 # seconds Logic gets to switch the mode after a tap
 THEMES = ("grey", "dark")    # the first is the default
-MENU_HELP = ("Low Latency Mode and tempo: macOS doesn't let the bridge use Logic's controls. In System "
+MENU_HELP = ("Low Latency Mode and Tempo: macOS doesn't let the bridge use Logic's controls. In System "
              "Settings → Privacy & Security → Accessibility, allow the app running the bridge "
              "(usually Terminal), then try again.")
 
@@ -156,6 +156,7 @@ class Bridge(object):
                  logic_menu=None, pairing=None, allow_any_address=False, on_no_permission=None):
         self.web_dir = os.path.realpath(web_dir)
         self.theme = THEMES[0]       # the pages' colors, see set_theme
+        self.paused = False          # True: the pages can't control Logic, see set_paused
         self.pairing = pairing
         self.allow_any_address = allow_any_address
         self._warned = {}
@@ -269,13 +270,26 @@ class Bridge(object):
             units[0]["leds"]["low_latency"] = 1
         units[0]["leds"].update(self._all_lit)
         return {"t": "state", "logic": main["logic"], "tc": main["tc"], "assign": main["assign"],
-                "tempo": self.tempo, "inputs": self.inputs, "names": self._names, "units": units, "theme": self.theme, "version": __version__}
+                "tempo": self.tempo, "inputs": self.inputs, "names": self._names, "units": units, "theme": self.theme,
+                "paused": self.paused, "version": __version__}
 
     def set_theme(self, name):
         """The colors of every page, one of THEMES (web/style.css has them)."""
         if name in THEMES and name != self.theme:
             self.theme = name
             self._queue({"t": "theme", "v": name})
+
+    def set_paused(self, paused):
+        """While paused, the pages stay connected and follow Logic, but nothing they send reaches it."""
+        if paused == self.paused:
+            return
+        self.paused = paused
+        if paused:
+            for client in self.clients:
+                self._release(client)
+        self.log("Devices paused: they can't control Logic." if paused else
+                 "Devices resumed: they can control Logic again.")
+        self._queue({"t": "paused", "v": paused})
 
     # ----- Low Latency Monitoring Mode and tempo (through Logic's own controls) -----
 
@@ -742,14 +756,17 @@ class Bridge(object):
         if client not in self.clients:
             return
         self.clients.discard(client)
-        # Release anything the page was holding (fader touch, shift...) so Logic isn't stuck.
+        self._release(client)
+        self.log("Device disconnected: %s (%d connected)" % (client.address, len(self.clients)))
+
+    def _release(self, client):
+        """Let go of anything the page was holding (fader touch, shift...) so Logic isn't stuck."""
         for unit, status, note in client.held:
             try:
                 self.units[unit].port.send([[status, note, 0]])
             except Exception as exc:
                 self._warn("release", "Could not release a held control: %r" % exc)
         client.held.clear()
-        self.log("Device disconnected: %s (%d connected)" % (client.address, len(self.clients)))
 
     def disconnect_all(self):
         """Close every page; only devices that are still paired can come back."""
@@ -984,6 +1001,8 @@ class Bridge(object):
             # Errors reported by the page: old browsers have no console we can see.
             if client.allow_log():
                 self.log("Page %s reports: %s" % (client.address, str(event.get("msg"))[:500]))
+            return
+        if self.paused:
             return
         if kind == "btn" and event.get("name") == "low_latency":
             if event.get("down") and self.menu:

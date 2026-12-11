@@ -131,6 +131,7 @@ def main(argv=None):
                         help="unpair all devices (they need the code again), then start")
     parser.add_argument("--allow-any-address", action="store_true",
                         help="also accept devices outside your local network (e.g. over a VPN)")
+    parser.add_argument("--paused", action="store_true", help=argparse.SUPPRESS)    # for the Mac app
     parser.add_argument("--theme", choices=THEMES, default=THEMES[0],
                         help="theme of the surface on every device (default %s)" % THEMES[0])
     parser.add_argument("--app", action="store_true", help=argparse.SUPPRESS)
@@ -184,6 +185,7 @@ def main(argv=None):
                     logic_menu=menu, pairing=pairing, allow_any_address=args.allow_any_address,
                     log=log, on_no_permission=(lambda: link.emit("permission")) if link else None)
     bridge.set_theme(args.theme)
+    bridge.paused = args.paused and args.app     # in Terminal nothing could resume it
     if link:
         bridge.allow_menu(False)         # until the app says macOS allows it
 

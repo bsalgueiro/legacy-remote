@@ -68,6 +68,52 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         await self.server.wait_closed()
         self.bridge.close()
 
+    async def test_paused_devices_cant_control_logic(self):
+        async def next_of(page, kind):
+            while True:
+                for event in await asyncio.wait_for(page.receive(), 2):
+                    if event["t"] == kind:
+                        return event
+
+        async def settle(page):
+            page.send({"t": "ping", "id": 1})       # still answered: the page stays connected
+            await next_of(page, "pong")
+
+        page = FakePage()
+        await page.connect(self.port)
+        self.assertIs((await page.receive())[0]["paused"], False)
+        sent = self.bridge.port.sent
+        page.send({"t": "touch", "ch": 0, "down": True})
+        await settle(page)
+        sent.clear()
+        self.bridge.set_paused(True)
+        self.assertEqual(sent, [[0x90, 0x68, 0]])           # the fader isn't held any more
+        self.assertIs((await next_of(page, "paused"))["v"], True)
+        sent.clear()
+        self.bridge.menu = object()                         # used: an error, not only a message
+        for event in ({"t": "fader", "ch": 0, "v": 9000}, {"t": "touch", "ch": 1, "down": True},
+                      {"t": "btn", "name": "play", "down": True}, {"t": "vpot", "ch": 0, "d": 1},
+                      {"t": "btn", "name": "low_latency", "down": True}, {"t": "tempo", "v": 100},
+                      {"t": "btn", "name": "unmute_all", "down": True}, {"t": "jog", "d": 1},
+                      {"t": "btn", "name": "solo_any", "down": True}):
+            page.send(event)
+        await settle(page)
+        await asyncio.sleep(0.3)
+        self.assertEqual(sent, [])
+        self.assertIsNone(self.bridge._tempo_wanted)
+        self.bridge.handle_midi([0x90, 0x5E, 0x7F])         # Logic plays: the page still shows it
+        self.assertEqual((await next_of(page, "led"))["name"], "play")
+        late = FakePage()
+        await late.connect(self.port)
+        self.assertIs((await late.receive())[0]["paused"], True)
+        late.close()
+        self.bridge.set_paused(False)
+        self.assertIs((await next_of(page, "paused"))["v"], False)
+        page.send({"t": "btn", "name": "play", "down": True})
+        await settle(page)
+        self.assertEqual(sent, [[0x90, 0x5E, 0x7F]])
+        page.close()
+
     async def test_page_and_logic_round_trip(self):
         page = FakePage()
         await page.connect(self.port)

@@ -285,6 +285,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var failed = false
 
     private let stateLabel = NSTextField(labelWithString: "Starting…")
+    private let pauseButton = NSButton(title: "Pause Devices", target: nil, action: nil)
+    private var pauseItems: [NSMenuItem] = []
     private let addressStack = NSStackView()
     private let codeLabel = NSTextField(labelWithString: "–")
     private lazy var codeWidth = codeLabel.widthAnchor.constraint(equalToConstant: 0)
@@ -354,7 +356,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // "open 'Legacy Remote.app' --args --extenders 15" works as on the command line.
         let extra = Array(CommandLine.arguments.dropFirst()).filter { !$0.hasPrefix("-psn") }
         do {
-            try bridge.start(python: python, arguments: ["--theme", DeviceColors.saved.rawValue] + extra)
+            try bridge.start(python: python, arguments: ["--theme", DeviceColors.saved.rawValue]
+                + (UserDefaults.standard.bool(forKey: "devicesPaused") ? ["--paused"] : []) + extra)
         } catch {
             fail("The bridge couldn't start", error.localizedDescription)
         }
@@ -401,10 +404,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let connected = status["connected"] as? Int ?? 0
         let paired = status["paired"] as? Int ?? 0
         let code = status["code"] as? String
-        let state = connected == 0 ? "Running, no device connected"
+        let paused = status["paused"] as? Bool ?? false
+        let devices = connected == 0 ? "no device connected"
             : connected == 1 ? "1 device connected" : "\(connected) devices connected"
+        let state = paused ? "Paused, " + devices : connected == 0 ? "Running, " + devices : devices
         stateLabel.stringValue = state
-        stateLabel.textColor = connected > 0 ? .systemGreen : .secondaryLabelColor
+        stateLabel.textColor = paused ? .systemOrange : connected > 0 ? .systemGreen : .secondaryLabelColor
+        showPause(paused)
         menuState.title = state
         codeNote.stringValue = code == nil ? "Any device on your network can use the surface."
             : "Only needed the first time on each device."
@@ -413,6 +419,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         showAddresses()
         showQRCode()
         fitWindow()
+    }
+
+    private func showPause(_ paused: Bool) {
+        let action = paused ? "Resume Devices" : "Pause Devices"
+        pauseButton.title = action
+        pauseButton.image = NSImage(systemSymbolName: paused ? "play.fill" : "pause.fill",
+                                    accessibilityDescription: nil)
+        pauseButton.toolTip = paused ? "Let the devices control Logic again"
+            : "Keep the devices from controlling Logic until you resume them. They stay paired."
+        pauseButton.isEnabled = !status.isEmpty
+        pauseItems.forEach { $0.title = action }
+        statusItem?.button?.appearsDisabled = paused
+    }
+
+    /// Remembered, so that paused devices stay paused when the app opens again.
+    @objc private func togglePause() {
+        guard !status.isEmpty else { return }
+        let pause = !(status["paused"] as? Bool ?? false)
+        UserDefaults.standard.set(pause, forKey: "devicesPaused")
+        bridge.send(["cmd": "pause", "on": pause])
     }
 
     /// The addresses, or as many dots when hidden, so that the window keeps its size.
@@ -523,8 +549,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func showPermission(_ allowed: Bool) {
-        permissionLabel.stringValue = allowed ? "Low Latency Mode and tempo: allowed"
-            : "Low Latency Mode and tempo: need your permission. Everything else works without it."
+        permissionLabel.stringValue = allowed ? "Low Latency Mode and Tempo: Allowed"
+            : "Low Latency Mode and Tempo: Need your permission. Everything else works without it."
         permissionButton.isHidden = allowed
         removeButton.isHidden = !allowed
         fitWindow()
@@ -696,7 +722,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         titles.orientation = .vertical
         titles.alignment = .leading
         titles.spacing = 2
-        let header = NSStackView(views: [icon, titles])
+        pauseButton.target = self
+        pauseButton.action = #selector(togglePause)
+        pauseButton.imagePosition = .imageLeading
+        showPause(false)
+        let space = NSView()
+        space.setContentHuggingPriority(.init(1), for: .horizontal)
+        let header = NSStackView(views: [icon, titles, space, pauseButton])
         header.spacing = 12
 
         addressStack.orientation = .vertical
@@ -817,6 +849,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.widthAnchor.constraint(greaterThanOrEqualToConstant: 400).isActive = true
         panel.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -48).isActive = true
+        header.widthAnchor.constraint(equalTo: panel.widthAnchor).isActive = true
 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 380),
                           styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
@@ -850,6 +883,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             holder.submenu = menu
             main.addItem(holder)
         }
+        pauseItems = (0..<2).map { _ in item("Pause Devices", #selector(togglePause), target: self) }
         automaticItem = item("Check Automatically", #selector(toggleAutomaticUpdates), target: self)
         automaticItem.state = Updates.automatic ? .on : .off
         add("Legacy Remote", [
@@ -857,6 +891,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             item("Check for Updates…", #selector(checkForUpdates), target: self),
             automaticItem,
             .separator(),
+            pauseItems[0],
             item("New Pairing Code…", #selector(newCode), target: self),
             .separator(),
             item("Hide Legacy Remote", #selector(NSApplication.hide(_:)), "h"),
@@ -888,7 +923,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         image?.isTemplate = true
         statusItem.button?.image = image
         let menu = NSMenu()
-        for entry in [menuState, menuCode, .separator(),
+        for entry in [menuState, menuCode, .separator(), pauseItems[1], .separator(),
                       item("Show Legacy Remote", #selector(showWindow), target: self),
                       item("Check for Updates…", #selector(checkForUpdates), target: self), .separator(),
                       item("Quit Legacy Remote", #selector(NSApplication.terminate(_:)))] {
