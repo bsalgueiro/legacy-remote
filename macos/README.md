@@ -1,6 +1,6 @@
 # Legacy Remote.app
 
-A small native app around the bridge: it shows the addresses and the pairing code, stays in the
+A small native app around the bridge: it shows a QR code, the addresses and the pairing code, can pause the devices, stays in the
 menu bar, and lets macOS give its permissions to Legacy Remote alone instead of Terminal.
 
 - `main.swift`: the whole app. It runs `python3 -m legacy_remote --app` from its Resources and

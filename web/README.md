@@ -6,7 +6,7 @@ The control page shown on the device, served by the bridge.
 |---|---|
 | `index.html` | Page shell and home-screen (web app) settings |
 | `style.css` | Look and feel |
-| `pair.js` | Pairing screen: asks a new device for the code shown in the app's window (or in Terminal) |
+| `pair.js` | Pairing screen: asks a new device for the code shown in the app's window (or in Terminal), or takes it from the scanned QR code (tested by `node tools/test_pair.js`) |
 | `connection.js` | WebSocket connection to the bridge, auto-reconnect, latency ping |
 | `surface.js` | Builds the strips and bars, handles touch/mouse, applies updates from Logic |
 | `display.js` | Reads Logic's displays: names and values without overlays, menus or messages, and which view Logic is in (tested by `node tools/test_display.js`) |

@@ -16,9 +16,9 @@ Apple's Logic Remote needs a current version of iPadOS, so older iPads (like the
 
 **[Download Legacy Remote for Mac](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip)** (ZIP, about 1.5 MB) · [all releases](https://github.com/bsalgueiro/legacy-remote/releases) · [setup guide](docs/guide.md)
 
-Unzip it, open the **Legacy Remote** app, and open the address it shows on your device.
+Unzip it, open the **Legacy Remote** app, and scan its QR code with your device, or type the address it shows.
 
-<img src="docs/images/mac-app.png" alt="The Legacy Remote app on the Mac: the addresses to open, the pairing code and the paired devices" width="400">
+<img src="docs/images/mac-app.png" alt="The Legacy Remote app on the Mac: a QR code to scan, and two addresses and the pairing code to type" width="600">
 
 > Status: early development. Working with Logic Pro on a range of tablets and phones, Android included.
 
@@ -28,7 +28,7 @@ Unzip it, open the **Legacy Remote** app, and open the address it shows on your 
 Old device (browser)  ⇄  Wi-Fi  ⇄  Bridge on your Mac  ⇄  virtual MIDI  ⇄  Logic Pro
 ```
 
-- **Mac app** (`macos/`): a window and a menu bar icon with the address and the pairing code. It runs the bridge.
+- **Mac app** (`macos/`): a window and a menu bar icon, with a QR code to scan, or the address and the pairing code to type. It runs the bridge.
 - **Bridge** (`bridge/`): the program that serves the control page to your devices and creates a virtual MIDI port.
 - **Web surface** (`web/`): a lightweight page that runs on old browsers. Add it to the Home Screen for a full-screen, app-like experience.
 - **Logic Pro** sees the bridge as a **Mackie Control** surface.
@@ -47,6 +47,8 @@ Old device (browser)  ⇄  Wi-Fi  ⇄  Bridge on your Mac  ⇄  virtual MIDI  �
 - The project's tempo: tap it to change it with + and −, or type it
 - Several devices connected at once, kept in sync
 - Grey or Dark theme, chosen on the Mac for every device
+- Pair a device by scanning a QR code, or by typing a short code
+- Pause every device from the Mac, and resume them without pairing again
 
 ## Supported devices
 
@@ -60,7 +62,7 @@ It works from iOS 6, Android 4.4 and Internet Explorer 10 because those were the
 
 Tested on a range of tablets and phones, Android included. Tried it on your device? [Tell me how it went](https://github.com/bsalgueiro/legacy-remote/discussions/1).
 
-**Security:** each new device has to type a short pairing code, shown in the app's window, once. After that it stays paired. You can make a new code at any time, which disconnects every device. The bridge only accepts devices on your local network, and it refuses pages from other websites. It still uses plain HTTP, though: keep it on your own home or studio network, not on public Wi-Fi.
+**Security:** each new device has to scan the QR code or type the short pairing code in the app's window, once. After that it stays paired. You can make a new code at any time, which disconnects every device. The bridge only accepts devices on your local network, and it refuses pages from other websites. It still uses plain HTTP, though: keep it on your own home or studio network, not on public Wi-Fi.
 
 ## Requirements
 
@@ -74,7 +76,7 @@ Tested on a range of tablets and phones, Android included. Tried it on your devi
 The full step-by-step guide, with how to use every control and troubleshooting, is in
 **[docs/guide.md](docs/guide.md)**. The short version:
 
-1. **[Download](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip) and unzip it**, move the **Legacy Remote** app to Applications and open it. Its window shows the address to open on your device.
+1. **[Download](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip) and unzip it**, move the **Legacy Remote** app to Applications and open it. Its window shows a QR code, and the address to open on your device.
    The first time, macOS blocks it because it isn't signed by Apple: click **Done**, then go to **System Settings → Privacy & Security**, click **Open Anyway** and confirm with **Open Anyway** ([details](docs/guide.md#if-macos-blocks-it)).
    If macOS asks whether to allow incoming connections, click **Allow**.
    For Low Latency Mode and the tempo, click **Allow…** in the window too: they use Logic's own controls, which needs your permission ([details](docs/guide.md#low-latency-mode-and-the-tempo-need-your-permission)).
@@ -86,8 +88,8 @@ The full step-by-step guide, with how to use every control and troubleshooting, 
    Already using a hardware controller (X-Touch, Mackie, iCON…)? Give Legacy Remote its own row in that window, or it starts after the hardware's tracks ([details](docs/guide.md#using-it-alongside-another-controller)).
 
    Need more than 64 strips? Open the app with `--extenders` (up to 15 = 128 strips), see [the guide](docs/guide.md#more-than-64-tracks).
-3. **Open the address on your device**, type the **pairing code** from the app's window (once per device),
-   and add it to the Home Screen (Safari: Share → Add to Home Screen) so it opens full-screen like an app.
+3. **Scan the QR code** in the app's window with your device. If it can't scan, open the address and type
+   the **pairing code** (once per device). Then add it to the Home Screen (Safari: Share → Add to Home Screen) so it opens full-screen like an app.
 
 ## Not affiliated with Apple
 

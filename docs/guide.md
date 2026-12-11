@@ -64,11 +64,12 @@ git clone https://github.com/bsalgueiro/legacy-remote.git
    The first time, macOS blocks it, because it was downloaded from the internet and isn't
    signed by Apple. See [If macOS blocks it](#if-macos-blocks-it) just below. You only need to
    do this once for each version you download.
-2. Its window shows the addresses to open on your device, and the **pairing code**:
+2. Its window shows a **QR code** to scan with your device, and the addresses and the **pairing code**
+   to type if it can't scan:
 
-   <img src="images/mac-app.png" width="440" alt="The Legacy Remote window on the Mac: two addresses, the pairing code and the paired devices">
+   <img src="images/mac-app.png" width="600" alt="The Legacy Remote app on the Mac: a QR code to scan, and two addresses and the pairing code to type">
 
-   The code is new each time the app starts. A device only needs it the first time.
+   Both codes are new each time the app starts. A device only needs one the first time.
 3. If macOS asks whether to **allow incoming network connections** for Python, click **Allow**.
    Without this your devices can't reach the Mac.
 
@@ -77,11 +78,15 @@ menu bar. To stop it, choose **Quit Legacy Remote** there or press **Cmd+Q**.
 
 ### In the app's window
 
-- **The eye** beside the code hides it, for when others can see your screen.
-- **New Code…** makes a new pairing code and disconnects every paired device. They all need the new
+- **Pause Devices** keeps every device from controlling Logic until you click **Resume Devices**. They
+  stay paired and keep following Logic, under a "Paused on the Mac" message. It's also in the menu bar
+  icon's menu. If you quit while they're paused, they still are when you open the app again.
+- **The eye** in the middle hides the QR code, the addresses and the pairing code, for when others can
+  see your screen.
+- **New Code…** makes a new QR code and pairing code, and disconnects every paired device. They all need the new
   code to come back, so use it if someone has access who shouldn't.
 - **Theme on the devices** switches every device between **Grey** and **Dark** at once.
-- **Low Latency Mode and tempo** says whether macOS lets the app use those two
+- **Low Latency Mode and Tempo** says whether macOS lets the app use those two
   ([why it asks](#low-latency-mode-and-the-tempo-need-your-permission)). Everything else works without
   it. **Allow…** gives the permission, and **Remove in Settings…** opens the place to take it back.
 - **The version** is at the bottom. Once a day the app asks GitHub whether there's a newer one and, if
@@ -116,7 +121,7 @@ it. Double-click **`Start Legacy Remote.command`** in the **Legacy Remote** fold
 the first time in the same way. A Terminal window shows the same addresses and pairing code:
 
 ```
-Legacy Remote 0.3.1
+Legacy Remote 0.4.0
 MIDI ports: Legacy Remote, Legacy Remote XT 1, … Legacy Remote XT 7 (64 strips)
 
 Open one of these addresses on your iPad, tablet or PC:
@@ -158,16 +163,21 @@ You only do this once.
 ## 4. Open it on your device
 
 1. Connect the device to the same Wi-Fi as the Mac.
-2. Open the browser and type one of the addresses from the app's window, for example
+2. **Scan the QR code** in the app's window with the device's camera and open the link. That opens the
+   page and pairs the device, with nothing to type. It works with the Camera app on iOS 11 and later,
+   and with most recent Android cameras. Then go to step 5.
+3. **Can't scan it?** Open the browser and type one of the addresses from the app's window, for example
    `http://192.168.1.20:8765`. If the address ending in `.local` doesn't work (common on Android
    and older devices), use the one with numbers.
-3. The first time, the page asks you to **pair this device**: type the pairing code shown in the
+4. The first time, the page asks you to **pair this device**: type the pairing code shown in the
    app's window and tap **Pair**. The device remembers it, also after the app or the device
-   restarts. You only need the code again if you open a different address (the `.local` one
+   restarts. You only need a code again if you open a different address (the `.local` one
    instead of the numbers, say), use another browser, or unpair your devices.
-4. **Add it to the Home Screen** so it opens full-screen, like an app:
+5. **Add it to the Home Screen** so it opens full-screen, like an app:
    - **iPad / iPhone:** Share button → **Add to Home Screen**.
    - **Android (Chrome):** menu ⋮ → **Add to Home screen**.
+
+   On an iPad or iPhone it may ask for the pairing code once more, the first time you open it from there.
 
 The status light in the top-left corner tells you the connection state:
 
@@ -246,7 +256,7 @@ the background. macOS has to allow that:
 1. In the app's window, click **Allow…** (or tap **Low Lat** on your device), then **Open System
    Settings** in the message macOS shows.
 2. Turn on **Legacy Remote** in the list. The app's window changes to *Low Latency Mode and
-   tempo: allowed*.
+   Tempo: Allowed*.
 
 This lets the app control other apps on your Mac. You can leave it off, and everything else still
 works. Both need Logic set to English.
@@ -440,6 +450,18 @@ notice, and **Volume** for the usual volume and pan (it also turns Flip off). If
 controller, give Legacy Remote its own row in Logic's Control Surfaces Setup, see
 [Using it alongside another controller](#using-it-alongside-another-controller).
 
+**The page says "No project open in Logic".** Open a project on the Mac, and its tracks appear.
+
+**The page says "Paused on the Mac".** The devices are paused in the app. Click **Resume Devices** in
+its window, or in the menu bar icon's menu.
+
+**The camera doesn't recognise the QR code.** The device is probably too old to scan one: the Camera
+app on iPads and iPhones needs iOS 11. Type the address and the pairing code instead, see
+[Open it on your device](#4-open-it-on-your-device).
+
+**The QR code opens a page that doesn't load.** Try **The page doesn't load on the device** below. If
+the Mac has joined another network since, scan the code again: it holds the Mac's address.
+
 **macOS says it can't verify Legacy Remote, or offers to move it to the Bin.**
 Don't move it to the Bin. Allow it once in System Settings, see
 [If macOS blocks it](#if-macos-blocks-it).
@@ -454,7 +476,7 @@ Don't move it to the Bin. Allow it once in System Settings, see
 
 **The page asks for the pairing code again.** That's normal when you open the page with another
 address or another browser, after clearing the browser's data, or after **New Code…**. Type the code
-shown in the app's window right now (it changes each time the app starts).
+shown in the app's window right now, or scan the QR code again (they change each time the app starts).
 
 **"Too many wrong codes".** After a few wrong codes, a device has to wait a little before trying
 again. After many wrong codes Legacy Remote stops pairing new devices altogether, in case someone
@@ -492,7 +514,7 @@ Legacy Remote and open it again: when it starts, it asks Logic for the position 
 one of them: look for the icon in the menu bar, or a Terminal window.
 
 **There's no tempo on the page, or Low Lat does nothing.** Check that the app's window says *Low
-Latency Mode and tempo: allowed* ([how](#low-latency-mode-and-the-tempo-need-your-permission)), that Logic is in English,
+Latency Mode and Tempo: Allowed* ([how](#low-latency-mode-and-the-tempo-need-your-permission)), that Logic is in English,
 and that the tempo is showing in Logic's control bar.
 
 **The app keeps asking for the permission although Legacy Remote is on in the list.** The permission
@@ -508,7 +530,7 @@ choose **Never** while you work. Plug it into power for long sessions.
 ## Good to know
 
 - **Is it safe?** Legacy Remote sends nothing about you or your projects over the internet.
-  Only devices you've paired with the code from the app's window can control Logic. It only answers
+  Only devices you've paired with a code from the app's window can control Logic. It only answers
   devices on your local network, and it refuses web pages from other sites that try to reach it. To
   unpair every device, click **New Code…** in the app. The connection is plain HTTP, which old tablets need, so it isn't
   encrypted: use it on your home or studio network rather than public Wi-Fi, and quit the app

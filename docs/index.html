@@ -153,7 +153,7 @@
     font: 600 18px/38px Menlo, Monaco, Consolas, monospace;
   }
 
-  .mac-app { display: block; width: 400px; max-width: 100%; height: auto; margin: 0 0 0 -32px; }
+  .mac-app { display: block; width: 600px; max-width: 100%; height: auto; margin: 0 0 0 -32px; }
 
   table { border-collapse: collapse; margin: 24px 0; min-width: 320px; }
   th, td { text-align: left; padding: 10px 24px 10px 0; border-bottom: 1px solid #23262a; }
@@ -529,7 +529,7 @@
       </div></div>
       <div class="card"><div>
         <h3>A small Mac app</h3>
-        <p>Shows the address and the pairing code, switches your devices between a Grey and a Dark theme, then stays out of the way in the menu bar.</p>
+        <p>Shows a QR code to scan with your device, or an address and a code to type. It can pause every device, switch them between a Grey and a Dark theme, then stays out of the way in the menu bar.</p>
       </div></div>
     </div>
   </div>
@@ -582,8 +582,8 @@
         <p class="muted">The first time, macOS blocks it because it isn't signed by Apple. Click
         <b>Done</b>, then open System Settings → Privacy &amp; Security and click <b>Open Anyway</b>.
         <a href="guide#if-macos-blocks-it">How to allow it</a></p>
-        <img class="mac-app" src="images/mac-app.png" width="482" height="522" loading="lazy"
-             alt="The Legacy Remote app on the Mac: two addresses, the pairing code and the paired devices">
+        <img class="mac-app" src="images/mac-app.png" width="741" height="587" loading="lazy"
+             alt="The Legacy Remote app on the Mac: a QR code to scan, and two addresses and the pairing code to type">
       </li>
       <li>
         <h3>Open Logic Pro</h3>
@@ -593,10 +593,10 @@
         <a href="guide#using-it-alongside-another-controller">See how</a></p>
       </li>
       <li>
-        <h3>Open the address on your device</h3>
-        <p class="muted">The app's window shows an address like <code>http://192.168.1.20:8765</code>
-        and a pairing code. Open the address in the device's browser, type the code once, and add it
-        to the Home Screen.</p>
+        <h3>Scan the QR code with your device</h3>
+        <p class="muted">Point its camera at the code in the app's window and open the link. Older devices
+        often can't scan: open the address the window shows, like <code>http://192.168.1.20:8765</code>, in
+        their browser and type the pairing code once. Then add the page to the Home Screen.</p>
       </li>
       <li>
         <h3>Allow Low Latency Mode and the Tempo <span class="muted">(optional)</span></h3>
@@ -633,7 +633,7 @@
     <details>
       <summary>Is it safe to use?</summary>
       <p>Legacy Remote only works on your own network and sends nothing about you or your projects
-      over the internet. Each new device has to type a short pairing code from the app's window, once, before it can control
+      over the internet. Each new device has to scan the QR code or type the short pairing code from the app's window, once, before it can control
       Logic. The app ignores devices outside your local network and pages from other websites.
       The connection isn't encrypted, because old tablets can't handle that, so use it on your home
       or studio network rather than public Wi-Fi.</p>
