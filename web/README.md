@@ -62,8 +62,8 @@ The control page shown on the device, served by the bridge.
 ## Trying it without Logic
 
 `python3 tools/demo_logic.py` runs the bridge with a simulated Logic session (no MIDI), at
-http://localhost:8799. It doesn't ask for a pairing code unless you add `--pairing`, and
-`--full` puts a track on every strip. `python3 tools/screenshots.py` then retakes the
+http://localhost:8799. It doesn't ask for a pairing code unless you add `--pairing`, `--theme dark`
+starts it in Dark, and `--full` puts a track on every strip. `python3 tools/screenshots.py` then retakes the
 screenshots in `docs/images/` with headless Google Chrome, including the Sends, Plug-ins and EQ
 views and the tempo keypad (it taps the page first).
 

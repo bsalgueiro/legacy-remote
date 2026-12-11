@@ -46,6 +46,7 @@ Old device (browser)  ⇄  Wi-Fi  ⇄  Bridge on your Mac  ⇄  virtual MIDI  �
 - Timecode / bar display
 - The project's tempo: tap it to change it with + and −, or type it
 - Several devices connected at once, kept in sync
+- Grey or Dark theme, chosen on the Mac for every device
 
 ## Supported devices
 

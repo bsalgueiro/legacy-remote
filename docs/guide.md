@@ -80,10 +80,14 @@ menu bar. To stop it, choose **Quit Legacy Remote** there or press **Cmd+Q**.
 - **The eye** beside the code hides it, for when others can see your screen.
 - **New Code…** makes a new pairing code and disconnects every paired device. They all need the new
   code to come back, so use it if someone has access who shouldn't.
+- **Theme on the devices** switches every device between **Grey** and **Dark** at once.
 - **Low Latency Mode and tempo** says whether macOS lets the app use those two
   ([why it asks](#low-latency-mode-and-the-tempo-need-your-permission)). Everything else works without
   it. **Allow…** gives the permission, and **Remove in Settings…** opens the place to take it back.
-- **Edit → Appearance** switches between light, dark and the same as your Mac.
+- **The version** is at the bottom. Once a day the app asks GitHub whether there's a newer one and, if
+  so, shows a link to the download page beside it. It never installs anything by itself. Turn this off
+  with **Legacy Remote → Check Automatically**, or look right away with **Help → Check for Updates…**.
+- **Edit → Appearance** switches the app's own window between light, dark and the same as your Mac.
 - **Window → Log** shows what the app is doing, useful if something goes wrong.
 
 ### If macOS blocks it
@@ -112,7 +116,7 @@ it. Double-click **`Start Legacy Remote.command`** in the **Legacy Remote** fold
 the first time in the same way. A Terminal window shows the same addresses and pairing code:
 
 ```
-Legacy Remote 0.2.1
+Legacy Remote 0.3.0
 MIDI ports: Legacy Remote, Legacy Remote XT 1, … Legacy Remote XT 7 (64 strips)
 
 Open one of these addresses on your iPad, tablet or PC:
@@ -120,7 +124,12 @@ Open one of these addresses on your iPad, tablet or PC:
     http://192.168.1.20:8765
 
 Pairing code for new devices:  482 913
+
+Theme: grey. Type grey or dark and press Enter to change it on every device.
 ```
+
+To change the theme, type `dark` or `grey` in that window and press Enter. It starts in Grey every
+time, unless you start it with `--theme dark`.
 
 Keep that window open while you work. To stop, press **Ctrl+C** in it or close it. Use one or the
 other, not both at once.
@@ -392,6 +401,7 @@ Other options (add them the same way):
 | `--port 8765` | Network port for the page (change it if 8765 is taken) |
 | `--extenders 7` | Number of extenders, 0–15. Strips = 8 × (1 + extenders). |
 | `--name "Legacy Remote"` | Name of the MIDI ports Logic sees |
+| `--theme dark` | Start with the Dark theme (in the app, use **Theme on the devices**) |
 | `--debug` | Show every message (in the app: **Window → Log**), for troubleshooting |
 | `--forget-devices` | Unpair every device: each one needs the pairing code again (in the app, use **New Code…**) |
 | `--no-auth` | No pairing code: any device on your network can use it (not recommended) |
@@ -497,10 +507,10 @@ choose **Never** while you work. Plug it into power for long sessions.
 
 ## Good to know
 
-- **Is it safe?** Legacy Remote sends nothing over the internet. Only devices you've paired with
-  the code from the app's window can control Logic. It only answers devices on your local network,
-  and it refuses web pages from other sites that try to reach it. To unpair every device, click
-  **New Code…** in the app. The connection is plain HTTP, which old tablets need, so it isn't
+- **Is it safe?** Legacy Remote sends nothing about you or your projects over the internet.
+  Only devices you've paired with the code from the app's window can control Logic. It only answers
+  devices on your local network, and it refuses web pages from other sites that try to reach it. To
+  unpair every device, click **New Code…** in the app. The connection is plain HTTP, which old tablets need, so it isn't
   encrypted: use it on your home or studio network rather than public Wi-Fi, and quit the app
   when you're done.
 - The dB marks beside the faders come from Logic's own readout. Marks below -8 dB and above +1 dB

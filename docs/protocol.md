@@ -105,6 +105,7 @@ only the latest value per item is sent.
 | `{"t":"tc","text":"  1. 1. 1.  1"}` | Timecode / bars display |
 | `{"t":"inputs","v":{"24":["Reverb"]}}` | Which tracks each bus goes to (bus number → names). The bridge reads them from Logic's track Input view when a page presses Send, at most every 30 seconds, and holds the displays back meanwhile. Also in `state` |
 | `{"t":"names","u":0,"v":"Kick   Snare  …"}` | A unit's track names, 7 characters each, as the Volume view shows them, without the messages Logic writes over them for a moment ("Solo"). Use these rather than `lcd`'s first line |
+| `{"t":"theme","v":"dark"}` | The theme chosen on the Mac, for every page: `grey` (default) or `dark` |
 | `{"t":"tempo","v":120.5}` | The project's tempo in BPM, or `null` while the bridge can't tell |
 | `{"t":"tempo_refused","reason":"multiple"}` | Only to the page that asked: the project has tempo changes, so Logic didn't take the new tempo. With `"reason":"screen"`, the bridge couldn't reach it because the Mac's screen is off or locked |
 | `{"t":"assign","text":"PN"}` | Two-character assignment display |
@@ -113,7 +114,7 @@ only the latest value per item is sent.
 
 Every event from a unit carries its `u`. `lcd` lines belong to that unit's 8 strips.
 
-`state` fields: `logic`, `tc`, `assign`, `tempo`, `inputs`, `names` (one line per unit, `null` until the bridge
+`state` fields: `logic`, `tc`, `assign`, `tempo`, `theme`, `inputs`, `names` (one line per unit, `null` until the bridge
 has seen it), `version`, and `units`: one object per unit with
 `faders` (9 values; index 8 is the master on unit 0; `null` while Logic has not sent that
 position yet, so the page must not move it), `leds` (keyed `play`, `mute2`, …),

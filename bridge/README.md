@@ -22,7 +22,7 @@ python3 -m legacy_remote
 ```
 
 Options: `--port 8765`, `--name "Legacy Remote"` (MIDI port name), `--extenders 7` (0–15; strips =
-8 × (1 + extenders), so 64 by default and up to 128), `--host 0.0.0.0`, `--web PATH`, `--debug` (print every message from pages, and what Logic sends back apart from meters and the clock),
+8 × (1 + extenders), so 64 by default and up to 128), `--host 0.0.0.0`, `--web PATH`, `--theme dark` (the page's colors; typing `dark` or `grey` in the window changes them later), `--debug` (print every message from pages, and what Logic sends back apart from meters and the clock),
 and `--no-midi` (run without CoreMIDI, e.g. to work on the page on another OS).
 
 Access: new devices must type the pairing code shown at start-up (see [docs/protocol.md](../docs/protocol.md#connecting-and-pairing)).
