@@ -7,6 +7,9 @@
  * ES5 only: this file must run in Safari on iOS 6. No fetch, no promises, no
  * flexbox; storage access is wrapped in try/catch (it throws in private mode).
  *
+ * The QR code in the Mac app's window opens the page with "#pair=<code>": then the
+ * page sends that code by itself, once. A wrong or old one leaves the code screen.
+ *
  * LR.Pairing.token()           saved token or ''
  * LR.Pairing.show(onPaired)    shows the code screen; calls onPaired() once paired
  */
@@ -18,6 +21,42 @@ LR.Pairing = (function () {
   var input, button, message;
   var callback = null;
   var busy = false;
+  var scanned = takeScanned();
+
+  /* The code from a scanned address, or ''. Takes it out of the address, so that it
+     isn't kept in the history, a bookmark or the Home Screen. */
+  function takeScanned() {
+    var found = /^#pair=([0-9]{1,12})$/.exec(window.location.hash);
+    if (!found) {
+      return '';
+    }
+    try {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    } catch (e) {
+      window.location.hash = '';
+    }
+    return found[1];
+  }
+
+  function useScanned() {
+    if (scanned && !busy) {
+      input.value = scanned;
+      scanned = '';
+      submit();
+    }
+  }
+
+  // A device that is already paired doesn't need it: don't try an old code much later.
+  setTimeout(function () { scanned = ''; }, 30000);
+
+  // Scanned again while the page is open: the browser may only change the "#" part.
+  window.onhashchange = function () {
+    var code = takeScanned();
+    if (code && callback) {
+      scanned = code;
+      useScanned();
+    }
+  };
 
   function token() {
     try {
@@ -151,6 +190,7 @@ LR.Pairing = (function () {
       build();
     }
     box.style.display = 'block';
+    useScanned();
   }
 
   return { token: token, show: show };

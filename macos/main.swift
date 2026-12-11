@@ -235,6 +235,39 @@ enum Updates {
     }
 }
 
+// MARK: - QR code
+
+/// A QR code that opens the page on a device and pairs it. Drawn on this Mac, by macOS: the
+/// address and the pairing code aren't sent anywhere.
+enum QRCode {
+    /// What the code holds. The numeric address, because older Android can't open ".local" names.
+    /// The pairing code goes after "#", a part of the address that browsers never send (web/pair.js).
+    static func link(addresses: [String], code: String?) -> String? {
+        let numeric = addresses.first { URL(string: $0)?.host?.allSatisfy { $0.isNumber || $0 == "." } == true }
+        guard let address = numeric ?? addresses.first else { return nil }
+        return address + "/" + (code.map { "#pair=" + $0.filter { $0.isNumber } } ?? "")
+    }
+
+    /// Black on white, also in dark mode, with the empty margin that scanners need.
+    static func image(_ text: String, side: CGFloat) -> NSImage? {
+        guard let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        filter.setValue(Data(text.utf8), forKey: "inputMessage")
+        filter.setValue("M", forKey: "inputCorrectionLevel")
+        guard let output = filter.outputImage,
+              let squares = CIContext().createCGImage(output, from: output.extent) else { return nil }
+        // Core Image leaves a margin of one square; scanners want four.
+        let margin = side * 3 / (output.extent.width + 6)
+        return NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            NSColor.white.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: 8, yRadius: 8).fill()
+            let context = NSGraphicsContext.current
+            context?.imageInterpolation = .none
+            context?.cgContext.draw(squares, in: rect.insetBy(dx: margin, dy: margin))
+            return true
+        }
+    }
+}
+
 // MARK: - The app
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
@@ -260,6 +293,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var codeHidden = UserDefaults.standard.bool(forKey: "hidePairingCode")
     private let codeNote = NSTextField(labelWithString: "Only needed the first time on each device.")
     private let devicesLabel = NSTextField(labelWithString: "")
+    private let qrView = NSImageView()
+    private let qrNote = NSTextField(labelWithString: "")
+    private let qrStack = NSStackView()
+    private var qrLink: String?
     private let colorsLabel = NSTextField(labelWithString: "Theme on the devices:")
     private let colorsControl = NSSegmentedControl(labels: DeviceColors.allCases.map { $0.title },
                                                    trackingMode: .selectOne, target: nil, action: nil)
@@ -373,19 +410,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             : "Only needed the first time on each device."
         showCode()
         devicesLabel.stringValue = paired == 1 ? "1 paired device" : "\(paired) paired devices"
+        showAddresses()
+        showQRCode()
+        fitWindow()
+    }
 
+    /// The addresses, or as many dots when hidden, so that the window keeps its size.
+    private func showAddresses() {
         addressStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let addresses = status["addresses"] as? [String] ?? []
+        let hidden = codeHidden && status["code"] as? String != nil
         for address in addresses {
-            let field = NSTextField(labelWithString: address)
-            field.isSelectable = true
-            field.font = .monospacedSystemFont(ofSize: 14, weight: .medium)
+            let start = "http://"
+            let field = NSTextField(labelWithString: hidden
+                ? start + String(repeating: "•", count: max(0, address.count - start.count)) : address)
+            field.isSelectable = !hidden
+            if hidden { field.setAccessibilityLabel("Address, hidden") }
+            field.font = .monospacedSystemFont(ofSize: 13, weight: .medium)
             addressStack.addArrangedSubview(field)
         }
         if addresses.isEmpty {
             addressStack.addArrangedSubview(NSTextField(labelWithString: "Not connected to a network"))
         }
-        fitWindow()
     }
 
     /// The code, or dots when hidden (for screen sharing, or a screen others can see).
@@ -402,17 +448,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         codeLabel.isSelectable = !codeHidden
         codeButton.isHidden = code == nil
         newCodeButton.isHidden = code == nil
-        let action = codeHidden ? "Show pairing code" : "Hide pairing code"
+        let action = (codeHidden ? "Show" : "Hide") + " the QR code, addresses and pairing code"
         codeButton.image = NSImage(systemSymbolName: codeHidden ? "eye" : "eye.slash",
                                    accessibilityDescription: action)
         codeButton.toolTip = action
         menuCode.title = code == nil ? "Pairing is off" : "Pairing code: " + (codeHidden ? "hidden" : code!)
     }
 
+    /// The QR code holds the pairing code, so it hides with it.
+    private func showQRCode() {
+        let code = status["code"] as? String
+        let link = QRCode.link(addresses: status["addresses"] as? [String] ?? [], code: code)
+        let hidden = codeHidden && code != nil
+        qrNote.stringValue = link == nil ? (status.isEmpty ? "" : "Needs a network connection")
+            : hidden ? "QR code hidden" : "Scan with your device’s camera"
+        let shown = hidden ? nil : link
+        guard shown != qrLink || qrView.image == nil else { return }
+        qrLink = shown
+        qrView.image = shown.flatMap { QRCode.image($0, side: 176) }
+            ?? NSImage(systemSymbolName: "qrcode", accessibilityDescription: nil)
+        qrView.setAccessibilityLabel(hidden ? "QR code, hidden"
+            : link == nil ? "No QR code" : "QR code that opens Legacy Remote on a device")
+    }
+
     @objc private func toggleCode() {
         codeHidden.toggle()
         UserDefaults.standard.set(codeHidden, forKey: "hidePairingCode")
         showCode()
+        showAddresses()
+        showQRCode()
     }
 
     @objc private func chooseAppearance(_ sender: NSMenuItem) {
@@ -647,11 +711,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         codeButton.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 16, weight: .regular)
         newCodeButton.target = self
         newCodeButton.action = #selector(newCode)
-        let codeRow = NSStackView(views: [codeLabel, codeButton, newCodeButton])
-        codeRow.spacing = 12
-        codeRow.setCustomSpacing(20, after: codeButton)
+        let codeRow = NSStackView(views: [codeLabel, newCodeButton])
+        codeRow.spacing = 20
         showCode()
-        for label in [codeNote, devicesLabel, colorsLabel, permissionLabel] {
+        for label in [codeNote, devicesLabel, qrNote, colorsLabel, permissionLabel] {
             label.font = .systemFont(ofSize: 12)
             label.textColor = .secondaryLabelColor
         }
@@ -680,24 +743,80 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let version = NSStackView(views: [versionLabel, updateButton])
         version.spacing = 12
 
-        let line = NSBox()
-        line.boxType = .separator
-        let stack = NSStackView(views: [
-            header, heading("Open one of these addresses on your device"), addressStack,
-            heading("Pairing code"), codeRow, codeNote, devicesLabel, line, colors, permission, version])
+        qrView.widthAnchor.constraint(equalToConstant: 176).isActive = true
+        qrView.heightAnchor.constraint(equalToConstant: 176).isActive = true
+        qrView.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 56, weight: .ultraLight)
+        qrView.contentTintColor = .tertiaryLabelColor
+        qrStack.orientation = .vertical
+        qrStack.spacing = 6
+        qrStack.addArrangedSubview(qrView)
+        qrStack.addArrangedSubview(qrNote)
+        showQRCode()
+        let manual = NSTextField(wrappingLabelWithString:
+            "If your device can’t read the QR code, pair it manually:")
+        manual.font = .systemFont(ofSize: 12)
+        manual.textColor = .secondaryLabelColor
+        manual.preferredMaxLayoutWidth = 270
+        let typed = NSStackView(views: [
+            manual, heading("Open one of these addresses on your device"), addressStack,
+            heading("Pairing code"), codeRow, codeNote, devicesLabel])
+        typed.orientation = .vertical
+        typed.alignment = .leading
+        typed.spacing = 8
+        typed.setCustomSpacing(16, after: manual)
+        typed.setCustomSpacing(20, after: addressStack)
+        typed.setCustomSpacing(2, after: codeRow)
+        // One panel, in two halves: scanning on the left, typing on the right. The
+        // button that hides both sides sits on the line between them.
+        let divider = NSBox(), dividerBelow = NSBox()
+        divider.boxType = .separator
+        dividerBelow.boxType = .separator
+        let panel = NSBox()
+        panel.titlePosition = .noTitle
+        panel.contentViewMargins = .zero
+        let halves = NSView()
+        for view in [qrStack, divider, codeButton, dividerBelow, typed] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            halves.addSubview(view)
+        }
+        halves.translatesAutoresizingMaskIntoConstraints = false
+        panel.contentView!.addSubview(halves)
+        let inside = panel.contentView!
+        NSLayoutConstraint.activate([
+            halves.leadingAnchor.constraint(equalTo: inside.leadingAnchor),
+            halves.trailingAnchor.constraint(equalTo: inside.trailingAnchor),
+            halves.topAnchor.constraint(equalTo: inside.topAnchor),
+            halves.bottomAnchor.constraint(equalTo: inside.bottomAnchor),
+            divider.centerXAnchor.constraint(equalTo: halves.centerXAnchor),
+            divider.widthAnchor.constraint(equalToConstant: 1),
+            divider.topAnchor.constraint(equalTo: halves.topAnchor, constant: 16),
+            divider.bottomAnchor.constraint(equalTo: codeButton.topAnchor, constant: -8),
+            codeButton.centerXAnchor.constraint(equalTo: halves.centerXAnchor),
+            codeButton.centerYAnchor.constraint(equalTo: halves.centerYAnchor),
+            dividerBelow.centerXAnchor.constraint(equalTo: halves.centerXAnchor),
+            dividerBelow.widthAnchor.constraint(equalToConstant: 1),
+            dividerBelow.topAnchor.constraint(equalTo: codeButton.bottomAnchor, constant: 8),
+            dividerBelow.bottomAnchor.constraint(equalTo: halves.bottomAnchor, constant: -16),
+            typed.leadingAnchor.constraint(equalTo: divider.trailingAnchor, constant: 26),
+            typed.trailingAnchor.constraint(lessThanOrEqualTo: halves.trailingAnchor, constant: -18),
+            typed.centerYAnchor.constraint(equalTo: halves.centerYAnchor),
+            typed.topAnchor.constraint(greaterThanOrEqualTo: halves.topAnchor, constant: 18),
+            NSLayoutConstraint(item: qrStack, attribute: .centerX, relatedBy: .equal,
+                               toItem: halves, attribute: .centerX, multiplier: 0.5, constant: 0),
+            qrStack.centerYAnchor.constraint(equalTo: halves.centerYAnchor),
+            qrStack.topAnchor.constraint(greaterThanOrEqualTo: halves.topAnchor, constant: 18)])
+
+        let stack = NSStackView(views: [header, panel, colors, permission, version])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 8
         stack.setCustomSpacing(20, after: header)
-        stack.setCustomSpacing(20, after: addressStack)
-        stack.setCustomSpacing(2, after: codeRow)
-        stack.setCustomSpacing(18, after: devicesLabel)
-        stack.setCustomSpacing(14, after: line)
+        stack.setCustomSpacing(18, after: panel)
         stack.setCustomSpacing(16, after: permission)
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 24, bottom: 22, right: 24)
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.widthAnchor.constraint(greaterThanOrEqualToConstant: 400).isActive = true
-        line.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -48).isActive = true
+        panel.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -48).isActive = true
 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 380),
                           styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
