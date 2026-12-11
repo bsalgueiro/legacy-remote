@@ -11,7 +11,8 @@ trap 'rm -rf "$tmp"' EXIT
 
 xcrun swiftc -swift-version 5 -runtime-compatibility-version none -D SCREENSHOT \
   -target "$(uname -m)-apple-macosx11.0" macos/main.swift -o "$tmp/draw"
-"$tmp/draw" "$PWD/macos/AppIcon.icns" "$tmp/app.png"
+version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' bridge/legacy_remote/__init__.py)
+"$tmp/draw" "$PWD/macos/AppIcon.icns" "$tmp/app.png" "$version"
 width=$(($(sips -g pixelWidth "$tmp/app.png" | awk '/pixelWidth/ {print $2}') / 2))
 height=$(($(sips -g pixelHeight "$tmp/app.png" | awk '/pixelHeight/ {print $2}') / 2))
 sed -e "s/APP_IMAGE/app.png/" -e "s/APP_WIDTH/$width/" tools/app_window.html > "$tmp/window.html"

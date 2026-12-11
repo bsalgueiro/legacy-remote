@@ -12,6 +12,7 @@ import sys
 
 from . import __version__
 from .pairing import is_local_address
+from .server import Bridge, THEMES
 
 DEFAULT_PORT = 8765
 DEFAULT_EXTENDERS = 7    # 64 strips
@@ -30,6 +31,31 @@ class NullPort(object):
 
     def close(self):
         pass
+
+
+def _listen_for_theme(bridge):
+    """In Terminal, typing a theme's name and Enter changes it on every device."""
+    def typed():
+        try:
+            data = os.read(sys.stdin.fileno(), 1024)
+        except OSError:
+            data = b""
+        if not data:                     # Terminal is gone, or Ctrl+D
+            loop.remove_reader(sys.stdin.fileno())
+            return
+        name = data.decode("utf-8", "replace").strip().lower()
+        if name in THEMES:
+            bridge.set_theme(name)
+            print("Theme: %s" % name)
+        elif name:
+            print("Type %s and press Enter to change the theme." % " or ".join(THEMES))
+
+    loop = asyncio.get_event_loop()
+    try:
+        loop.add_reader(sys.stdin.fileno(), typed)
+    except (OSError, ValueError, NotImplementedError):
+        return False
+    return True
 
 
 def _interface_addresses(ifconfig):
@@ -105,6 +131,8 @@ def main(argv=None):
                         help="unpair all devices (they need the code again), then start")
     parser.add_argument("--allow-any-address", action="store_true",
                         help="also accept devices outside your local network (e.g. over a VPN)")
+    parser.add_argument("--theme", choices=THEMES, default=THEMES[0],
+                        help="theme of the surface on every device (default %s)" % THEMES[0])
     parser.add_argument("--app", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if not 0 <= args.extenders <= MAX_EXTENDERS:
@@ -121,8 +149,6 @@ def main(argv=None):
         raise KeyboardInterrupt
 
     signal.signal(signal.SIGTERM, _terminate)
-
-    from .server import Bridge
 
     if args.no_midi:
         factory = NullPort
@@ -157,6 +183,7 @@ def main(argv=None):
     bridge = Bridge(args.web, factory, debug=args.debug, extenders=args.extenders,
                     logic_menu=menu, pairing=pairing, allow_any_address=args.allow_any_address,
                     log=log, on_no_permission=(lambda: link.emit("permission")) if link else None)
+    bridge.set_theme(args.theme)
     if link:
         bridge.allow_menu(False)         # until the app says macOS allows it
 
@@ -181,6 +208,9 @@ def main(argv=None):
         else:
             print("Pairing is off (--no-auth): any device on your network can use the surface.")
         print("")
+        if sys.stdin and sys.stdin.isatty() and _listen_for_theme(bridge):
+            print("Theme: %s. Type %s and press Enter to change it on every device."
+                  % (bridge.theme, " or ".join(THEMES)))
         print("Press Ctrl+C to stop.")
         async with server:
             await server.serve_forever()

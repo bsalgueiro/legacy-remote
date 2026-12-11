@@ -21,6 +21,41 @@ html, body {
   cursor: default;
 }
 
+/* ---------- the Dark colors ----------
+   The grey ones, further down, are the default; the Mac app switches every device by way of the
+   bridge, which puts this class on <html>. Keep these rules ABOVE the others: a lit or pressed
+   button has a rule of the same weight below, and has to win. */
+html.dark, .dark body { background: #262626; }
+.dark .bar, .dark #top { background: #101010; border-color: #000; }
+.dark .btn { background: #373737; border-color: #1a1a1a; }
+.dark .b-undo, .dark .b-save, .dark .b-marker,
+.dark .btn.b-undo.on, .dark .btn.b-save.on, .dark .btn.b-marker.on,
+.dark .btn.b-undo.blink, .dark .btn.b-save.blink, .dark .btn.b-marker.blink {
+  background: #404040; border-color: #4f4f4f;
+}
+.dark .btn.b-undo.on, .dark .btn.b-save.on, .dark .btn.b-marker.on,
+.dark .btn.b-undo.blink, .dark .btn.b-save.blink, .dark .btn.b-marker.blink { border-bottom-color: #ffa040; }
+.dark .btn.b-undo.pressed, .dark .btn.b-save.pressed, .dark .btn.b-marker.pressed { background: #6c6c6c; }
+.dark .view-tray { background: #000; }
+.dark .btn.view { background: #404040; border-color: #404040; }
+.dark .btn.view.pressed { background: #6c6c6c; }
+.dark .strip, .dark .master-box { border-color: #404040; }
+.dark .master-box { background: #262626; }
+.dark .strip.selected { background: #404040; }
+.dark .name { background: #171717; }
+.dark .value, .dark .meter { background: #171717; }
+.dark .vpot, .dark .send-knob .vpot { background: #171717; border-color: #4f4f4f; }
+.dark .track { background: #080808; border-color: #404040; }
+.dark .grip { background-color: #262626; }
+.dark .more { background: #373737; }
+.dark .scrollbar { background: #101010; }
+.dark .plugins, .dark .eq, .dark .send-picker { background: #1e1e1e; }
+.dark .plugins, .dark .eq-head { border-color: #000; }
+.dark .send-bus { background: #373737; }
+.dark .tempo-panel, .dark .tempo-notice { background: #1e1e1e; border-color: #4f4f4f; }
+.dark .empty-hint { background: rgba(30, 30, 30, 0.96); }
+.dark .pair { background: #1e1e1e; }
+
 .bar {
   position: absolute;
   left: 0;

@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.parse
@@ -68,6 +69,22 @@ class AppModeTest(unittest.TestCase):
         process.stdin.write(json.dumps({"cmd": cmd}) + "\n")
         process.stdin.flush()
 
+    def test_the_app_changes_the_colors(self):
+        port = free_port()
+        process, events = self.start(port)
+        events.get(timeout=10)
+        url = "http://127.0.0.1:%d/" % port
+
+        def page():
+            return urllib.request.urlopen(url, timeout=5).read()
+        self.assertIn(b"<html>", page())
+        process.stdin.write('{"cmd": "theme", "name": "pink"}\n{"cmd": "theme", "name": "dark"}\n')
+        process.stdin.flush()
+        deadline = time.time() + 5
+        while b'<html class="dark">' not in page():
+            self.assertLess(time.time(), deadline)
+            time.sleep(0.05)
+
     def wait_for(self, events, wanted):
         while True:
             event = events.get(timeout=5)
@@ -124,6 +141,18 @@ class AppModeTest(unittest.TestCase):
             event = events.get(timeout=10)
             self.assertEqual((event["event"], event["in_use"]), ("error", True))
             self.assertEqual(process.wait(timeout=5), 1)
+
+
+class ThemeTest(unittest.TestCase):
+    def test_every_page_hears_of_a_change_once(self):
+        bridge = Bridge(".", None)
+        sent = []
+        bridge._queue = sent.append
+        self.assertEqual(bridge.snapshot()["theme"], "grey")
+        for name in ("grey", None, 7, "pink", "dark", "dark"):
+            bridge.set_theme(name)
+        self.assertEqual(sent, [{"t": "theme", "v": "dark"}])
+        self.assertEqual(bridge.snapshot()["theme"], "dark")
 
 
 class MenuPermissionTest(unittest.IsolatedAsyncioTestCase):

@@ -160,6 +160,81 @@ enum Appearance: String, CaseIterable {
     }
 }
 
+// MARK: - The colors on the devices
+
+/// For every device's page; the window's own light or dark is Appearance, above.
+enum DeviceColors: String, CaseIterable {
+    case grey, dark
+
+    var title: String { self == .grey ? "Grey" : "Dark" }
+
+    static var saved: DeviceColors {
+        get { DeviceColors(rawValue: UserDefaults.standard.string(forKey: "deviceColors") ?? "") ?? .grey }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "deviceColors") }
+    }
+}
+
+// MARK: - New versions
+
+enum Links {
+    static let website = URL(string: "https://bsalgueiro.github.io/legacy-remote/")!
+    static let guide = URL(string: "https://bsalgueiro.github.io/legacy-remote/guide")!
+    static let project = URL(string: "https://github.com/bsalgueiro/legacy-remote")!
+    static let download = URL(string: "https://github.com/bsalgueiro/legacy-remote/releases/latest")!
+    static let latest = URL(string: "https://api.github.com/repos/bsalgueiro/legacy-remote/releases/latest")!
+}
+
+/// Asks GitHub for the number of the latest release. It only looks: the user downloads it.
+enum Updates {
+    static let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+    private static let defaults = UserDefaults.standard
+
+    static var automatic: Bool {
+        get { defaults.object(forKey: "checkForUpdates") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "checkForUpdates") }
+    }
+
+    /// Once a day, also when the app is opened more often than that.
+    static var isDue: Bool {
+        guard automatic else { return false }
+        guard let last = defaults.object(forKey: "lastUpdateCheck") as? Date else { return true }
+        return abs(last.timeIntervalSinceNow) > 24 * 3600
+    }
+
+    /// The newer version found last time, if this isn't it yet.
+    static var available: String? {
+        guard let latest = defaults.string(forKey: "latestVersion"), isNewer(latest, than: current) else { return nil }
+        return latest
+    }
+
+    static func isNewer(_ version: String, than other: String) -> Bool {
+        version.compare(other, options: .numeric) == .orderedDescending
+    }
+
+    /// "v0.3.0" -> "0.3.0"; nil for anything that isn't a version.
+    static func version(from data: Data?) -> String? {
+        guard let data = data, let release = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let tag = release["tag_name"] as? String,
+              tag.range(of: "^v?[0-9]+(\\.[0-9]+){1,3}$", options: .regularExpression) != nil else { return nil }
+        return tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+    }
+
+    /// `done` gets false on the main thread if GitHub couldn't be reached.
+    static func check(_ done: @escaping (Bool) -> Void) {
+        let request = URLRequest(url: Links.latest, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        URLSession.shared.dataTask(with: request) { data, _, _ in
+            let latest = version(from: data)
+            DispatchQueue.main.async {
+                if let latest = latest {
+                    defaults.set(latest, forKey: "latestVersion")
+                    defaults.set(Date(), forKey: "lastUpdateCheck")
+                }
+                done(latest != nil)
+            }
+        }.resume()
+    }
+}
+
 // MARK: - The app
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
@@ -185,9 +260,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var codeHidden = UserDefaults.standard.bool(forKey: "hidePairingCode")
     private let codeNote = NSTextField(labelWithString: "Only needed the first time on each device.")
     private let devicesLabel = NSTextField(labelWithString: "")
+    private let colorsLabel = NSTextField(labelWithString: "Theme on the devices:")
+    private let colorsControl = NSSegmentedControl(labels: DeviceColors.allCases.map { $0.title },
+                                                   trackingMode: .selectOne, target: nil, action: nil)
     private let permissionLabel = NSTextField(wrappingLabelWithString: "")
     private let permissionButton = NSButton(title: "Allow…", target: nil, action: nil)
     private let removeButton = NSButton(title: "Remove in Settings…", target: nil, action: nil)
+    private let versionLabel = NSTextField(labelWithString: "")
+    private let updateButton = NSButton(title: "", target: nil, action: nil)
+    private var automaticItem: NSMenuItem!
     private let appearanceMenu = NSMenu(title: "Appearance")
     private let menuState = NSMenuItem(title: "Starting…", action: nil, keyEquivalent: "")
     private let menuCode = NSMenuItem(title: "", action: nil, keyEquivalent: "")
@@ -208,6 +289,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         startBridge()
         checkPermission()
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.checkPermission() }
+        checkForUpdatesIfDue()
+        Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in self?.checkForUpdatesIfDue() }
     }
 
     func applicationWillTerminate(_ notification: Notification) { bridge.stop() }
@@ -234,7 +317,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // "open 'Legacy Remote.app' --args --extenders 15" works as on the command line.
         let extra = Array(CommandLine.arguments.dropFirst()).filter { !$0.hasPrefix("-psn") }
         do {
-            try bridge.start(python: python, arguments: extra)
+            try bridge.start(python: python, arguments: ["--theme", DeviceColors.saved.rawValue] + extra)
         } catch {
             fail("The bridge couldn't start", error.localizedDescription)
         }
@@ -338,6 +421,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         checkAppearance()
     }
 
+    @objc private func chooseColors() {
+        DeviceColors.saved = DeviceColors.allCases[colorsControl.selectedSegment]
+        bridge.send(["cmd": "theme", "name": DeviceColors.saved.rawValue])
+    }
+
     private func checkAppearance() {
         for item in appearanceMenu.items {
             item.state = Appearance.allCases[item.tag] == Appearance.saved ? .on : .off
@@ -422,8 +510,70 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if alert.runModal() == .alertFirstButtonReturn { bridge.send(["cmd": "new_code"]) }
     }
 
-    @objc private func openGuide() {
-        NSWorkspace.shared.open(URL(string: "https://bsalgueiro.github.io/legacy-remote/guide")!)
+    @objc private func openGuide() { NSWorkspace.shared.open(Links.guide) }
+    @objc private func openWebsite() { NSWorkspace.shared.open(Links.website) }
+    @objc private func openProject() { NSWorkspace.shared.open(Links.project) }
+    @objc private func openDownload() { NSWorkspace.shared.open(Links.download) }
+
+    @objc private func showAbout() {
+        let centered = NSMutableParagraphStyle()
+        centered.alignment = .center
+        centered.paragraphSpacing = 6
+        let plain: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11),
+                                                    .foregroundColor: NSColor.labelColor, .paragraphStyle: centered]
+        let credits = NSMutableAttributedString(string: "Control Logic Pro from the browser of an old iPad, tablet, "
+            + "phone or PC. Free and open source, under the MIT license.\n", attributes: plain)
+        for (index, link) in [("Website", Links.website), ("Project on GitHub", Links.project)].enumerated() {
+            if index > 0 { credits.append(NSAttributedString(string: "   ·   ", attributes: plain)) }
+            credits.append(NSAttributedString(string: link.0, attributes: plain.merging([.link: link.1]) { $1 }))
+        }
+        credits.append(NSAttributedString(string: "\nNot affiliated with Apple. Logic Pro is a trademark of Apple Inc.",
+                                          attributes: plain))
+        NSApp.activate(ignoringOtherApps: true)
+        // An empty .version: macOS would show the same number twice.
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits, .version: ""])
+    }
+
+    // MARK: New versions
+
+    private func showVersion() {
+        versionLabel.stringValue = "Version \(Updates.current)"
+        updateButton.isHidden = Updates.available == nil
+        if let newer = Updates.available { asLink(updateButton, "\(newer) is available…") }
+        fitWindow()
+    }
+
+    private func checkForUpdatesIfDue() {
+        if Updates.isDue { Updates.check { [weak self] _ in self?.showVersion() } }
+    }
+
+    @objc private func toggleAutomaticUpdates() {
+        Updates.automatic.toggle()
+        automaticItem.state = Updates.automatic ? .on : .off
+        checkForUpdatesIfDue()
+    }
+
+    @objc private func checkForUpdates() {
+        Updates.check { [weak self] reached in
+            self?.showVersion()
+            let alert = NSAlert()
+            if !reached {
+                alert.messageText = "Couldn't check for updates"
+                alert.informativeText = "GitHub, where new versions are published, didn't answer. Check the Mac's "
+                    + "internet connection and try again."
+            } else if let newer = Updates.available {
+                alert.messageText = "Legacy Remote \(newer) is available"
+                alert.informativeText = "You have \(Updates.current). The download page says what's new. Quit this "
+                    + "version before you open the new one."
+                alert.addButton(withTitle: "Open Download Page")
+                alert.addButton(withTitle: "Later")
+            } else {
+                alert.messageText = "Legacy Remote is up to date"
+                alert.informativeText = "\(Updates.current) is the latest version."
+            }
+            NSApp.activate(ignoringOtherApps: true)
+            if alert.runModal() == .alertFirstButtonReturn && reached && Updates.available != nil { self?.openDownload() }
+        }
     }
 
     private func log(_ text: String) {
@@ -466,6 +616,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return label
     }
 
+    private func asLink(_ button: NSButton, _ title: String) {
+        button.isBordered = false
+        button.attributedTitle = NSAttributedString(string: title, attributes: [
+            .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.linkColor])
+    }
+
     private func buildWindow() {
         let icon = NSImageView(image: NSApp.applicationIconImage)
         icon.widthAnchor.constraint(equalToConstant: 56).isActive = true
@@ -495,37 +651,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         codeRow.spacing = 12
         codeRow.setCustomSpacing(20, after: codeButton)
         showCode()
-        for label in [codeNote, devicesLabel, permissionLabel] {
+        for label in [codeNote, devicesLabel, colorsLabel, permissionLabel] {
             label.font = .systemFont(ofSize: 12)
             label.textColor = .secondaryLabelColor
         }
+        colorsControl.target = self
+        colorsControl.action = #selector(chooseColors)
+        colorsControl.selectedSegment = DeviceColors.allCases.firstIndex(of: DeviceColors.saved)!
+        let colors = NSStackView(views: [colorsLabel, colorsControl])
+        colors.spacing = 12
         permissionLabel.preferredMaxLayoutWidth = 260
         permissionButton.target = self
         permissionButton.action = #selector(askPermission)
         permissionButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         removeButton.target = self
         removeButton.action = #selector(openPermissionSettings)
-        removeButton.isBordered = false          // a link
-        removeButton.attributedTitle = NSAttributedString(string: removeButton.title, attributes: [
-            .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.linkColor])
+        asLink(removeButton, removeButton.title)
         removeButton.toolTip = "Opens System Settings → Privacy & Security → Accessibility, where you can turn Legacy Remote off"
         removeButton.isHidden = true
         let permission = NSStackView(views: [permissionLabel, permissionButton, removeButton])
         permission.spacing = 12
 
+        versionLabel.font = .systemFont(ofSize: 11)
+        versionLabel.textColor = .tertiaryLabelColor
+        updateButton.target = self
+        updateButton.action = #selector(openDownload)
+        updateButton.toolTip = "Opens the download page"
+        let version = NSStackView(views: [versionLabel, updateButton])
+        version.spacing = 12
+
         let line = NSBox()
         line.boxType = .separator
         let stack = NSStackView(views: [
             header, heading("Open one of these addresses on your device"), addressStack,
-            heading("Pairing code"), codeRow, codeNote, line, devicesLabel, permission])
+            heading("Pairing code"), codeRow, codeNote, devicesLabel, line, colors, permission, version])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 8
         stack.setCustomSpacing(20, after: header)
         stack.setCustomSpacing(20, after: addressStack)
         stack.setCustomSpacing(2, after: codeRow)
-        stack.setCustomSpacing(18, after: codeNote)
+        stack.setCustomSpacing(18, after: devicesLabel)
         stack.setCustomSpacing(14, after: line)
+        stack.setCustomSpacing(16, after: permission)
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 24, bottom: 22, right: 24)
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.widthAnchor.constraint(greaterThanOrEqualToConstant: 400).isActive = true
@@ -536,7 +704,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.title = "Legacy Remote"
         window.contentView = stack
         window.isReleasedWhenClosed = false     // closing it leaves the bridge and the menu bar icon
-        fitWindow()
+        showVersion()
         window.center()
     }
 
@@ -563,8 +731,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             holder.submenu = menu
             main.addItem(holder)
         }
+        automaticItem = item("Check Automatically", #selector(toggleAutomaticUpdates), target: self)
+        automaticItem.state = Updates.automatic ? .on : .off
         add("Legacy Remote", [
-            item("About Legacy Remote", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            item("About Legacy Remote", #selector(showAbout), target: self),
+            item("Check for Updates…", #selector(checkForUpdates), target: self),
+            automaticItem,
             .separator(),
             item("New Pairing Code…", #selector(newCode), target: self),
             .separator(),
@@ -584,7 +756,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         add("Window", [item("Legacy Remote", #selector(showWindow), "1", target: self),
                        item("Log", #selector(showLog), "l", target: self),
                        item("Close", #selector(NSWindow.performClose(_:)), "w")])
-        add("Help", [item("Legacy Remote Guide", #selector(openGuide), target: self)])
+        add("Help", [item("Legacy Remote Guide", #selector(openGuide), target: self),
+                     item("Legacy Remote Website", #selector(openWebsite), target: self),
+                     item("Project on GitHub", #selector(openProject), target: self),
+                     .separator(),
+                     item("Check for Updates…", #selector(checkForUpdates), target: self),
+                     item("About Legacy Remote", #selector(showAbout), target: self)])
         NSApp.mainMenu = main
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -593,7 +770,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         statusItem.button?.image = image
         let menu = NSMenu()
         for entry in [menuState, menuCode, .separator(),
-                      item("Show Legacy Remote", #selector(showWindow), target: self), .separator(),
+                      item("Show Legacy Remote", #selector(showWindow), target: self),
+                      item("Check for Updates…", #selector(checkForUpdates), target: self), .separator(),
                       item("Quit Legacy Remote", #selector(NSApplication.terminate(_:)))] {
             menu.addItem(entry)
         }
@@ -604,13 +782,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 #if SCREENSHOT
 extension AppDelegate {
     /// Draws the window with example values to a PNG, without starting the bridge.
-    /// See tools/make_app_screenshot.sh: arguments are the icon and the file to write.
+    /// See tools/make_app_screenshot.sh: arguments are the icon, the file to write and the version.
     private func drawForDocs() {
         NSApp.applicationIconImage = NSImage(contentsOfFile: CommandLine.arguments[1])
         NSApp.appearance = NSAppearance(named: .darkAqua)
         buildWindow()
         handle(["event": "status", "code": "482 913", "paired": 2, "connected": 1,
                 "addresses": ["http://Your-Mac.local:8765", "http://192.168.1.20:8765"]])
+        versionLabel.stringValue = "Version \(CommandLine.arguments[3])"
+        updateButton.isHidden = true
         showPermission(true)
         let view = window.contentView!
         let size = view.bounds.size

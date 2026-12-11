@@ -56,6 +56,7 @@ VIEW_WAIT = 1.0           # seconds after Logic's first answer, to see which vie
 INPUTS_READ = 0.8         # ...and at most this long for the inputs to be there
 INPUTS_WAIT = 0.5         # ...and how long Logic gets for each step of it
 LOW_LATENCY_GRACE = 15.0 # seconds Logic gets to switch the mode after a tap
+THEMES = ("grey", "dark")    # the first is the default
 MENU_HELP = ("Low Latency Mode and tempo: macOS doesn't let the bridge use Logic's controls. In System "
              "Settings → Privacy & Security → Accessibility, allow the app running the bridge "
              "(usually Terminal), then try again.")
@@ -152,6 +153,7 @@ class Bridge(object):
     def __init__(self, web_dir, midi_factory, log=print, debug=False, extenders=0,
                  logic_menu=None, pairing=None, allow_any_address=False, on_no_permission=None):
         self.web_dir = os.path.realpath(web_dir)
+        self.theme = THEMES[0]       # the pages' colors, see set_theme
         self.pairing = pairing
         self.allow_any_address = allow_any_address
         self._warned = {}
@@ -264,7 +266,13 @@ class Bridge(object):
             units[0]["leds"]["low_latency"] = 1
         units[0]["leds"].update(self._all_lit)
         return {"t": "state", "logic": main["logic"], "tc": main["tc"], "assign": main["assign"],
-                "tempo": self.tempo, "inputs": self.inputs, "names": self._names, "units": units, "version": __version__}
+                "tempo": self.tempo, "inputs": self.inputs, "names": self._names, "units": units, "theme": self.theme, "version": __version__}
+
+    def set_theme(self, name):
+        """The colors of every page, one of THEMES (web/style.css has them)."""
+        if name in THEMES and name != self.theme:
+            self.theme = name
+            self._queue({"t": "theme", "v": name})
 
     # ----- Low Latency Monitoring Mode and tempo (through Logic's own controls) -----
 
@@ -1017,6 +1025,9 @@ class Bridge(object):
             else:
                 await self._respond(writer, "404 Not Found", b"Not found", head_only=head_only)
             return
+        if self.theme != THEMES[0] and full == os.path.join(self.web_dir, "index.html"):
+            # From the start, so that the page doesn't flash, and the pairing screen has them too.
+            body = body.replace(b"<html>", b'<html class="%s">' % self.theme.encode(), 1)
         guessed = mimetypes.guess_type(full)[0] or "application/octet-stream"
         ctype = guessed + ("; charset=utf-8" if guessed.startswith("text/") or
                            guessed.endswith("javascript") else "")

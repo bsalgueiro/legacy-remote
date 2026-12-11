@@ -1015,7 +1015,19 @@
     return ui.strips[g] || null;
   }
 
+  // The colors chosen on the Mac, 'grey' or 'dark', for every device: see the top of style.css.
+  function setTheme(name) {
+    var root = document.documentElement, wanted = name === 'dark' ? 'dark' : '';
+    if (name && root.className !== wanted) {
+      root.className = wanted;
+      if (ui.eq) {
+        ui.eq.redraw();
+      }
+    }
+  }
+
   function applyState(ev) {
+    setTheme(ev.theme);
     var units = ev.units || [];
     if (units.length !== state.units) {
       buildStrips(units.length);
@@ -1146,6 +1158,9 @@
       case 'inputs':
         state.inputs = ev.v;
         sendKnobs.update();
+        break;
+      case 'theme':
+        setTheme(ev.v);
         break;
       case 'tempo':
         tempo.set(ev.v);

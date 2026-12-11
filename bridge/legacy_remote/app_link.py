@@ -2,8 +2,10 @@
 
 On stdout: {"event": "status", ...} whenever something in it changes, "log" for messages,
 "permission" when Low Lat or the tempo was used but macOS doesn't allow it yet, and "error" when the
-bridge can't start. On stdin: {"cmd": "accessibility", "allowed": true|false} and
-{"cmd": "new_code"}: a new pairing code, and every device has to pair again. When stdin closes, the app is gone, and the bridge stops too.
+bridge can't start. On stdin: {"cmd": "accessibility", "allowed": true|false},
+{"cmd": "theme", "name": "grey"|"dark"}: the colors of every page, and {"cmd": "new_code"}: a new
+pairing code, and every device has to pair again. When stdin closes, the app is gone, and the bridge
+stops too.
 """
 
 import asyncio
@@ -81,6 +83,8 @@ class AppLink(object):
             return
         if cmd == "accessibility":
             self.bridge.allow_menu(message.get("allowed") is True)
+        elif cmd == "theme":
+            self.bridge.set_theme(message.get("name"))
         elif cmd == "new_code" and self.pairing:
             count = self.pairing.start_over()
             self.log("New pairing code. Forgot %d paired device%s." % (count, "" if count == 1 else "s"))

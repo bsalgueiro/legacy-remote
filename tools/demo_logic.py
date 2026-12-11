@@ -900,6 +900,7 @@ async def main():
                         help="ask devices for a pairing code (paired devices are forgotten on exit)")
     parser.add_argument("--multiple-tempos", action="store_true",
                         help="a project with tempo changes, whose tempo can't be set")
+    parser.add_argument("--theme", default="grey", help="the pages' colors: grey or dark")
     parser.add_argument("--eq", action="store_true",
                         help="start in the simulated Channel EQ of the selected track")
     parser.add_argument("--reverb", type=float, metavar="SECONDS",
@@ -920,6 +921,7 @@ async def main():
         pairing = Pairing(store, log=print)
     bridge = Bridge(os.path.join(ROOT, "web"), NoMidi, log=lambda *a: None, extenders=EXTENDERS,
                     pairing=pairing, logic_menu=DemoMenu(args.multiple_tempos))
+    bridge.set_theme(args.theme)
     await bridge.start("0.0.0.0", args.port)
     setup(bridge)
     BRIDGE.append(bridge)

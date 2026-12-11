@@ -632,8 +632,10 @@
         return;
       }
       var c = ctx, W = view.w, H = view.h, k, x, y, f, g;
+      var dark = document.documentElement.className === 'dark';
+      var back = dark ? '#101010' : '#1c1c1c', line = dark ? '#262626' : '#303030';
       c.setTransform(view.ratio, 0, 0, view.ratio, 0, 0);
-      c.fillStyle = '#1c1c1c';
+      c.fillStyle = back;
       c.fillRect(0, 0, W, H);
 
       // grid
@@ -644,7 +646,7 @@
       var freqs = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
       for (k = 0; k < freqs.length; k++) {
         x = Math.round(fToX(freqs[k])) + 0.5;
-        c.strokeStyle = '#303030';
+        c.strokeStyle = line;
         c.beginPath();
         c.moveTo(x, 0);
         c.lineTo(x, H);
@@ -655,7 +657,7 @@
       c.textBaseline = 'middle';
       for (g = -18; g <= 18; g += 6) {
         y = Math.round(gToY(g)) + 0.5;
-        c.strokeStyle = g === 0 ? '#505050' : '#303030';
+        c.strokeStyle = g === 0 ? '#505050' : line;
         c.beginPath();
         c.moveTo(0, y);
         c.lineTo(W, y);
@@ -736,7 +738,7 @@
           c.fillStyle = bb.color;
           c.fill();
         } else {
-          c.fillStyle = '#1c1c1c';
+          c.fillStyle = back;
           c.fill();
           c.strokeStyle = bb.color;
           c.lineWidth = 2;
@@ -911,6 +913,9 @@
       layout: layout,
       isOpen: function () {
         return view.open;
+      },
+      redraw: function () {
+        view.dirty = true;
       },
       stop: function () {
         if (view.active) {
