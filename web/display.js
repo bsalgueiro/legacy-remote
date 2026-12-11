@@ -9,6 +9,7 @@
  *   Destination" over that strip, its value nearby, and blanks around it;
  * - a message across the display when a knob starts turning ("Pan/Surround
  *   parameter: Pan", "Send 2 Parameter: Send 2 Destination");
+ * - its alerts ("Do you want to save the changes made to the document...");
  * - its Send menu while Send is held ("Dest Level Pos Mute CStrip ...");
  * - in Name/Value mode the knobs' names ("Sen2De") instead of their values.
  *
@@ -54,6 +55,18 @@
 
   function setCell(line, ch, text) {
     return line.substr(0, ch * CELL) + pad(text, CELL).substr(0, CELL) + line.substr((ch + 1) * CELL);
+  }
+
+  // An alert's sentence across the strips ("Do you want to save the changes made
+  // to..."), with its buttons on line 2. In names the last character is blank.
+  function isAlert(lines) {
+    var count = 0;
+    for (var ch = 0; ch < PER_UNIT; ch++) {
+      if (trim((lines[0] || '').charAt(ch * CELL + CELL - 1))) {
+        count++;
+      }
+    }
+    return count >= 3 && !/All Sends:/.test(lines[0]);
   }
 
   // Logic's Send menu is on line 2.
@@ -403,7 +416,7 @@
       var levels = [];
       var ch;
       // Messages and menus: keep the strips as they were.
-      if (clean[u] && (MESSAGE_RE.test(lines[0]) || isSendMenu(lines))) {
+      if (clean[u] && (MESSAGE_RE.test(lines[0]) || isSendMenu(lines) || isAlert(lines))) {
         return { lines: was, levels: levels };
       }
       var found = overlays(u, lines, was);
@@ -473,6 +486,7 @@
     PER_UNIT: PER_UNIT,
     cell: cell,
     isSendMenu: isSendMenu,
+    isAlert: isAlert,
     showsNames: showsNames,
     portsChanged: portsChanged,
     isSendNames: isSendNames,

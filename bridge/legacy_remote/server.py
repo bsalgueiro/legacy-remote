@@ -53,6 +53,7 @@ MENU_PRESS = 0.12         # seconds Logic's menus must be there before they take
 NAMES_STABLE = 0.15       # seconds the track names must stay, to be remembered
 NAMES_COVERED = 2.6       # ...or this long, if it may be a message over some of the names
 NAMES_COVERED_CELLS = 3
+CLOSED_WAIT = 1.0         # seconds without a view or track names, to call Logic's project closed
 VIEW_WAIT = 1.0           # seconds after Logic's first answer, to see which view it's in
 INPUTS_READ = 0.8         # ...and at most this long for the inputs to be there
 INPUTS_WAIT = 0.5         # ...and how long Logic gets for each step of it
@@ -577,7 +578,7 @@ class Bridge(object):
         # pressed, with nothing that tells it from a name. So one that replaces only a few has to
         # stay longer than that.
         wait = NAMES_STABLE
-        if self._names[unit] is not None:
+        if (self._names[unit] or "").strip():
             changed = [a for a, b in zip(inputs.cells(names), inputs.cells(self._names[unit])) if a != b]
             # (Several tracks at once: the same word on each.)
             if len(changed) <= NAMES_COVERED_CELLS or len(set(changed) - {""}) == 1:
@@ -591,6 +592,18 @@ class Bridge(object):
                     self._queue({"t": "names", "u": unit, "v": names})
 
         self.loop.call_later(wait, still)
+
+    def _forget_names(self):
+        """Without a project, Logic blanks the view's two letters and its displays (or they say
+        "Logic Pro -"): the closed project's names must not stay on the pages."""
+        shown = [surface.snapshot()["lcd"][0].strip() for surface in self._surfaces()]
+        if self.surface.snapshot()["assign"].strip(" @") or any(
+                text and not text.startswith("Logic Pro") for text in shown):
+            return
+        for unit, names in enumerate(self._names):
+            if names is not None:
+                self._names[unit] = None         # so that the next project's are taken at once
+                self._queue({"t": "names", "u": unit, "v": " " * inputs.CELL * inputs.PER_UNIT})
 
     def _start_in_volume(self):
         """Logic keeps its view when the bridge restarts. In any but the volume view it doesn't show
@@ -675,6 +688,8 @@ class Bridge(object):
             if event["text"] == "PN":
                 for unit in range(len(self.units)):
                     self._remember_names(unit)
+            elif not event["text"].strip(" @"):
+                self.loop.call_later(CLOSED_WAIT, self._forget_names)
             if not self._view_checked and event["text"].strip():
                 self._view_checked = True
                 self.loop.call_later(VIEW_WAIT, self._start_in_volume)

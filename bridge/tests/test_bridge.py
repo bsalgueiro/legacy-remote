@@ -385,9 +385,70 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         lcd(28, "Solo   ")
         await asyncio.sleep(3)
         self.assertEqual(names(), tracks.replace("EZDrm3 ", "Solo   "))
-        lcd(0, "".join(("Other %d" % i).ljust(7) for i in range(8)))
+        lcd(0, "".join(("Othr %d" % i).ljust(7) for i in range(8)))
         await asyncio.sleep(0.4)
-        self.assertTrue(names().startswith("Other 0"))
+        self.assertTrue(names().startswith("Othr 0"))
+
+    async def test_closing_a_project(self):
+        def lcd(line1, line2=""):
+            text = line1.ljust(56) + line2.ljust(56)
+            self.bridge.handle_midi([0xF0, 0, 0, 0x66, 0x14, 0x12, 0] + [ord(c) for c in text] + [0xF7])
+
+        def assign(text):
+            for i, c in enumerate(text):
+                self.bridge.handle_midi([0xB0, 0x4B - i, ord(c)])
+
+        def names():
+            return self.bridge.snapshot()["names"][0]
+
+        async def told():
+            events = []
+            try:
+                while True:
+                    events += await asyncio.wait_for(page.receive(), 0.1)
+            except asyncio.TimeoutError:
+                return [e["v"] for e in events if e["t"] == "names"]
+
+        page = FakePage()
+        await page.connect(self.port)
+        tracks = "Click  Guia   RefrnT DRUMSP EZDrm3 SamplP KICK S SNARES "
+        assign("PN")
+        lcd(tracks, "0      " * 8)
+        await asyncio.sleep(0.4)
+        self.assertEqual(await told(), [tracks])
+        # As recorded: Logic asks what to do with the changes. It can stay like that for long.
+        lcd('Do you want to save the changes made to the document "B ', " " * 35 + "Save   Don'tS Cancel ")
+        await asyncio.sleep(3)
+        self.assertEqual(names(), tracks)
+        # Cancel: everything is back.
+        lcd(tracks, "0      " * 8)
+        await asyncio.sleep(0.4)
+        self.assertEqual(await told(), [])
+        # The displays go blank for a moment when the view changes, too.
+        assign("  ")
+        lcd("")
+        await asyncio.sleep(0.3)
+        assign("PN")
+        lcd(tracks, "0      " * 8)
+        await asyncio.sleep(1)
+        self.assertEqual((names(), await told()), (tracks, []))
+        # Don't save: the project closes, and its names go.
+        lcd("")
+        assign("  ")
+        await asyncio.sleep(1.2)
+        self.assertEqual(await told(), [" " * 56])
+        self.assertIsNone(names())
+        # Another one opens, with only two tracks: they show at once.
+        assign("@@")
+        lcd("Logic Pro -")
+        await asyncio.sleep(0.3)
+        assign("PN")
+        lcd("")
+        await asyncio.sleep(0.3)
+        lcd("Piano  Bass   ", "0      0      ")
+        await asyncio.sleep(0.4)
+        self.assertEqual((await told())[-1], "Piano  Bass   ".ljust(56))
+        page.close()
 
     async def test_volume_faders_cant_move_sends(self):
         def assign(text):

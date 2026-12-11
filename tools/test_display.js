@@ -281,6 +281,20 @@ test('Name/Value off in a one-track view: a header on line 1', function () {
                                   '20.0Hz 12     0.71   Off    75.0Hz 0.0 dB 1.00   On     ']));
 });
 
+test("an alert isn't track names", function () {
+  // As recorded: closing a project with changes. Its buttons are over the last knobs.
+  var alert = ['Do you want to save the changes made to the document "B ',
+               '                                   Save   Don\'tS Cancel '];
+  var r = display.createReader({ now: function () { return clock; },
+    touched: function () { return false; }, masterTouched: function () { return false; } });
+  var zeros = '0      0      0      0      0      0      0      0      ';
+  r.read(0, [NAMES1, zeros]);
+  assert.deepStrictEqual(r.read(0, alert).lines, [NAMES1, zeros]);
+  assert.deepStrictEqual(r.read(0, ['', '']).lines[0].trim(), '');   // closed
+  assert.ok(display.isAlert(alert));
+  assert.ok(!display.isAlert([NAMES1, zeros]));
+});
+
 var failed = 0;
 tests.forEach(function (t) {
   clock = 10000;

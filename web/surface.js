@@ -512,7 +512,7 @@
       return trackNames[u];
     }
     // Until the bridge has told: what Logic shows, if those are track names.
-    return state.shownAssign === 'PN' ? live : aboutOneTrack() || !showsTracks(state.lcd[u]) ? '' : live;
+    return state.shownAssign === 'PN' ? (live && display.isAlert(state.lcd[u]) ? '' : live) : aboutOneTrack() || !showsTracks(state.lcd[u]) ? '' : live;
   }
 
   function stripUsed(g) {
@@ -606,6 +606,17 @@
     return state.logic && usedCount() === 0;
   }
 
+  // Logic blanks the view's two letters when no project is open.
+  function renderEmptyHint() {
+    var closed = !/[^ @]/.test(state.shownAssign || '');
+    setText(ui.emptyTitle, closed ? 'No project open in Logic' : 'No tracks on these strips');
+    setText(ui.emptyText, closed ? 'Open one on the Mac and its tracks appear here.' :
+      'Logic is showing the strips past your last track. ' +
+      'Also using a hardware controller? Give Legacy Remote its own row in ' +
+      'Logic\u2019s Control Surfaces Setup.');
+    ui.emptyFirst.style.display = closed ? 'none' : 'block';
+  }
+
   function updateEmpty() {
     var pending = false;
     for (var g = 0; g < ui.strips.length; g++) {
@@ -632,6 +643,7 @@
           }
         }
         if (noTracks()) {
+          renderEmptyHint();
           ui.emptyHint.style.display = 'block';
         }
       }, HIDE_DELAY);
@@ -1171,6 +1183,7 @@
       case 'assign':
         setText(ui.assign, ev.text);
         state.shownAssign = ev.text;
+        renderEmptyHint();
         if (display.held(ev.text)) {
           sendView.held(ev.text);
           break;   // a button is held: wait for the view it leads to
@@ -1643,12 +1656,9 @@
         state.strips[i].touched = on;
       }
     }, ui.viewport);
-    el('b', null, ui.emptyHint).appendChild(document.createTextNode('No tracks on these strips'));
-    el('div', null, ui.emptyHint).appendChild(document.createTextNode(
-      'Logic is showing the strips past your last track. ' +
-      'Also using a hardware controller? Give Legacy Remote its own row in ' +
-      'Logic\u2019s Control Surfaces Setup.'));
-    var firstBtn = el('div', 'btn empty-first', ui.emptyHint);
+    ui.emptyTitle = el('b', null, ui.emptyHint);
+    ui.emptyText = el('div', null, ui.emptyHint);
+    var firstBtn = ui.emptyFirst = el('div', 'btn empty-first', ui.emptyHint);
     setText(firstBtn, 'Show my first tracks');
     bindPointer(firstBtn, function () {
       return { start: firstTracks, move: function () {}, end: function () {} };

@@ -19,10 +19,18 @@ def cells(line):
     return [line[i * CELL:(i + 1) * CELL].strip() for i in range(PER_UNIT)]
 
 
+def is_text(line):
+    """A sentence across the strips, like an alert's "Do you want to save the changes made to...":
+    Logic leaves the last character of each strip blank in track names."""
+    return any(c != " " for c in (line or "").ljust(CELL * PER_UNIT)[CELL - 1::CELL])
+
+
 def track_names(lines):
     """The line with the track names that the volume view shows, or None while something is over
-    it: a message, a menu, or the name of the fader or knob being moved."""
+    it: a message, an alert, a menu, or the name of the fader or knob being moved."""
     shown = cells(lines[0])
+    if is_text(lines[0]):
+        return None
     if " parameter: " in lines[0] or "Volume" in shown or "Pan" in shown:
         return None
     if not lines[0].strip() and lines[1].strip():
