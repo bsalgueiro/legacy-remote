@@ -198,12 +198,12 @@
   .why { display: -webkit-box; display: -webkit-flex; display: flex;
          -webkit-box-align: center; -webkit-align-items: center; align-items: center; }
   .why-text { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; padding-right: 40px; }
-  .why-art { width: 240px; -webkit-flex-shrink: 0; flex-shrink: 0; text-align: center; }
+  .why-art { width: 300px; -webkit-flex-shrink: 0; flex-shrink: 0; text-align: center; }
   .why-art svg { display: block; width: 100%; height: auto; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
   @media (max-width: 860px) {
     .why { display: block; }
     .why-text { padding-right: 0; }
-    .why-art { width: 200px; margin: 16px auto 0; }
+    .why-art { width: 250px; margin: 16px auto 0; }
   }
 
   /* ---------- motion and effects ----------
@@ -421,18 +421,26 @@
       </p>
     </div>
     <div class="why-art">
-      <svg viewBox="0 0 240 180" role="img" aria-labelledby="why-art-title">
-        <title id="why-art-title">A dollar bill crossed out: nothing to buy</title>
-        <g transform="rotate(-8 120 90)">
-          <rect x="30" y="52" width="180" height="84" rx="8" fill="#2f8f52" stroke="#3ec46d" stroke-width="2"/>
-          <rect x="40" y="62" width="160" height="64" rx="4" fill="none" stroke="#7fe0a2" stroke-width="1.5" opacity=".6"/>
-          <circle cx="120" cy="94" r="22" fill="#3ec46d" stroke="#7fe0a2" stroke-width="1.5"/>
-          <text x="120" y="104" text-anchor="middle" fill="#06140b" font-size="28" font-weight="800">$</text>
-          <text x="54" y="82" text-anchor="middle" fill="#7fe0a2" font-size="14" font-weight="700">1</text>
-          <text x="186" y="118" text-anchor="middle" fill="#7fe0a2" font-size="14" font-weight="700">1</text>
+      <svg viewBox="-16 14 272 172" role="img" aria-labelledby="why-art-title">
+        <title id="why-art-title">A dollar bill with wings, crossed out: nothing to buy</title>
+        <g transform="rotate(-6 120 102)">
+        <g transform="translate(58 82) scale(-1 1)">
+        <path d="M0 4 C2 -24 22 -48 64 -56 C63 -47 58 -40 50 -36 C55 -35 59 -35 62 -36 C59 -26 52 -20 43 -18 C47 -16 51 -16 54 -17 C49 -7 38 -1 27 0 C18 1 8 8 2 18 Z" fill="#e3f6ea"/>
+        <path d="M9 -4 C16 -22 30 -35 50 -42 M12 1 C20 -12 32 -20 46 -24" fill="none" stroke="#8fd9aa" stroke-width="2" stroke-linecap="round"/>
         </g>
-        <circle cx="120" cy="90" r="74" fill="none" stroke="#ff5a4f" stroke-width="10"/>
-        <line x1="68" y1="38" x2="172" y2="142" stroke="#ff5a4f" stroke-width="10" stroke-linecap="round"/>
+        <g transform="translate(182 82)">
+        <path d="M0 4 C2 -24 22 -48 64 -56 C63 -47 58 -40 50 -36 C55 -35 59 -35 62 -36 C59 -26 52 -20 43 -18 C47 -16 51 -16 54 -17 C49 -7 38 -1 27 0 C18 1 8 8 2 18 Z" fill="#e3f6ea"/>
+        <path d="M9 -4 C16 -22 30 -35 50 -42 M12 1 C20 -12 32 -20 46 -24" fill="none" stroke="#8fd9aa" stroke-width="2" stroke-linecap="round"/>
+        </g>
+        <rect x="54" y="66" width="132" height="72" rx="8" fill="#2f8f52" stroke="#3ec46d" stroke-width="2"/>
+        <rect x="62" y="74" width="116" height="56" rx="4" fill="none" stroke="#7fe0a2" stroke-width="1.5" opacity=".6"/>
+        <circle cx="120" cy="102" r="31" fill="#3ec46d"/>
+        <text x="120" y="121" text-anchor="middle" fill="#06140b" font-size="54" font-weight="800">$</text>
+        </g>
+        <g fill="none" stroke="#ff5a4f" stroke-width="8">
+        <circle cx="120" cy="102" r="76"/>
+        <path d="M66.3 48.3L173.7 155.7"/>
+        </g>
       </svg>
     </div>
   </div>
