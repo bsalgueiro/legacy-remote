@@ -122,6 +122,44 @@ class GarbageTest(unittest.IsolatedAsyncioTestCase):
         finally:
             server_module.REQUEST_TIMEOUT = timeout
 
+    async def test_one_device_cannot_take_every_connection(self):
+        limit = server_module.MAX_PER_ADDRESS
+        pages = []
+        for _ in range(3):                  # open pages don't count
+            pages.append(FakePage())
+            await pages[-1].connect(self.port)
+            await pages[-1].receive()
+        idle = [await self.raw(b"", read=False) for _ in range(limit)]
+        await asyncio.sleep(0.05)
+        for _ in range(10):
+            try:
+                self.assertEqual(await self.raw(b"GET / HTTP/1.1\r\n\r\n"), b"")
+            except ConnectionError:
+                pass                        # refused before it could ask
+        self.assertEqual(self.bridge._connections, limit + 3)
+        self.assertEqual(len([m for m in self.logs if "Too many connections from" in m]), 1)
+        # Another device still gets in: this one, at its other address.
+        try:
+            other = await asyncio.start_server(self.bridge._handle, "::1", 0)
+        except OSError:
+            other = None                    # no IPv6 here
+        if other:
+            reader, writer = await asyncio.open_connection("::1", other.sockets[0].getsockname()[1])
+            writer.write(b"GET / HTTP/1.1\r\n\r\n")
+            self.assertTrue((await asyncio.wait_for(reader.read(), 2)).startswith(b"HTTP/1.1 200"))
+            writer.close()
+            other.close()
+        # The open pages carry on, and the device can come back once it lets go.
+        pages[0].send({"t": "ping", "id": 1})
+        self.assertIn({"t": "pong", "id": 1}, await asyncio.wait_for(pages[0].receive(), 2))
+        for reader, writer in idle:
+            writer.close()
+        for page in pages:
+            page.close()
+        await asyncio.sleep(0.1)
+        await self.assert_still_serving()
+        self.assertEqual(self.bridge._addresses, {})
+
     async def test_clients_vanishing_mid_request(self):
         for data in [b"GET / HT", ws_request()[:30], b"POST /pair HTTP/1.1\r\n"]:
             reader, writer = await self.raw(data, read=False)
@@ -203,6 +241,22 @@ class GarbageTest(unittest.IsolatedAsyncioTestCase):
         watcher.close()
         self.assertEqual(self.bridge.port.sent, [])
         await self.assert_still_serving()
+
+    async def test_endless_empty_fragments(self):
+        reader, writer = await self.ws()
+        writer.write(frame(0x1, b"", fin=False) + frame(0x0, b"", fin=False) * 3000)
+        rest = await asyncio.wait_for(reader.read(), 5)
+        self.assertIn(struct.pack(">H", 1009), rest)               # closed: too big
+        writer.close()
+        await self.assert_still_serving()
+
+    async def test_ping_flood_leaves_time_for_the_others(self):
+        reader, writer = await self.ws()
+        writer.write(frame(0x9, b"") * 20000)
+        start = asyncio.get_running_loop().time()
+        await self.assert_still_serving()
+        self.assertLess(asyncio.get_running_loop().time() - start, 1)
+        writer.close()
 
     async def test_vanishing_mid_frame_and_fragmented_ok(self):
         reader, writer = await self.ws()

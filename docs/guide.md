@@ -116,7 +116,7 @@ it. Double-click **`Start Legacy Remote.command`** in the **Legacy Remote** fold
 the first time in the same way. A Terminal window shows the same addresses and pairing code:
 
 ```
-Legacy Remote 0.3.0
+Legacy Remote 0.3.1
 MIDI ports: Legacy Remote, Legacy Remote XT 1, … Legacy Remote XT 7 (64 strips)
 
 Open one of these addresses on your iPad, tablet or PC:

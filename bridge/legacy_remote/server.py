@@ -30,6 +30,7 @@ MAX_FILE_BYTES = 8 * 1024 * 1024
 REQUEST_TIMEOUT = 10.0   # seconds to send the request headers (and body)
 IDLE_TIMEOUT = 120.0     # pages ping every 5 s; silent connections are closed
 MAX_CONNECTIONS = 128    # open sockets at once
+MAX_PER_ADDRESS = 24     # ...and from one device, besides its open pages (a browser uses about 6)
 MAX_CLIENTS = 32         # connected pages at once
 MAX_EVENTS_PER_MESSAGE = 100
 EVENT_RATE = 1000.0      # events a second a page may send on average...
@@ -158,6 +159,7 @@ class Bridge(object):
         self.allow_any_address = allow_any_address
         self._warned = {}
         self._connections = 0
+        self._addresses = {}         # address -> its open sockets
         self.log = log
         self.debug = debug
         self.units = [Unit(i, self._queue) for i in range(1 + extenders)]
@@ -758,6 +760,14 @@ class Bridge(object):
             self._warn("busy", "Too many connections: refusing new ones for now.")
             writer.transport.abort()
             return
+        # One device must not take every connection and keep the others out.
+        opened = self._addresses.get(address, 0)
+        if opened - sum(client.address == address for client in self.clients) >= MAX_PER_ADDRESS:
+            self._warn("many-open:" + address, "Too many connections from %s: refusing more from it "
+                       "for now." % address)
+            writer.transport.abort()
+            return
+        self._addresses[address] = opened + 1
         self._connections += 1
         try:
             await self._handle_connection(reader, writer, address)
@@ -766,6 +776,9 @@ class Bridge(object):
             self._warn("error:" + address, "Ignored a bad request from %s: %r" % (address, exc))
         finally:
             self._connections -= 1
+            self._addresses[address] -= 1
+            if not self._addresses[address]:
+                del self._addresses[address]
             try:
                 writer.close()
             except Exception:

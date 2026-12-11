@@ -16,6 +16,9 @@ import struct
 
 _GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 MAX_MESSAGE = 64 * 1024
+MAX_FRAGMENTS = 1024    # frames in one message: empty ones don't count towards its size
+EXTRA_FRAMES = 50       # pings and fragments read in a row before a short pause...
+EXTRA_PAUSE = 0.01      # ...so that a flood of them leaves time for the other pages
 SEND_TIMEOUT = 2.0      # a client that stops reading is dropped after this long
 
 OP_CONT, OP_TEXT, OP_BINARY, OP_CLOSE, OP_PING, OP_PONG = 0x0, 0x1, 0x2, 0x8, 0x9, 0xA
@@ -125,7 +128,11 @@ class WebSocket(object):
         parts = []
         size = 0
         kind = None
+        frames = 0
         while True:
+            frames += 1
+            if frames % EXTRA_FRAMES == 0:
+                await asyncio.sleep(EXTRA_PAUSE)
             try:
                 fin, opcode, payload = await self._read_frame()
             except ProtocolError as exc:
@@ -150,7 +157,7 @@ class WebSocket(object):
                 kind = opcode
             parts.append(payload)
             size += len(payload)
-            if size > self.max_message:
+            if size > self.max_message or len(parts) > MAX_FRAGMENTS:
                 self.close(CLOSE_TOO_BIG)
                 raise ProtocolError("message too large", CLOSE_TOO_BIG)
             if not fin:

@@ -43,8 +43,8 @@ other pages carry on.
 | Limit | Value |
 |---|---|
 | Request headers | 16 KB, 100 lines, sent within 10 s |
-| Connections at once | 128 sockets, 32 connected pages |
-| WebSocket message | 64 KB (after joining fragments). Text only, masked, valid UTF-8, RFC 6455 framing; anything else closes that connection |
+| Connections at once | 128 sockets, 32 connected pages. From one address, 24 sockets besides its connected pages |
+| WebSocket message | 64 KB (after joining fragments, at most 1024). Text only, masked, valid UTF-8, RFC 6455 framing; anything else closes that connection |
 | Silence | A page that sends nothing for 120 s is disconnected (the page pings every 5 s) |
 | Events | 100 per message, about 1000 per second per page (bursts of 2000); extra events are dropped |
 | Slow readers | A page that doesn't take an update within 2 s is disconnected; each page has its own queue |
