@@ -51,6 +51,11 @@
   .brand { color: #fff; font-weight: 700; font-size: 18px; -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; }
   .brand img { width: 32px; height: 32px; border-radius: 8px; vertical-align: middle; margin-right: 10px; }
   .nav a.link { color: #c6c9ce; margin-left: 24px; font-size: 15px; }
+  .beta {
+    margin-left: 24px; padding: 3px 9px; border: 2px solid #ff9a2e; border-radius: 6px; color: #ff9a2e;
+    font-size: 13px; line-height: 1.3; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase;
+    -webkit-transform: rotate(6deg); transform: rotate(6deg);
+  }
 
   /* hero */
   .hero { padding: 24px 0 72px; text-align: center; }
@@ -171,11 +176,18 @@
     .hero h1 { font-size: 32px; }
     h2 { font-size: 26px; }
     .nav a.link.optional { display: none; }
+    .nav a.link, .beta { margin-left: 14px; }
+    .brand { font-size: 16px; white-space: nowrap; }
+    .brand img { width: 28px; height: 28px; margin-right: 8px; }
+    .beta { padding: 2px 6px; font-size: 11px; letter-spacing: 1px; }
     .tablet { padding: 8px; border-radius: 18px; margin-bottom: 28px; }
     .flow { display: block; }
     .wifi { padding: 32px 16px 16px; }
     .mac { padding: 28px 14px 14px; }
     .arrow { display: block; text-align: center; padding: 6px 0; -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+  }
+  @media (max-width: 374px) {
+    .nav a.guide { display: none; }         /* the button below the title goes there too */
   }
   /* why: text beside a saving-money illustration */
   .why { display: -webkit-box; display: -webkit-flex; display: flex;
@@ -360,8 +372,9 @@
     <a class="brand" href="./"><img src="images/icon.png" alt="">Legacy Remote</a>
     <a class="link optional" href="#features">Features</a>
     <a class="link optional" href="#start">Get started</a>
-    <a class="link" href="guide">Guide</a>
+    <a class="link guide" href="guide">Guide</a>
     <a class="link" href="https://github.com/bsalgueiro/legacy-remote">GitHub</a>
+    <span class="beta">Beta</span><!-- until version 1.0 -->
   </div>
 </div>
 
@@ -392,13 +405,10 @@
       <h2>Why Legacy Remote?</h2>
       <p class="lede">
         Apple's Logic Remote needs a recent version of iPadOS, so millions of perfectly good
-        iPads can't run it. An iPad 2 from 2011 or an iPad mini 1 from 2012 can still show a controller and respond to your
-        fingers: it just needs something that doesn't ask for an update. Legacy Remote only asks
-        for a web browser and your Wi-Fi.
+        iPads can't run it. Legacy Remote just needs a browser and Wi-Fi.
       </p>
       <p class="lede">
-        No new tablet and no hardware controller to buy: the one you need is probably already
-        in a drawer.
+        Nothing new to buy: the controller you need is probably already in a drawer.
       </p>
     </div>
     <div class="why-art">
@@ -475,7 +485,7 @@
     <div class="grid">
       <div class="card"><div>
         <h3>Up to 128 tracks</h3>
-        <p>64 tracks with faders out of the box, up to 128 if you need them. Swipe across the names at the bottom to scroll; the master stays put.</p>
+        <p>64 tracks with faders out of the box, up to 128 if you need them.</p>
       </div></div>
       <div class="card"><div>
         <h3>Mute, solo, record</h3>
@@ -491,8 +501,8 @@
       </div></div>
       <div class="card"><div>
         <h3>Several devices at once</h3>
-        <p>Faders on the iPad, transport on your phone. Every device stays in sync, and each one
-        pairs once with a code, so nobody else on your network can join.</p>
+        <p>Every device stays in sync, and each one pairs once with a code, so
+        nobody else on your network can join.</p>
       </div></div>
       <div class="card"><div>
         <h3>A small Mac app</h3>
@@ -583,7 +593,7 @@
     <h2>Questions</h2>
     <details>
       <summary>Is it free?</summary>
-      <p>Yes. Legacy Remote is open source under the MIT license.</p>
+      <p>Yes, Legacy Remote is free and open source under the MIT license.</p>
     </details>
     <details>
       <summary>Which versions of Logic Pro and macOS does it need?</summary>
