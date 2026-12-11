@@ -139,6 +139,7 @@
   .views figure { width: 46%; margin: 0 1.5% 28px; }
   .views .tablet { padding: 10px; margin-bottom: 0; border-radius: 22px; box-shadow: none; }
   .views .tablet img { width: 100%; border-radius: 8px; }
+  .views .lead { width: 64%; }              /* on a row of its own: the others go two by two */
   .views figcaption { text-align: left; font-size: 15px; color: #a9aeb5; }
   .views figcaption b { color: #e8eaed; }
 
@@ -175,7 +176,7 @@
     body { font-size: 16px; }
     section { padding: 56px 0; }
     .card { width: 100%; }
-    .views figure { width: 100%; margin: 0 0 24px; }
+    .views figure, .views .lead { width: 100%; margin: 0 0 24px; }
     .hero { padding-top: 12px; }
     .hero h1 { font-size: 32px; }
     h2 { font-size: 26px; }
@@ -478,6 +479,11 @@
       Faders, sends, plug-ins and the Channel EQ, on any screen you already have.
     </p>
     <div class="shots views">
+      <figure class="lead">
+        <div class="tablet"><img src="images/ipad-landscape.png" width="1024" height="768" loading="lazy"
+             alt="The Volume view: a strip for each track, with its pan knob, buttons, level and fader"></div>
+        <figcaption><b>Volume.</b> All tracks' faders and pans from your session.</figcaption>
+      </figure>
       <figure>
         <div class="tablet"><img src="images/ipad-sends.png" width="1024" height="768" loading="lazy"
              alt="The Sends view: a knob for each send of the selected track, with where it goes and its level, and Add send"></div>

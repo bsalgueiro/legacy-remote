@@ -32,7 +32,7 @@ TRACKS = ["Kick", "Snare", "OH", "Bass", "Keys", "Piano", "Lead Vx", "BV",
           "Gtr L", "Gtr R", "Strings", "Pad", "Reverb", "Delay"]
 FADERS = [11800, 11200, 10400, 12100, 10800, 9900, 12443, 10200,
           11000, 11000, 9600, 10300, 8800, 8200]
-PANS = [6, 5, 6, 6, 4, 8, 6, 7, 2, 10, 6, 6, 6, 6]     # V-Pot ring position, 6 = centre
+PANS = [6, 6, 6, 6, 4, 8, 6, 7, 2, 10, 6, 6, 6, 6]     # V-Pot ring position, 6 = centre
 MASTER = 12443                                         # 0 dB
 EXTENDERS = 7
 
