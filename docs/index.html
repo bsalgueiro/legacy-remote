@@ -41,6 +41,8 @@
   }
   .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
   section { padding: 80px 0; border-top: 1px solid #1f2226; }
+  /* Every other section a shade darker, for some variety down the page. */
+  section.alt { background: #0a0b0d; border-top-color: #1a1c20; }
   .lede { font-size: 19px; color: #a9aeb5; max-width: 680px; }
   .muted { color: #8a8f96; }
 
@@ -409,7 +411,7 @@
   </div>
 </header>
 
-<section>
+<section class="alt">
   <div class="wrap why">
     <div class="why-text">
       <h2>Why Legacy Remote?</h2>
@@ -472,7 +474,7 @@
   </div>
 </section>
 
-<section id="features">
+<section id="features" class="alt">
   <div class="wrap">
     <h2>A real controller for Logic</h2>
     <p class="lede">
@@ -570,7 +572,7 @@
   </div>
 </section>
 
-<section id="start">
+<section id="start" class="alt">
   <div class="wrap">
     <h2>Get started in a few minutes</h2>
     <ol class="steps">
