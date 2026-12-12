@@ -13,3 +13,7 @@ build/
 # Editors
 .vscode/
 .idea/
+
+# Claude Code (the project's rules and skills are kept)
+.claude/worktrees/
+.claude/settings.local.json

@@ -2,7 +2,13 @@
 
 Start the demo first (python3 tools/demo_logic.py), then:
 
-    python3 tools/screenshots.py
+    python3 tools/screenshots.py                    # every Grey picture
+    python3 tools/screenshots.py ipad-portrait      # only the pictures named
+
+Each picture has a theme. The demo sets the theme for every page, so run it
+with the theme of the pictures you want (python3 tools/demo_logic.py --theme
+dark for the Dark ones) and pass the same --theme here; pictures in the other
+theme are skipped.
 
 Writes PNGs to docs/images/. Uses only the Python standard library: Chrome is
 driven through its DevTools protocol, in real time, so the meters are live.
@@ -10,6 +16,7 @@ The shots of the Sends and Plug-ins views tap the page's buttons first, as a
 finger would.
 """
 
+import argparse
 import base64
 import json
 import os
@@ -61,17 +68,17 @@ TEMPO = ("tap(document.getElementById('tempo')).then(function () { return wait(3
          ".then(function () { return tap(key('8')); }).then(function () { return wait(300); })")
 VOLUME = "tap(button('Volume')).then(function () { return wait(2500); })"
 
-# name, width, height, mobile, taps before the shot (None: the page as it opens)
+# name, width, height, mobile, taps before the shot (None: the page as it opens), theme
 SHOTS = [
-    ("ipad-landscape", 1024, 768, True, None),
-    ("ipad-portrait", 768, 1024, True, None),
-    ("phone-portrait", 390, 844, True, None),
-    ("phone-landscape", 844, 390, True, None),
-    ("ipad-sends", 1024, 768, True, SENDS),
-    ("ipad-plugins", 1024, 768, True, PLUGINS),
-    ("ipad-plugin-settings", 1024, 768, True, SETTINGS),
-    ("ipad-eq", 1024, 768, True, EQ),
-    ("ipad-tempo", 1024, 768, True, TEMPO),
+    ("ipad-landscape", 1024, 768, True, None, "grey"),
+    ("ipad-portrait", 768, 1024, True, None, "dark"),
+    ("phone-portrait", 390, 844, True, None, "grey"),
+    ("phone-landscape", 844, 390, True, TEMPO, "grey"),
+    ("ipad-sends", 1024, 768, True, SENDS, "grey"),
+    ("ipad-plugins", 1024, 768, True, PLUGINS, "grey"),
+    ("ipad-plugin-settings", 1024, 768, True, SETTINGS, "grey"),
+    ("ipad-eq", 1024, 768, True, EQ, "grey"),
+    ("ipad-tempo", 1024, 768, True, TEMPO, "grey"),
 ]
 
 
@@ -128,6 +135,20 @@ class DevTools(object):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("names", nargs="*", help="pictures to take (default: all in the theme)")
+    parser.add_argument("--theme", default="grey", help="the theme the demo runs with: grey or dark")
+    args = parser.parse_args()
+    known = [s[0] for s in SHOTS]
+    unknown = [n for n in args.names if n not in known]
+    if unknown:
+        parser.error("unknown picture: %s (known: %s)" % (", ".join(unknown), ", ".join(known)))
+    shots = [s for s in SHOTS if (not args.names or s[0] in args.names) and s[5] == args.theme]
+    skipped = [s[0] for s in SHOTS if s[0] in args.names and s[5] != args.theme]
+    if skipped:
+        print("skipped (other theme): %s" % ", ".join(skipped))
+    if not shots:
+        return
     os.makedirs(OUT, exist_ok=True)
     profile = tempfile.mkdtemp()
     chrome = subprocess.Popen([CHROME, "--headless=new", "--hide-scrollbars",
@@ -143,7 +164,7 @@ def main():
                 time.sleep(0.2)
         page = [p for p in pages if p.get("type") == "page"][0]
         tools = DevTools(page["webSocketDebuggerUrl"])
-        for name, width, height, mobile, taps in SHOTS:
+        for name, width, height, mobile, taps, theme in shots:
             tools.call("Emulation.setDeviceMetricsOverride", width=width, height=height,
                        deviceScaleFactor=2, mobile=mobile)
             tools.call("Page.navigate", url=URL)
