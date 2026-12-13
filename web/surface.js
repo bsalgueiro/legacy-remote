@@ -1677,11 +1677,11 @@
     d.firstBtn = sendsPanel() ? 2 : 0;
     // The track name, at the bottom: tall enough to swipe across, less so on short screens
     d.tileH = Math.round(clamp(SH * 0.08, 18, 56));
-    d.gripH = 12;
+    d.gripH = Math.round(clamp(SH * 0.03, 16, 24));
     d.bottomEdge = SH - d.tileH - d.p;
     var btnRows;
     function placeRows() {
-      d.gripTop = d.p + 2;
+      d.gripTop = Math.round(clamp(SH * 0.015, 8, 14));   // room above the grip
       // Room to breathe above and below the knob in the Volume view; tight where space is short
       var gap = d.compact || d.panel ? 6 : Math.round(clamp(SH * 0.02, 8, 16));
       d.knobTop = d.compact ? d.p + 2 : d.gripTop + d.gripH + gap;
@@ -1726,7 +1726,8 @@
     place(ui.rail, 0, 0, railWidth(), SH);
 
     // Swiping over the grips or the names scrolls the strips; the bar above shows where you are.
-    place(ui.panZone, 0, 0, view.viewW, d.compact ? 0 : d.gripTop + d.gripH + 3);
+    // The grips' zone reaches down to just above the knobs, so it's easy to hit.
+    place(ui.panZone, 0, 0, view.viewW, d.compact ? 0 : d.knobTop - 2);
     place(ui.namesZone, 0, d.stripBottom - d.tileH, view.viewW, d.tileH);
     // The arrows that say there are more strips: on the grips, or beside the knobs without them
     var moreTop = d.compact ? d.knobTop : d.gripTop - 4;
