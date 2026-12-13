@@ -163,7 +163,7 @@
 
   // Scrolling of the rail. visible = strips shown: the empty ones at the end
   // (no track in Logic) are hidden.
-  var view = { stripW: 100, viewW: 0, offset: 0, visible: 0, hideTimer: null, emptyTimer: null };
+  var view = { stripW: 100, viewW: 0, offset: 0, visible: 0, compact: false, hideTimer: null, emptyTimer: null };
 
   // ---------- helpers ----------
 
@@ -451,9 +451,13 @@
         s.buttons.push(makeButton(s.root, ALL_BUTTONS[n], null));
       }
     } else {
-      s.value = el('div', 'value', s.root);
       s.vpot = el('div', 'vpot', s.root);
       s.pointer = el('div', 'pointer', s.vpot);
+      // The knob's value (the pan), shown above it only while it is held here.
+      s.knobTip = el('div', 'tip', s.vpot);
+      s.knobText = '';
+      s.knobHeld = false;
+      s.knobTimer = null;
       bindVpot(s);
       s.buttons = [];
       for (var i = 0; i < STRIP_BUTTONS.length; i++) {
@@ -787,12 +791,17 @@
           sentSteps = 0;
           moved = false;
           s.vpot.className += ' pressed';
+          setKnobTipBelow(s, view.compact);
+          holdKnob(s, true);
         },
         move: function (x, y) {
           var steps = Math.round((startY - y) / VPOT_STEP_PX);
           if (Math.abs(startY - y) > 4) {
             moved = true;
           }
+          // Above the knob, or below it where the finger has gone up over that place
+          // (and on short screens, where there's no room above).
+          setKnobTipBelow(s, view.compact || startY - y > 8);
           var delta = steps - sentSteps;
           if (delta !== 0) {
             sentSteps = steps;
@@ -802,6 +811,7 @@
         },
         end: function () {
           s.vpot.className = s.vpot.className.replace(/ pressed/g, '');
+          holdKnob(s, false);
           if (!moved && state.assign === 'PN') {
             // Pressing the V-Pot puts the pan in the centre: on a double tap, as a fader
             // goes to 0 dB, so that a tap by mistake doesn't.
@@ -817,6 +827,41 @@
         }
       };
     });
+  }
+
+  // The knob's tip stays a moment after the finger lifts: Logic's last value comes just after.
+  var KNOB_TIP_LINGER = 1000;  // ms
+
+  function holdKnob(s, held) {
+    clearTimeout(s.knobTimer);
+    s.knobTimer = null;
+    if (held) {
+      s.knobHeld = true;
+      renderKnobTip(s);
+    } else {
+      s.knobTimer = setTimeout(function () {
+        s.knobTimer = null;
+        s.knobHeld = false;
+        renderKnobTip(s);
+      }, KNOB_TIP_LINGER);
+    }
+  }
+
+  function setKnobTipBelow(s, below) {
+    var cls = 'tip' + (below ? ' below' : '');
+    if (s.knobTip.className !== cls) {
+      s.knobTip.className = cls;
+    }
+  }
+
+  function renderKnobTip(s) {
+    var tip = s.knobHeld && s.knobText ? 'block' : 'none';
+    if (tip === 'block') {
+      setText(s.knobTip, s.knobText);
+    }
+    if (s.knobTip.style.display !== tip) {
+      s.knobTip.style.display = tip;
+    }
   }
 
   // ---------- scrolling the strips ----------
@@ -927,7 +972,8 @@
         continue;
       }
       setText(s.name, s.empty ? 'Empty' : trim(namesLine(unit).substr(ch * LCD_CELL, LCD_CELL)));
-      setText(s.value, aboutOneTrack() ? '' : shortValue(lines[1].substr(ch * LCD_CELL, LCD_CELL)));
+      s.knobText = aboutOneTrack() ? '' : shortValue(lines[1].substr(ch * LCD_CELL, LCD_CELL));
+      renderKnobTip(s);
     }
     updateVisible();
     updateEmpty();
@@ -1445,11 +1491,8 @@
     s.name.style.fontSize = d.tileFontPx + 'px';
     s.name.style.lineHeight = d.tileH + 'px';
     if (!master) {
-      s.value.style.fontSize = d.fontPx + 'px';
-      s.value.style.lineHeight = d.nameH + 'px';
       place(s.grip, d.p + 2, d.gripTop, SW - 2 * d.p - 4, d.gripH);
       place(s.vpot, (SW - d.knob) / 2, d.knobTop, d.knob, d.knob);
-      place(s.value, d.p, d.p + 2, SW - 2 * d.p - 1, d.nameH);
       layoutButtons(s.buttons, STRIP_BUTTONS, SW, d);
     } else {
       // In Sends there's no Mute or Solo (see STRIP_BUTTONS), so not for all of them either.
@@ -1638,8 +1681,7 @@
     d.bottomEdge = SH - d.tileH - d.p;
     var btnRows;
     function placeRows() {
-      // The value is above the grip, except where the view has none there.
-      d.gripTop = d.p + 2 + (d.panel ? 0 : d.nameH + 4);
+      d.gripTop = d.p + 2;
       d.knobTop = d.compact ? d.p + 2 : d.gripTop + d.gripH + 6;
       // Strip buttons: a 2 x 2 block, or one column on narrow strips (phones held
       // upright), where side by side they'd be too small to hit. The fader gets shorter.
@@ -1652,12 +1694,13 @@
     d.compact = false;
     placeRows();
     if (d.bottomEdge - d.faderTop < 60) {
-      // A short screen (a phone on its side): no value and no grip, so that the fader and the
+      // A short screen (a phone on its side): no grip, so that the fader and the
       // name fit. Swiping over the names still scrolls.
       d.compact = true;
       placeRows();
     }
     ui.stripsBox.className = (d.panel ? 'panel-view' : '') + (d.compact ? ' compact' : '');
+    view.compact = d.compact;
     // Tall and narrow, but short enough to leave the fader room to move
     d.capH = Math.round(clamp(Math.min(SH * 0.09, (d.bottomEdge - d.faderTop) * 0.3), 20, 60));
     d.capW = Math.round(Math.min(SW * 0.42, d.capH * 0.72, 42));
