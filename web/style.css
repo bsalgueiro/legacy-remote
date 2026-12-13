@@ -324,6 +324,17 @@ html.dark, .dark body { background: #262626; }
 .plugins-back-arrow { position: absolute; left: 12px; top: 50%; width: 11px; height: 11px; margin-top: -7px;
   border-left: 3px solid #e0e0e0; border-bottom: 3px solid #e0e0e0; border-radius: 1px;
   -webkit-transform: rotate(45deg); -ms-transform: rotate(45deg); transform: rotate(45deg); }
+/* The open plug-in on or off, as in Logic's plug-in window: a round power button,
+   blue with a white symbol when on, grey with a dark one when off (bypassed). */
+.plugins .plugins-power { border-radius: 50%; background: #4a4c50; border-color: #2a2c30; color: #1c1c1c; }
+.plugins .plugins-power.on { background: #1a6fe0; border-color: #0d4791; color: #fff; }
+.plugins .plugins-power.pressed { background: #6c6c6c; }
+.plugins .plugins-power.on.pressed { background: #2a84f0; }
+.plugins .plugins-power.busy { opacity: 0.6; }
+.plugins-power-ring { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -6px 0 0 -7px;
+  border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; }
+.plugins-power-bar { position: absolute; left: 50%; top: 50%; width: 2px; height: 8px; margin: -9px 0 0 -1px;
+  background: currentColor; }
 .plugins-title { position: absolute; color: #f0f0f0; font-size: 17px; font-weight: bold; white-space: nowrap; overflow: hidden; }
 .plugins-note { position: absolute; color: #b0b0b0; font-size: 13px; text-align: center; }
 /* Loading or opening: a ring turning over the note. */
