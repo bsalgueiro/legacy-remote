@@ -52,9 +52,6 @@ html.dark, .dark body { background: #262626; }
 .dark .plugins, .dark .eq, .dark .send-picker { background: #1e1e1e; }
 .dark .comp { background: #191d2d; }
 .dark .comp-knob { background: #252b3c; border-color: #111322; }
-.dark .gain { background: #191d2d; }
-.dark .gain-slider, .dark .gain-switch, .dark .gain-mono-half { background: #252b3c; border-color: #111322; }
-.dark .gain-switch.on, .dark .gain-mono-half.on { background: #4cb4ff; border-color: #4cb4ff; }
 .dark .plugins, .dark .eq-head { border-color: #000; }
 .dark .send-bus { background: #373737; }
 .dark .tempo-panel, .dark .tempo-notice { background: #1e1e1e; border-color: #4f4f4f; }
@@ -425,7 +422,6 @@ html.dark, .dark body { background: #262626; }
   text-align: right;
 }
 
-
 /* ---------- scrolling strips ---------- */
 .viewport { position: absolute; overflow: hidden; }
 .rail { position: absolute; left: 0; top: 0; }
@@ -522,42 +518,31 @@ html.dark, .dark body { background: #262626; }
 .comp-knob-label, .comp-knob-value, .comp-knob-ring { position: absolute; }
 .comp-knob-label { color: #9dacc4; font-size: 11px; text-align: center; overflow: hidden; }
 .comp-knob-value { color: #4cb4ff; font-size: 13px; text-align: center; overflow: hidden; }
-/* Adaptive Limiter (limit.js): Remove DC as a button */
-.lim-switch .comp-knob-value { color: #9dacc4; }
-.lim-switch.lim-on .comp-knob-value { color: #4cb4ff; font-weight: bold; }
-.lim-switch.lim-on { border-color: #4cb4ff; }
 
-/* ---------- Noise Gate graph (gate.js: the Compressor's look, plus buttons) ---------- */
-.gate-switch .comp-knob-value { color: #dae5f5; }
-.gate-switch.on { background: #1d3a55; }
-.gate-switch.on .comp-knob-value { color: #4cb4ff; }
-.dark .gate-switch.on { background: #183049; }
-
-/* ---------- DeEsser 2 graph (deess.js; its knobs are the Compressor's) ---------- */
-.deess-switch .comp-knob-value { color: #9dacc4; font-size: 15px; }
-.deess-switch.on, .dark .deess-switch.on { background: #4cb4ff; }
-.deess-switch.on .comp-knob-label, .deess-switch.on .comp-knob-value { color: #191d2d; }
-
-/* ---------- Gain (gain.js) ---------- */
-.gain { position: absolute; z-index: 5; background: #262c3e; }
-.gain-slider { background: #2b3144; }
-.gain-slider.pressed { background: #323a4e; }
-.gain-label, .gain-value, .gain-canvas, .gain-switch-label, .gain-switch-value, .gain-mono, .gain-mono-label { position: absolute; }
-.gain-label, .gain-switch-label, .gain-mono-label { color: #9dacc4; font-size: 11px; text-align: center; overflow: hidden; }
-.gain-value { color: #4cb4ff; font-size: 16px; text-align: center; overflow: hidden; }
-.gain-slider.side .gain-label { text-align: left; }
-.gain-slider.side .gain-value { text-align: right; }
-.gain-switch { background: #2b3144; }
-.gain-switch-value { color: #7888a3; font-size: 13px; text-align: center; overflow: hidden; }
-.gain-switch.on { background: #4cb4ff; border-color: #4cb4ff; }
-.gain-switch.on .gain-switch-label, .gain-switch.on .gain-switch-value { color: #161929; }
-.gain-switch.pressed { background: #3e485d; }
-.gain-mono-half { font-size: 13px; color: #9dacc4; }
-.gain-mono-half.on { background: #4cb4ff; border-color: #4cb4ff; color: #161929; }
-.gain.compact .gain-value { font-size: 14px; }
-.gain.compact .gain-mono-half { font-size: 10px; }
-.gain.compact .gain-switch-label { font-size: 12px; font-weight: bold; color: #bfcde1; }
-.gain.compact .gain-switch.on .gain-switch-label { color: #161929; }
+/* Plug-ins laid out like Logic's own windows (plugui.js): navy, mint knobs. The same in
+   both themes, as in Logic. No gradients where they aren't known (old browsers: the
+   colour underneath). */
+.pu { position: absolute; z-index: 5; background-color: #22395a;
+  background-image: -webkit-linear-gradient(top, #2a4669, #1c2f47);
+  background-image: linear-gradient(to bottom, #2a4669, #1c2f47); }
+.pu.grid { background-image: none; background-color: #213753; }
+.pu-section { position: absolute; border-left: 1px solid #1a2b40; }
+.pu-section.meters { background-color: #162435; background-image: none; }
+.pu-knob, .pu-toggle, .pu-choice, .pu-slider, .pu-meter { position: absolute; cursor: pointer; }
+.pu-label, .pu-value, .pu-canvas, .pu-button, .pu-meter-title { position: absolute; }
+.pu-label { color: #a9b7c7; font-size: 11px; text-align: center; overflow: hidden; white-space: nowrap; }
+.pu-value { color: #eef3f8; font-size: 14px; text-align: center; overflow: hidden; white-space: nowrap; }
+.pu-knob.pressed .pu-value, .pu-slider.pressed .pu-value { color: #9bf0c3; }
+.pu-button { background: #2c3a4c; border: 1px solid #3c4d62; border-radius: 3px; color: #b9c6d4;
+  font-size: 11px; text-align: center; text-transform: uppercase; overflow: hidden; white-space: nowrap; }
+.pu-button.on { background: #24493f; border-color: #3f7d68; color: #9bf0c3; }
+.pu-button.pressed { background: #3c4d62; }
+.pu-meter-title { color: #a9b7c7; font-size: 10px; text-align: center; text-transform: uppercase;
+  letter-spacing: 1px; }
+.pu.grid .pu-knob, .pu.grid .pu-slider, .pu.grid .pu-toggle, .pu.grid .pu-choice { background: #2a4263;
+  border-radius: 4px; }
+.pu.grid .pu-value { font-size: 12px; }
+.pu-more { cursor: pointer; font-size: 12px; text-transform: none; }
 
 /* ---------- pairing screen (pair.js) ---------- */
 .ports-warning {
