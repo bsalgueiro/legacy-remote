@@ -841,3 +841,16 @@ class TempoTest(LowLatencyTest):
             self.page.send({"t": "tempo", "v": bad})
         await asyncio.sleep(0.2)
         self.assertEqual(menu.asked, [])
+
+
+class TrackNamesTest(unittest.TestCase):
+    """Recorded from Logic 11, leaving the plug-ins list: some strips keep the list's cells."""
+
+    def test_the_plug_ins_list_is_not_taken_for_track_names(self):
+        from legacy_remote import inputs
+        for line in ("DMB-Ra St Out Master Ins4Pl                         ",
+                     "Ins1Pl Ins2Pl Ins3Pl Ins4Pl Ins5Pl Ins6Pl Ins7Pl Ins8Pl ",
+                     "Ins1Pl Ins2Pl Select Ins4Pl Ins5Pl Ins6Pl Ins7Pl Ins8Pl "):
+            self.assertIsNone(inputs.track_names([line, ""]), line)
+        names = "DMB-Ra St Out Master                                    "
+        self.assertEqual(inputs.track_names([names, "0      0"]), names)

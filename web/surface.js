@@ -521,7 +521,9 @@
 
   // Not so while a display still has the names of sends or inserts on it.
   function showsTracks(lines) {
-    return !lines || !(display.isSendNames(lines[0]) || display.slots(lines));
+    // (Leaving the list, Logic rewrites only some strips: "DMB-Ra St Out Master Ins4Pl".)
+    return !lines || !(display.isSendNames(lines[0]) || display.slots(lines) ||
+      /(^|\s)(Ins\d+Pl|Select)(\s|$)/.test(lines[0]));
   }
 
   function namesLine(u) {

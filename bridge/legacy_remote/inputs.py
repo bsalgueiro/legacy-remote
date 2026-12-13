@@ -14,6 +14,9 @@ BUS = re.compile(r"^(?:Bus|B) (\d+)$")
 MESSAGE = "Channel Strip parameter"
 
 
+PLUGIN_SLOT = re.compile(r"^Ins\d+Pl$")   # a cell of Logic's plug-ins list ("Ins4Pl")
+
+
 def cells(line):
     line = (line or "").ljust(CELL * PER_UNIT)
     return [line[i * CELL:(i + 1) * CELL].strip() for i in range(PER_UNIT)]
@@ -32,6 +35,9 @@ def track_names(lines):
     if is_text(lines[0]):
         return None
     if " parameter: " in lines[0] or "Volume" in shown or "Pan" in shown:
+        return None
+    # Leaving the plug-ins list, Logic rewrites only some strips: "DMB-Ra St Out Master Ins4Pl".
+    if any(PLUGIN_SLOT.match(cell) or cell == "Select" for cell in shown):
         return None
     if not lines[0].strip() and lines[1].strip():
         return None
