@@ -9,6 +9,7 @@ var comp = require(path.join(__dirname, '..', 'web', 'comp.js'));
 var gate = require(path.join(__dirname, '..', 'web', 'gate.js'));
 var deess = require(path.join(__dirname, '..', 'web', 'deess.js'));
 var limit = require(path.join(__dirname, '..', 'web', 'limit.js'));
+var gain = require(path.join(__dirname, '..', 'web', 'gain.js'));
 
 var clock = 0;
 var touched = {};
@@ -499,6 +500,16 @@ var GATE_WIDE = [
    '                                                        ']
 ];
 
+// The Gain view (gain.js), with the frame recorded from Logic 11 (mono track, extenders).
+var GAIN_WIDE = [
+  ['Gain          Balance       Phase Left    Phase Right   ',
+   '0.0           0.0           Norm          Norm          '],
+  ['Swap L/R      Make Mono     -             -             ',
+   'Norm          Stereo                                    '],
+  ['-             -             -             -             ',
+   '                                                        ']
+];
+
 test('the Noise Gate’s settings are read whole, though "Bandpass" runs over a cell', function () {
   var r = display.readPlugin(GATE_WIDE, 'P1', '', false);
   assert.strictEqual(r.kind, 'settings');
@@ -687,6 +698,54 @@ test('the Adaptive Limiter\u2019s levels and estimated reduction', function () {
   assert.strictEqual(limit.reduction(-2, -1, 6, -1), 4);
   assert.strictEqual(limit.reduction(-Infinity, 0, 3, 0), 0);
   assert.strictEqual(limit.meterDb(12), 0);
+});
+
+test('Gain is found by its name, and by its settings', function () {
+  assert.ok(gain.isGain('Gain'));
+  assert.ok(!gain.isGain('AdLimt'));
+  assert.ok(!gain.isGain('Gainer'));
+  var items = display.readPlugin(GAIN_WIDE, 'P4', '', false).items;
+  var found = gain.match(items);
+  assert.strictEqual(found.gain.value, '0.0');
+  assert.strictEqual(found.gain.ch, 0);
+  assert.strictEqual(found.bal.label, 'Balance');
+  assert.strictEqual(found.phl.label, 'Phase Left');
+  assert.strictEqual(found.phr.ch, 6);
+  assert.strictEqual(found.swap.u, 1);
+  assert.strictEqual(found.mono.value, 'Stereo');
+  assert.ok(gain.looksLikeGain(items));
+  // Other plug-ins with a "Gain" setting are not Gain.
+  assert.ok(!gain.looksLikeGain(display.readPlugin(COMP_WIDE, 'P2', '', false).items));
+  assert.ok(!gain.looksLikeGain(display.readPlugin([
+    ['Input Scale   Gain          Out Ceiling                 ',
+     '0.0           3.0           0.0                         '],
+    ['Lookahead     Remove DC     -             -             ',
+     '50            On                                        ']], 'P3', '', false).items));
+  assert.ok(!comp.looksLikeCompressor(items));
+});
+
+test('Gain’s values are read and tidied', function () {
+  assert.strictEqual(gain.parseValue('-3.5 dB'), -3.5);
+  assert.strictEqual(gain.parseValue('+6,0'), 6);
+  assert.strictEqual(gain.parseValue('-inf'), -Infinity);
+  assert.strictEqual(gain.tidy('gain', '0.0'), '0.0 dB');
+  assert.strictEqual(gain.tidy('gain', '6.5'), '+6.5 dB');
+  assert.strictEqual(gain.tidy('gain', '-12.0 d'), '-12.0 dB');
+  assert.strictEqual(gain.tidy('bal', '0.0'), 'C');
+  assert.strictEqual(gain.tidy('bal', '-30.0'), 'L 30.0');
+  assert.strictEqual(gain.tidy('bal', '25.0'), 'R 25.0');
+  // The switches: only "Norm", "Off" and "Stereo" were seen; anything else is on.
+  assert.strictEqual(gain.isOn('Norm'), false);
+  assert.strictEqual(gain.isOn('Invert'), true);
+  assert.strictEqual(gain.isOn('Inv'), true);
+  assert.strictEqual(gain.isOn('On'), true);
+  assert.strictEqual(gain.isOn(''), null);
+  assert.strictEqual(gain.isMono('Stereo'), false);
+  assert.strictEqual(gain.isMono('Mono'), true);
+  assert.strictEqual(gain.isMono('L+R'), true);
+  // The fader's ends widen when Logic shows more than the guess.
+  assert.deepStrictEqual(gain.range(gain.ROLES[0], 0), { lo: -50, hi: 50 });
+  assert.deepStrictEqual(gain.range(gain.ROLES[0], -72.5), { lo: -80, hi: 50 });
 });
 
 var failed = 0;

@@ -12,8 +12,8 @@ page sends is ignored.
 Press EQ twice on the page for a simulated Channel EQ (Name/Value shows its
 values, V-Pots change them roughly the way Logic does), and Pan to go back.
 --eq starts there. Open the Compressor in the Plug-ins view (Lead Vx, insert 2) for a
-simulated Compressor; --comp starts there. Inserts 4, 5 and 8 are a Noise Gate, DeEsser 2
-and an Adaptive Limiter (--gate, --deess, --limit).
+simulated Compressor; --comp starts there. Inserts 4, 5, 6 and 8 are a Noise Gate, DeEsser 2,
+Gain and an Adaptive Limiter (--gate, --deess, --gain, --limit).
 """
 
 import argparse
@@ -246,8 +246,8 @@ def eq_text(kind, v):
 
 # Plug-ins: each track's first insert ("P1"), and the selected track's (Lead Vx) eight.
 FIRST_INSERT = {0: "Cha EQ", 1: "Comprs", 3: "Cha EQ", 6: "Cha EQ"}
-INSERTS = ["Cha EQ", "Comprs", "", "NoiGat", "DeEss2", "", "", "AdLimt"]
-INSERTS_ON = [True, True, False, True, True, False, False, True]   # Logic shows "*" before one that is off
+INSERTS = ["Cha EQ", "Comprs", "", "NoiGat", "DeEss2", "Gain", "", "AdLimt"]
+INSERTS_ON = [True, True, False, True, True, True, False, True]   # Logic shows "*" before one that is off
 # A plug-in's settings: [short name, value, format, step, lowest, highest, long name, wide format].
 # A number step is added per V-Pot step; "x1.06" multiplies (as Logic turns frequencies,
 # ratios and times). A format that is a tuple names the choices, the value is the index.
@@ -281,6 +281,19 @@ COMPRESSOR = [
     ["Gain", 0.0, "%.1f dB", 0.5, -20, 20, "Gain", "%.1f"],
 ]
 COMP_PARAMS = [list(p) for p in COMPRESSOR]   # the open plug-in's settings
+
+# Gain as recorded from Logic 11 with extenders (long names, wide values): Gain "0.0",
+# Balance "0.0", Phase Left/Right "Norm", Swap L/R "Norm", Make Mono "Stereo". Guessed:
+# the short names and units (one unit), the ranges and steps, and the values when on.
+GAIN = [
+    ["Gain", 0.0, "%.1f dB", 0.5, -50, 50, "Gain", "%.1f"],
+    ["Balnce", 0.0, "%.1f", 1, -100, 100, "Balance", "%.1f"],
+    ["PhaseL", 0, ("Norm", "Invert"), 1, 0, 1, "Phase Left", ("Norm", "Invert")],
+    ["PhaseR", 0, ("Norm", "Invert"), 1, 0, 1, "Phase Right", ("Norm", "Invert")],
+    ["SwapLR", 0, ("Norm", "Swap"), 1, 0, 1, "Swap L/R", ("Norm", "Swap")],
+    ["MkMono", 0, ("Stereo", "Mono"), 1, 0, 1, "Make Mono", ("Stereo", "Mono")],
+]
+GAIN_PARAMS = [list(p) for p in GAIN]
 
 # The Adaptive Limiter, as recorded from Logic 11 with extenders (wide layout): Input Scale,
 # Gain, Out Ceiling, a blank setting, then Lookahead and Remove DC. Values without units.
@@ -328,7 +341,8 @@ DEESSER = [
     ["FltSol", 0, ("Off", "On"), 1, 0, 1, "Filter Solo", ("Off", "On")],
 ]
 DEESS_PARAMS = [list(p) for p in DEESSER]
-WIDE_PLUGINS = ("Compressor", "Noise Gate", "DeEsser 2", "Adaptive Limiter")   # shown 4 settings a unit, with long names
+WIDE_PLUGINS = ("Compressor", "Noise Gate", "DeEsser 2", "Adaptive Limiter",
+                "Gain")   # shown 4 settings a unit, with long names
 
 
 # --reverb adds a plug-in that is slow to open and has "--" as the value of some settings.
@@ -339,8 +353,10 @@ REVERB_PARAMS = [["Dry", 0.0, "%.1f dB", 0.5], ["Wet", -6.0, "%.1f dB", 0.5],
 COMP_ONLY = list(COMP_PARAMS)
 OPENS = {"Comprs": (COMP_ONLY, "Compressor"), "NoiGat": (GATE_PARAMS, "Noise Gate"),
          "DeEss2": (DEESS_PARAMS, "DeEsser 2"), "AdLimt": (LIMIT_PARAMS, "Adaptive Limiter"),
+         "Gain": (GAIN_PARAMS, "Gain"),
          "SpacD": (REVERB_PARAMS, "Space Designer")}
-STARTS = [("comp", "Comprs"), ("gate", "NoiGat"), ("deess", "DeEss2"), ("limit", "AdLimt")]   # --comp...: open in that plug-in
+STARTS = [("comp", "Comprs"), ("gate", "NoiGat"), ("deess", "DeEss2"), ("limit", "AdLimt"),
+          ("gain", "Gain")]   # --comp...: open in that plug-in
 WIDE = 4   # settings a unit in the wide layout
 SLOW = {"delay": 0.1}
 
@@ -1075,6 +1091,8 @@ async def main():
                         help="start in the simulated DeEsser 2 of the selected track")
     parser.add_argument("--limit", action="store_true",
                         help="start in the simulated Adaptive Limiter of the selected track")
+    parser.add_argument("--gain", action="store_true",
+                        help="start in the simulated Gain plug-in of the selected track")
     parser.add_argument("--reverb", type=float, metavar="SECONDS",
                         help="add a plug-in that takes this long to open")
     args = parser.parse_args()
