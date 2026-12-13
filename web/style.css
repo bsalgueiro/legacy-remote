@@ -125,8 +125,10 @@ html.dark, .dark body { background: #262626; }
 .tempo-panel .step { background: #2b4a66; border-color: #4a7ba6; color: #fff; font-size: 32px; }
 .tempo-panel .clear { background: #4a2626; border-color: #8a4040; color: #ffb3b3; }
 .tempo-panel .set { background: #1f4a30; border-color: #35764e; color: #9fd9b4; }
+.tempo-panel .tap { background: #4a3c1f; border-color: #8a6d35; color: #ffd68a; }
 .tempo-panel .step.pressed { background: #4a7ba6; }
 .tempo-panel .clear.pressed { background: #8a4040; }
+.tempo-panel .tap.pressed { background: #8a6d35; color: #fff; }
 .tempo-panel .set.on { background: #4bd963; border-color: #4bd963; color: #06210f; }
 .tempo-value {
   position: absolute;
