@@ -298,7 +298,12 @@ html.dark, .dark body { background: #262626; }
 .panel-view .master .cap { display: block; }
 .plugins { position: absolute; background: #2d2d2d; border-top: 1px solid #1c1c1c; }
 .plugins-head, .plugins-body { position: absolute; }
-.plugins-title { position: absolute; color: #f0f0f0; font-size: 14px; font-weight: bold; white-space: nowrap; overflow: hidden; }
+.plugins-back { font-size: 15px; }
+.plugins-back { padding-left: 18px; }
+.plugins-back-arrow { position: absolute; left: 12px; top: 50%; width: 11px; height: 11px; margin-top: -7px;
+  border-left: 3px solid #e0e0e0; border-bottom: 3px solid #e0e0e0; border-radius: 1px;
+  -webkit-transform: rotate(45deg); -ms-transform: rotate(45deg); transform: rotate(45deg); }
+.plugins-title { position: absolute; color: #f0f0f0; font-size: 17px; font-weight: bold; white-space: nowrap; overflow: hidden; }
 .plugins-note { position: absolute; color: #b0b0b0; font-size: 13px; text-align: center; }
 .plugin-tile { text-align: left; padding: 0 10px; }
 .plugin-tile .tile-label { color: #b0b0b0; font-size: 11px; line-height: 14px; margin-top: 9px; white-space: nowrap; overflow: hidden; }

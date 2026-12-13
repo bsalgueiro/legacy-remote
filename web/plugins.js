@@ -57,7 +57,8 @@
     var root = host.el('div', 'plugins', parent);
     var head = host.el('div', 'plugins-head', root);
     var back = host.el('div', 'btn plugins-back', head);
-    host.setText(back, '‹ Plug-ins');
+    host.el('span', 'plugins-back-arrow', back);   // a chevron, drawn in style.css
+    host.setText(host.el('span', '', back), 'Plug-ins');
     var title = host.el('div', 'plugins-title', head);
     var prev = host.el('div', 'btn', head);
     host.setText(prev, '◀');
@@ -493,7 +494,8 @@
       var what = waiting === 'list' || list ? 'Plug-ins' : graph ? 'EQ' :
         plugin || (view === 'instrument' ? 'Instrument' : 'Settings');
       host.setText(title, (name ? name + ' · ' : '') + what);
-      setVisible(back, !list && waiting !== 'list');
+      var withBack = !list && waiting !== 'list';
+      setVisible(back, withBack);
       var per = pageSize();
       var pages = Math.max(1, Math.ceil(items.length / per));
       page = Math.min(page, pages - 1);
@@ -508,7 +510,7 @@
       setVisible(next, pages > 1 && !graph && !curve);
       setVisible(modeBtn, drawn);
       host.setText(modeBtn, curve ? 'Tiles' : 'Graph');
-      placeHead(drawn, pages > 1 && !graph && !curve);
+      placeHead(drawn, pages > 1 && !graph && !curve, withBack);
       host.setText(note, graph || curve ? '' : problem ? problem : waiting === 'settings' ? 'Opening…' : waiting || !kind ? 'Loading…' :
         items.length ? '' : list ? 'No plug-ins on this track. Tap SEL on another track.' : 'Nothing to show');
       var first = page * per;
@@ -555,8 +557,9 @@
     }
 
     // The head: ‹ Plug-ins, the title, then (a Compressor) Graph/Tiles and ◀ ▶.
-    function placeHead(withMode, withPages) {
-      var w = size.w, key = w + ':' + withMode + ':' + withPages;
+    // The list has no ‹ Plug-ins: the title starts at the left.
+    function placeHead(withMode, withPages, withBack) {
+      var w = size.w, key = w + ':' + withMode + ':' + withPages + ':' + withBack;
       if (key === headKey || !w) {
         return;
       }
@@ -571,7 +574,8 @@
         host.place(modeBtn, right - (64 + GAP), 4, 64, bh);
         right -= 64 + GAP;
       }
-      host.place(title, 120, 0, Math.max(0, right - 120 - GAP), HEAD_H);
+      var left = withBack ? 116 + 3 * GAP : 2 * GAP;
+      host.place(title, left, 0, Math.max(0, right - left - GAP), HEAD_H);
     }
 
     function show(on) {
@@ -670,7 +674,7 @@
         host.place(root, x, y, w, h);
         host.place(head, 0, 0, w, HEAD_H);
         var bh = HEAD_H - 8;
-        host.place(back, GAP, 4, 104, bh);
+        host.place(back, GAP, 4, 116, bh);
         back.style.lineHeight = (bh - 2) + 'px';
         title.style.lineHeight = HEAD_H + 'px';
         prev.style.lineHeight = next.style.lineHeight = modeBtn.style.lineHeight = (bh - 2) + 'px';
