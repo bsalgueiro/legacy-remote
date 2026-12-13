@@ -12,7 +12,7 @@ page sends is ignored.
 Press EQ twice on the page for a simulated Channel EQ (Name/Value shows its
 values, V-Pots change them roughly the way Logic does), and Pan to go back.
 --eq starts there. Open the Compressor in the Plug-ins view (Lead Vx, insert 2) for a
-simulated Compressor; --comp starts there.
+simulated Compressor; --comp starts there. Insert 4 is a Noise Gate; --gate starts there.
 """
 
 import argparse
@@ -226,8 +226,8 @@ def eq_text(kind, v):
 
 # Plug-ins: each track's first insert ("P1"), and the selected track's (Lead Vx) eight.
 FIRST_INSERT = {0: "Cha EQ", 1: "Comprs", 3: "Cha EQ", 6: "Cha EQ"}
-INSERTS = ["Cha EQ", "Comprs", "", "", "", "", "", ""]
-INSERTS_ON = [True, True, False, False, False, False, False, False]   # Logic shows "*" before one that is off
+INSERTS = ["Cha EQ", "Comprs", "", "NoiGat", "", "", "", ""]
+INSERTS_ON = [True, True, False, True, False, False, False, False]   # Logic shows "*" before one that is off
 # A plug-in's settings: [short name, value, format, step, lowest, highest, long name, wide format].
 # A number step is added per V-Pot step; "x1.06" multiplies (as Logic turns frequencies,
 # ratios and times). A format that is a tuple names the choices, the value is the index.
@@ -262,6 +262,26 @@ COMPRESSOR = [
 ]
 COMP_PARAMS = [list(p) for p in COMPRESSOR]   # the open plug-in's settings
 
+# The Noise Gate as read from Logic 11 with extenders (wide layout, defaults): long names,
+# values and their spelling ("Characterstcs") as seen. Guessed: the short names and narrow
+# formats, the ranges and steps, Mode's "Ducking" and Characterstcs' "Notch".
+NOISE_GATE = [
+    ["Mode", 0, ("Gate", "Duck"), 1, 0, 1, "Mode", ("Gate", "Ducking")],
+    ["Thrs", -50.0, "%.0f dB", 1, -100, 0, "Threshold", "%.0f"],
+    ["Reduct", -100.0, "%.0f dB", 1, -100, 20, "Reduction", "%.0f"],
+    ["Hyst", -3.0, "%.1f dB", 0.5, -20, 0, "Hysteresis", "%.1f"],
+    ["Attack", 3.0, "%.0f ms", "x1.1", 1, 200, "Attack", "%.0f"],
+    ["Hold", 40.0, "%.0f ms", "x1.08", 1, 2000, "Hold", "%.0f"],
+    ["Rel", 10.0, "%.1f", "x1.08", 2, 10000, "Release", "%.1f"],
+    ["LookAh", 0.0, "%.1f ms", 0.5, 0, 10, "Lookahead", "%.1f"],
+    ["FltOn", 0, ("Off", "On"), 1, 0, 1, "Filter On", ("Off", "On")],
+    ["Charac", 0, ("BndPas", "Notch"), 1, 0, 1, "Characterstcs", ("Bandpass", "Notch")],
+    ["LoCut", 20.0, "%.0f", "x1.06", 20, 20000, "Low Cutoff", "%.0f"],
+    ["HiCut", 20000.0, "%.0f", "x1.06", 20, 20000, "High Cutoff", "%.0f"],
+    ["Monitr", 0, ("Off", "On"), 1, 0, 1, "Monitor", ("Off", "On")],
+]
+GATE_PARAMS = [list(p) for p in NOISE_GATE]
+
 
 # --reverb adds a plug-in that is slow to open and has "--" as the value of some settings.
 REVERB_PARAMS = [["Dry", 0.0, "%.1f dB", 0.5], ["Wet", -6.0, "%.1f dB", 0.5],
@@ -269,6 +289,8 @@ REVERB_PARAMS = [["Dry", 0.0, "%.1f dB", 0.5], ["Wet", -6.0, "%.1f dB", 0.5],
                  ["Size", 1.0, "%.1f", 0.1], ["LoShel", 0.0, "--", 0], ["HiShel", 0.0, "--", 0],
                  ["FltOff", 0.0, "--", 0], ["Density", 50.0, "%.0f%%", 1]]
 COMP_ONLY = list(COMP_PARAMS)
+OPENS = {"Comprs": (COMP_ONLY, "Compressor"), "NoiGat": (GATE_PARAMS, "Noise Gate"),
+         "SpacD": (REVERB_PARAMS, "Space Designer")}
 WIDE = 4   # settings a unit in the wide layout
 SLOW = {"delay": 0.1}
 
@@ -318,9 +340,8 @@ class ChannelEq(object):
                     return
             elif self.mode == "pl" and unit == 0 and 0x20 <= note <= 0x27:
                 plugin = INSERTS[note - 0x20]   # a knob pressed: open that slot's plug-in
-                if plugin in ("Comprs", "SpacD"):
-                    COMP_PARAMS[:] = COMP_ONLY if plugin == "Comprs" else REVERB_PARAMS
-                    SLOW["name"] = "Compressor" if plugin == "Comprs" else "Space Designer"
+                if plugin in OPENS:
+                    COMP_PARAMS[:], SLOW["name"] = OPENS[plugin]
                     self.mode = "comp"
                     self.slot = note - 0x1F
                     self.garbled = self.name_value
@@ -363,7 +384,8 @@ class ChannelEq(object):
 
     def comp_wide(self):
         """The Compressor with extenders: 4 settings a unit, long names (see COMPRESSOR)."""
-        return SLOW.get("name", "Compressor") == "Compressor" and EXTENDERS > 0 and not self.garbled
+        return (SLOW.get("name", "Compressor") in ("Compressor", "Noise Gate") and EXTENDERS > 0
+                and not self.garbled)
 
     def comp_index(self, unit, ch):
         """The setting under a knob of the open plug-in."""
@@ -981,6 +1003,8 @@ async def main():
                         help="start in the simulated Channel EQ of the selected track")
     parser.add_argument("--comp", action="store_true",
                         help="start in the simulated Compressor of the selected track")
+    parser.add_argument("--gate", action="store_true",
+                        help="start in the simulated Noise Gate of the selected track")
     parser.add_argument("--reverb", type=float, metavar="SECONDS",
                         help="add a plug-in that takes this long to open")
     args = parser.parse_args()
@@ -1007,8 +1031,10 @@ async def main():
     if args.eq:
         SIM[0].mode = "eq"
         SIM[0].draw()
-    if args.comp:
-        SIM[0].mode, SIM[0].slot, SIM[0].name_value = "comp", 2, True
+    if args.comp or args.gate:
+        if args.gate:
+            COMP_PARAMS[:], SLOW["name"] = OPENS["NoiGat"]
+        SIM[0].mode, SIM[0].slot, SIM[0].name_value = "comp", 4 if args.gate else 2, True
         SIM[0].comp_drawn = [p[1] for p in COMP_PARAMS]
         SIM[0].draw()
     print("Demo running: open http://localhost:%d  (Ctrl+C to stop)" % args.port)

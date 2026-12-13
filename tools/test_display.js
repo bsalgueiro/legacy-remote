@@ -6,6 +6,7 @@ var assert = require('assert');
 var path = require('path');
 var display = require(path.join(__dirname, '..', 'web', 'display.js'));
 var comp = require(path.join(__dirname, '..', 'web', 'comp.js'));
+var gate = require(path.join(__dirname, '..', 'web', 'gate.js'));
 
 var clock = 0;
 var touched = {};
@@ -386,6 +387,87 @@ test('the Compressor\u2019s curve and gain reduction', function () {
   assert.strictEqual(comp.reduction(-Infinity, -20, 4, 0), 0);
   assert.strictEqual(comp.meterDb(12), 0);
   assert.strictEqual(comp.meterDb(0), -Infinity);
+});
+
+// The Noise Gate view (gate.js), with the frame recorded from Logic 11 with extenders
+// (wide layout, default settings). "Bandpass" runs one character into the next cell.
+var GATE_WIDE = [
+  ['Mode          Threshold     Reduction     Hysteresis    ',
+   'Gate          -50           -100          -3.0          '],
+  ['Attack        Hold          Release       Lookahead     ',
+   '3             40            10.0          0.0           '],
+  ['Filter On     Characterstcs Low Cutoff    High Cutoff   ',
+   'Off           Bandpass      20            20000         '],
+  ['Monitor       -             -             -             ',
+   'Off                                                     '],
+  ['-             -             -             -             ',
+   '                                                        ']
+];
+
+test('the Noise Gate’s settings are read whole, though "Bandpass" runs over a cell', function () {
+  var r = display.readPlugin(GATE_WIDE, 'P1', '', false);
+  assert.strictEqual(r.kind, 'settings');
+  assert.deepStrictEqual(r.items.map(function (i) { return [i.u, i.ch, i.cells, i.label, i.value]; }), [
+    [0, 0, 2, 'Mode', 'Gate'], [0, 2, 2, 'Threshold', '-50'], [0, 4, 2, 'Reduction', '-100'],
+    [0, 6, 2, 'Hysteresis', '-3.0'],
+    [1, 0, 2, 'Attack', '3'], [1, 2, 2, 'Hold', '40'], [1, 4, 2, 'Release', '10.0'], [1, 6, 2, 'Lookahead', '0.0'],
+    [2, 0, 2, 'Filter On', 'Off'], [2, 2, 2, 'Characterstcs', 'Bandpass'], [2, 4, 2, 'Low Cutoff', '20'],
+    [2, 6, 2, 'High Cutoff', '20000'],
+    [3, 0, 2, 'Monitor', 'Off']]);
+  // Short names with a value filling its cell are still one knob each.
+  var narrow = display.readPlugin([['Thrs   Ratio  Attack ', '-20.0 d4.0:1  5.5 ms ']], 'P2', '', false);
+  assert.deepStrictEqual(narrow.items.map(function (i) { return i.label; }), ['Thrs', 'Ratio', 'Attack']);
+});
+
+test('the Noise Gate is found by its name, or by its settings', function () {
+  assert.ok(gate.isNoiseGate('NoiGat'));
+  assert.ok(gate.isNoiseGate('Noise Gate'));
+  assert.ok(!gate.isNoiseGate('Comprs'));
+  var items = display.readPlugin(GATE_WIDE, 'P1', '', false).items;
+  assert.ok(gate.looksLikeNoiseGate(items));
+  assert.ok(!comp.looksLikeCompressor(items));
+  assert.ok(!gate.looksLikeNoiseGate(display.readPlugin(COMP_WIDE, 'P2', '', false).items));
+  assert.ok(gate.looksLikeNoiseGate(display.readPlugin([['Mode   Thrs   Reduct Hyst   ',
+                                                         'Gate   -50 dB -100 dB-3.0 dB']], 'P1', '', false).items));
+});
+
+test('the Noise Gate’s settings are matched and tidied', function () {
+  var found = gate.match(display.readPlugin(GATE_WIDE, 'P1', '', false).items);
+  ['mode', 'thr', 'red', 'hyst', 'att', 'hold', 'rel', 'look', 'filt', 'char', 'lo', 'hi', 'mon'].forEach(function (id) {
+    assert.ok(found[id], id);
+  });
+  assert.strictEqual(found.others.length, 0);
+  assert.strictEqual(found.char.value, 'Bandpass');
+  assert.strictEqual(found.hi.u, 2);
+  var R = {};
+  gate.ROLES.forEach(function (r) { R[r.id] = r; });
+  assert.strictEqual(gate.parseValue(R.thr, '-50'), -50);
+  assert.strictEqual(gate.parseValue(R.rel, '1.20 s'), 1200);
+  assert.strictEqual(gate.parseValue(R.hi, '20.0k'), 20000);
+  assert.strictEqual(gate.tidy(R.thr, '-50'), '-50 dB');
+  assert.strictEqual(gate.tidy(R.hyst, '-3.0'), '-3.0 dB');
+  assert.strictEqual(gate.tidy(R.hold, '40'), '40 ms');
+  assert.strictEqual(gate.tidy(R.hi, '20000'), '20000 Hz');
+  assert.strictEqual(gate.tidy(R.mode, 'Gate'), 'Gate');
+  assert.ok(gate.isOn('On') && gate.isOn('Ducking') && !gate.isOn('Off') && !gate.isOn('Gate'));
+});
+
+test('the Noise Gate opens at the threshold and closes Hysteresis under it', function () {
+  assert.deepStrictEqual(gate.levels(-50, -3), { open: -50, close: -53 });
+  assert.strictEqual(gate.triggered(false, -51, -50, -3), false);
+  assert.strictEqual(gate.triggered(false, -50, -50, -3), true);
+  assert.strictEqual(gate.triggered(true, -52, -50, -3), true);    // in the band: stays open
+  assert.strictEqual(gate.triggered(true, -54, -50, -3), false);
+  // Closed, the level drops by Reduction; ducking, it drops while triggered.
+  assert.strictEqual(gate.output(-60, -100, false, false), -160);
+  assert.strictEqual(gate.output(-20, -100, false, true), -20);
+  assert.strictEqual(gate.output(-20, -12, true, true), -32);
+  assert.strictEqual(gate.output(-60, -12, true, false), -60);
+  // The envelope's parts in order, each to be seen.
+  var e = gate.envelope(3, 40, 10);
+  assert.ok(e.start < e.attack && e.attack < e.hold && e.hold < e.release && e.release <= 0.9 + 1e-9);
+  e = gate.envelope(0, 0, 0);
+  assert.ok(e.attack > e.start && e.hold > e.attack && e.release > e.hold);
 });
 
 var failed = 0;

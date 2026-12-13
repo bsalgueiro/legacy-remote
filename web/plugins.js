@@ -1,8 +1,8 @@
 /*
  * The Plug-ins view: the selected track's plug-ins as tiles, and a plug-in's
  * settings as tiles you drag sideways. The Channel EQ opens as a graph
- * (eq.js), the Compressor as a curve and knobs (comp.js; "Tiles" shows its
- * settings as tiles).
+ * (eq.js), the Compressor as a curve and knobs (comp.js), the Noise Gate
+ * likewise (gate.js); "Tiles" shows their settings as tiles.
  *
  * Logic shows all this on the Mackie displays; display.js readPlugin() says
  * what they hold. Logic redraws them piece by piece, so the view waits until
@@ -94,7 +94,7 @@
     var tilesWanted = false;  // the Compressor as tiles, not as its graph
     var headKey = '';         // how the head's buttons were last placed
 
-    var comp = window.LR.createCompView ? window.LR.createCompView({
+    var graphOpts = {
       parent: body, el: host.el, place: host.place, setText: host.setText,
       bindPointer: host.bindPointer,
       turn: function (item, steps) {
@@ -112,7 +112,9 @@
       meter: function () {
         return host.meter ? host.meter() : -1;
       }
-    }) : null;
+    };
+    var comp = window.LR.createCompView ? window.LR.createCompView(graphOpts) : null;
+    var gate = window.LR.createGateView ? window.LR.createGateView(graphOpts) : null;
 
     function onTap(b, fn) {
       host.bindPointer(b, function () {
@@ -453,15 +455,20 @@
       page = Math.min(page, pages - 1);
       var isComp = !!comp && !graph && kind === 'settings' && !waiting && (plugin ?
         window.LR.comp.isCompressor(plugin) : window.LR.comp.looksLikeCompressor(items));
-      var curve = isComp && !tilesWanted && items.length > 0;
+      var isGate = !!gate && !graph && !isComp && kind === 'settings' && !waiting && (plugin ?
+        window.LR.gate.isNoiseGate(plugin) : window.LR.gate.looksLikeNoiseGate(items));
+      var curve = (isComp || isGate) && !tilesWanted && items.length > 0;
       if (comp) {
-        comp.show(curve ? items : null);
+        comp.show(curve && isComp ? items : null);
+      }
+      if (gate) {
+        gate.show(curve && isGate ? items : null);
       }
       setVisible(prev, pages > 1 && !graph && !curve);
       setVisible(next, pages > 1 && !graph && !curve);
-      setVisible(modeBtn, isComp && items.length > 0);
+      setVisible(modeBtn, (isComp || isGate) && items.length > 0);
       host.setText(modeBtn, curve ? 'Tiles' : 'Graph');
-      placeHead(isComp && items.length > 0, pages > 1 && !graph && !curve);
+      placeHead((isComp || isGate) && items.length > 0, pages > 1 && !graph && !curve);
       host.setText(note, graph || curve ? '' : problem ? problem : waiting === 'settings' ? 'Opening…' : waiting || !kind ? 'Loading…' :
         items.length ? '' : list ? 'No plug-ins on this track. Tap SEL on another track.' : 'Nothing to show');
       var first = page * perPage;
@@ -532,6 +539,9 @@
         if (comp) {
           comp.show(null);
         }
+        if (gate) {
+          gate.show(null);
+        }
         mine = false;
         waiting = null;
         clearTimeout(settleTimer);
@@ -558,6 +568,9 @@
       redraw: function () {
         if (comp) {
           comp.redraw();
+        }
+        if (gate) {
+          gate.redraw();
         }
       },
 
@@ -632,6 +645,9 @@
         }
         if (comp) {
           comp.layout(w, size.h, 0);          // ...and so does the Compressor's
+        }
+        if (gate) {
+          gate.layout(w, size.h, 0);          // ...and the Noise Gate's
         }
         render();
       }

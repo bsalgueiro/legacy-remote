@@ -512,6 +512,12 @@ html.dark, .dark body { background: #262626; }
 .comp-knob-label { color: #b0b0b0; font-size: 11px; text-align: center; overflow: hidden; }
 .comp-knob-value { color: #f0a030; font-size: 13px; text-align: center; overflow: hidden; }
 
+/* ---------- Noise Gate graph (gate.js: the Compressor's look, plus buttons) ---------- */
+.gate-switch .comp-knob-value { color: #e8e8e8; }
+.gate-switch.on { background: #4a3a1e; }
+.gate-switch.on .comp-knob-value { color: #f0a030; }
+.dark .gate-switch.on { background: #3e3018; }
+
 /* ---------- pairing screen (pair.js) ---------- */
 .ports-warning {
   display: none;
