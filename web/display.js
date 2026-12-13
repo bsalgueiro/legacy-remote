@@ -235,12 +235,22 @@
     return !!lcd[0] && !!lcd[1] && !blank(lcd[0][1]) && lcd[0][1] === lcd[1][1];
   }
 
+  // Text that goes on from the cell before into cell ch, with no space between.
+  function runsOn(line, ch) {
+    var at = ch * CELL;
+    line = line || '';
+    return at > 0 && /\S/.test(line.charAt(at - 1)) && /\S/.test(line.charAt(at));
+  }
+
   // One unit's knobs with a name: [{ ch, label, value }]. With few parameters
   // Logic gives each one two knobs, and its name and value 14 characters.
+  // A wide value can run a character into the next cell ("Bandpass" under the
+  // Noise Gate's "Characterstcs"): then the name runs on into it as well, which a
+  // short name (6 characters and a space) never does.
   function knobs(lines, namesOnly) {
     var list = [], wide = !namesOnly && !blank(lines[1]), ch, n, label;
     for (ch = 1; ch < PER_UNIT; ch += 2) {
-      wide = wide && !cell(lines[1], ch);
+      wide = wide && (!cell(lines[1], ch) || (runsOn(lines[1], ch) && runsOn(lines[0], ch)));
     }
     n = wide ? 2 : 1;
     for (ch = 0; ch < PER_UNIT; ch += n) {
