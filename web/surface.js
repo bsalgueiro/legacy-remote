@@ -871,10 +871,59 @@
   }
 
   function setOffset(x) {
+    stopGlide();
+    moveRail(x);
+  }
+
+  function moveRail(x) {
     var min = Math.min(0, view.viewW - railWidth());
     view.offset = clamp(x, min, 0);
     setTransform(ui.rail, 'translate3d(' + Math.round(view.offset) + 'px,0,0)');
     renderScrollbar();
+  }
+
+  // After a pan the strips glide to the snapped place instead of jumping there.
+  // Driven from script (not a CSS transition) so the scrollbar follows along, with
+  // a setTimeout fallback for browsers without requestAnimationFrame (iOS 6, IE9).
+  var GLIDE_MS = 180;
+  function nextFrame(f) {
+    if (window.requestAnimationFrame) {
+      window.requestAnimationFrame(f);
+    } else if (window.webkitRequestAnimationFrame) {
+      window.webkitRequestAnimationFrame(f);
+    } else {
+      setTimeout(f, 16);
+    }
+  }
+  var glide = null;
+
+  function stopGlide() {
+    glide = null;
+  }
+
+  function glideTo(x) {
+    var from = view.offset;
+    var min = Math.min(0, view.viewW - railWidth());
+    var to = clamp(x, min, 0);
+    if (Math.abs(to - from) < 1) {
+      moveRail(to);
+      return;
+    }
+    var g = glide = { from: from, to: to, start: now() };
+    var step = function () {
+      if (glide !== g) {
+        return;         // a new pan or a resize took over
+      }
+      var t = Math.min(1, (now() - g.start) / GLIDE_MS);
+      var eased = 1 - (1 - t) * (1 - t) * (1 - t);   // ease-out
+      moveRail(g.from + (g.to - g.from) * eased);
+      if (t < 1) {
+        nextFrame(step);
+      } else {
+        glide = null;
+      }
+    };
+    nextFrame(step);
   }
 
   function renderScrollbar() {
@@ -898,6 +947,7 @@
       var startX, startOffset;
       return {
         start: function (x) {
+          stopGlide();
           startX = x;
           startOffset = view.offset;
           ui.viewport.className = 'viewport panning';
@@ -908,7 +958,7 @@
         end: function () {
           ui.viewport.className = 'viewport';
           // Snap so that a whole strip sits at the left edge.
-          setOffset(Math.round(view.offset / view.stripW) * view.stripW);
+          glideTo(Math.round(view.offset / view.stripW) * view.stripW);
         }
       };
     });
