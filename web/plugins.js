@@ -43,7 +43,10 @@
   var TILE_W = 150;
   var TILE_H = 58;
   var GAP = 6;
-  var SWITCH_W = 54;        // the On/Off switch at the right of a plug-in tile
+  var SWITCH_W = 54;        // the On/Off switch at the left of a plug-in slot
+  var SLOT_H = 40;          // the list of plug-ins: one under the other, as in Logic's strip
+  var SLOT_W = 190;         // ...at most this wide
+  var SLOT_SWITCH_W = 32;   // a slot's power switch, at its left
 
   /*
    * host.el, host.place, host.setText, host.bindPointer, host.send(msg),
@@ -89,7 +92,13 @@
     var placed = [];          // each tile's last position, so it isn't set again
     var items = [];           // what the tiles show
     var page = 0;
-    var perPage = 1;
+    var perPage = 1;          // tiles a page (settings)
+    var slotsPerPage = 1;     // plug-ins a page (the list)
+    var slot = { h: SLOT_H, w: SLOT_W, rows: 1 };   // the list's slots, as laid out
+
+    function pageSize() {
+      return kind === 'list' ? slotsPerPage : perPage;
+    }
     var size = { w: 0, h: 0 };
     var eq = null;
     var tilesWanted = false;  // the Compressor as tiles, not as its graph
@@ -197,7 +206,7 @@
       render();
     });
     onTap(next, function () {
-      page = Math.min(Math.ceil(items.length / perPage) - 1, page + 1);
+      page = Math.min(Math.ceil(items.length / pageSize()) - 1, page + 1);
       render();
     });
     onTap(modeBtn, function () {
@@ -233,7 +242,7 @@
             moved = false;
             item = t.item;    // stays this one, whatever the tile shows meanwhile
             var r = t.root.getBoundingClientRect();
-            onSwitch = !!(item && item.slot) && x > r.right - SWITCH_W - GAP;
+            onSwitch = !!(item && item.slot) && x < r.left + SLOT_SWITCH_W + 4;
             t.root.className += ' pressed';
           },
           move: function (x) {
@@ -485,7 +494,8 @@
         plugin || (view === 'instrument' ? 'Instrument' : 'Settings');
       host.setText(title, (name ? name + ' · ' : '') + what);
       setVisible(back, !list && waiting !== 'list');
-      var pages = Math.max(1, Math.ceil(items.length / perPage));
+      var per = pageSize();
+      var pages = Math.max(1, Math.ceil(items.length / per));
       page = Math.min(page, pages - 1);
       // A plug-in with a graph of its own (see GRAPHS).
       var drawnBy = !graph && kind === 'settings' && !waiting && items.length > 0 ? graphFor(plugin, items) : null;
@@ -501,8 +511,8 @@
       placeHead(drawn, pages > 1 && !graph && !curve);
       host.setText(note, graph || curve ? '' : problem ? problem : waiting === 'settings' ? 'Opening…' : waiting || !kind ? 'Loading…' :
         items.length ? '' : list ? 'No plug-ins on this track. Tap SEL on another track.' : 'Nothing to show');
-      var first = page * perPage;
-      for (var i = 0; i < perPage || i < tiles.length; i++) {
+      var first = page * per;
+      for (var i = 0; i < per || i < tiles.length; i++) {
         var item = items[first + i];
         if (i >= tiles.length) {
           if (!item) {
@@ -512,24 +522,33 @@
         }
         var tile = tiles[i];
         tile.item = item || null;
-        setVisible(tile.root, !!item && i < perPage && !curve);
+        setVisible(tile.root, !!item && i < per && !curve);
         if (item) {
-          host.setText(tile.label, item.label);
+          host.setText(tile.label, item.slot ? String(item.slot) : item.label);   // a slot: its number
           host.setText(tile.value, item.value || '–');
           setVisible(tile.toggle, !!item.slot);
           if (item.slot) {
-            host.setText(tile.toggle, item.on ? 'On' : 'Off');
+            host.setText(tile.toggle, '');            // a power symbol (style.css), lit when on
             tile.toggle.className = 'tile-switch' + (item.on ? ' on' : '');
           }
           tile.root.className = 'btn plugin-tile' + (item.slot ? ' slot' : '') +
             (item.slot && !item.on ? ' off' : '') +
             (tile.root.className.indexOf(' pressed') >= 0 ? ' pressed' : '');
-          var cols = Math.max(1, Math.floor((size.w + GAP) / (TILE_W + GAP)));
-          var w = (size.w - (cols + 1) * GAP) / cols;
-          var at = size.w + ':' + i;
+          var at = size.w + ':' + size.h + ':' + i + ':' + !!item.slot;
           if (placed[i] !== at) {
             placed[i] = at;
-            host.place(tile.root, GAP + (i % cols) * (w + GAP), GAP + Math.floor(i / cols) * (TILE_H + GAP), w, TILE_H);
+            if (item.slot) {
+              // the list: one under the other, as in Logic's channel strip
+              // (on a short screen, the column goes on beside it)
+              var col = Math.floor(i / slot.rows), row = i % slot.rows;
+              host.place(tile.root, GAP + col * (slot.w + GAP), GAP + row * (slot.h + GAP / 2), slot.w, slot.h);
+              tile.value.style.lineHeight = tile.label.style.lineHeight = (slot.h - 2) + 'px';
+            } else {
+              tile.value.style.lineHeight = tile.label.style.lineHeight = '';   // a tile again
+              var cols = Math.max(1, Math.floor((size.w + GAP) / (TILE_W + GAP)));
+              var w = (size.w - (cols + 1) * GAP) / cols;
+              host.place(tile.root, GAP + (i % cols) * (w + GAP), GAP + Math.floor(i / cols) * (TILE_H + GAP), w, TILE_H);
+            }
           }
         }
       }
@@ -664,6 +683,12 @@
         var cols = Math.max(1, Math.floor((size.w + GAP) / (TILE_W + GAP)));
         var rows = Math.max(1, Math.floor((size.h - GAP) / (TILE_H + GAP)));
         perPage = cols * rows;
+        // the list: one column, or (a short screen) more side by side
+        slot.h = size.h < 200 ? 30 : SLOT_H;
+        slot.rows = Math.max(1, Math.floor((size.h - GAP) / (slot.h + GAP / 2)));
+        var slotCols = slot.rows < 4 ? Math.max(1, Math.floor((size.w - GAP) / (200 + GAP))) : 1;
+        slot.w = Math.min(SLOT_W, Math.floor((size.w - GAP) / slotCols) - GAP);
+        slotsPerPage = slot.rows * slotCols;
         if (eq) {
           eq.layout(w, h - HEAD_H, HEAD_H);   // the graph covers the tiles
         }

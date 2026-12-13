@@ -415,6 +415,9 @@
           return;
         }
         var W = m.cv.w, H = m.cv.h;
+        if (W < 120 || H < 70) {
+          return;                      // hidden (a small screen), or no room to draw it
+        }
         c.fillStyle = '#16191d';
         c.fillRect(0, 0, W, H);
         c.fillStyle = '#c9cdd0';

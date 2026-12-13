@@ -309,6 +309,23 @@ html.dark, .dark body { background: #262626; }
 .tile-switch { position: absolute; right: 6px; top: 50%; margin-top: -15px; width: 46px; height: 28px; line-height: 28px;
   border-radius: 14px; border: 1px solid #4a4a4a; background: #1c1c1c; color: #b0b0b0; font-size: 12px; font-weight: bold; text-align: center; }
 .tile-switch.on { background: #2f7d4a; border-color: #3c9a5c; color: #fff; }
+/* The list of plug-ins, as in Logic's channel strip: blue slots, the name in the middle,
+   a power switch at the left and the insert's number at the right */
+.plugin-tile.slot { background: #1663c7; border-color: #0d4791; padding: 0 24px 0 34px; }
+.plugin-tile.slot.pressed { background: #2a78dc; }
+.plugin-tile.slot.off { background: #3a3d42; border-color: #2a2c30; }
+.plugin-tile.slot .tile-label { position: absolute; right: 6px; top: 0; bottom: 0; margin: 0; width: 16px;
+  text-align: right; font-size: 10px; color: rgba(255, 255, 255, 0.55); line-height: 38px; }
+.plugin-tile.slot .tile-value { color: #fff; font-size: 14px; line-height: 38px; margin: 0; text-align: center; }
+.plugin-tile.slot.off .tile-value { color: #9a9ea4; }
+.plugin-tile.slot .tile-switch { left: 0; right: auto; top: 0; margin: 0; width: 30px; height: 100%;
+  border: 0; border-right: 1px solid #0d4791; border-radius: 0; background: #1458b0; color: #8fb6e8; }
+.plugin-tile.slot .tile-switch.on { background: #1458b0; color: #fff; }
+.plugin-tile.slot.off .tile-switch { background: #33363a; border-right-color: #2a2c30; color: #8a8e94; }
+.plugin-tile.slot .tile-switch:before { content: ''; position: absolute; left: 8px; top: 50%; margin-top: -6px;
+  width: 10px; height: 10px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; }
+.plugin-tile.slot .tile-switch:after { content: ''; position: absolute; left: 14px; top: 50%; margin-top: -9px;
+  width: 2px; height: 8px; background: currentColor; }
 /* Sends: a knob for each send of the selected track (sendknobs.js) */
 .send-bus:after {
   content: ''; display: inline-block; margin-left: 5px; vertical-align: middle;
