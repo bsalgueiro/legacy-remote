@@ -15,7 +15,7 @@ https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remo
    `git log --oneline --no-merges main..origin/next`, and check with the user that everything in
    it should go out; anything that shouldn't is reverted on its own branch, merged into `next`
    first. Make sure the beta isn't in it: `git merge-base --is-ancestor beta-builds origin/next`
-   must fail (no output, exit 1), and `git grep -n "LegacyRemoteBeta\|icon-beta" origin/next`
+   must fail (no output, exit 1), and `git grep -n "LegacyRemoteBeta\|icon-beta" origin/next -- ':!.claude'`
    must find nothing. Then merge `origin/next` into `main` (as the user asked).
    Pick the version: a new feature raises the middle number (0.4.0), fixes only the last (0.4.1).
 2. **Docs.** This is when docs catch up: guide, README.md, docs/index.html, docs/protocol.md,
