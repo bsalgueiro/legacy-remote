@@ -1510,7 +1510,7 @@
     var btnTop = d.panel ? d.knobTop : d.btnTop;
     var btnW = (SW - (d.btnCols + 1) * d.p) / d.btnCols;
     for (var i = 0; i < buttons.length; i++) {
-      buttons[i].style.display = i < d.firstBtn ? 'none' : 'block';
+      buttons[i].style.display = i < Math.max(d.firstBtn, d.hideBtns || 0) ? 'none' : 'block';
       var col = i % d.btnCols, row = (i - d.firstBtn - col) / d.btnCols;
       place(buttons[i], d.p + col * (btnW + d.p), btnTop + row * (d.btnH + d.p), btnW, d.btnH);
       buttons[i].style.lineHeight = (d.btnH - 2) + 'px';
@@ -1545,9 +1545,8 @@
       place(s.vpot, (SW - d.knob) / 2, d.knobTop, d.knob, d.knob);
       layoutButtons(s.buttons, STRIP_BUTTONS, SW, d);
     } else {
-      // In Sends there's no Mute or Solo (see STRIP_BUTTONS), so not for all of them either.
       layoutButtons(s.buttons, ALL_BUTTONS, SW, d);
-      s.all.style.display = d.panel ? 'none' : 'block';
+      s.all.style.display = 'block';
       s.all.style.fontSize = d.fontPx + 'px';
       place(s.all, 0, d.btnTop - d.nameH - 2, SW - 1, d.nameH);
       s.all.style.lineHeight = d.nameH + 'px';
@@ -1722,40 +1721,57 @@
     d.fontPx = Math.round(clamp(Math.min(d.nameH * 0.72, SW / 7.5), 9, 15));
     d.tileFontPx = Math.min(d.fontPx, Math.max(7, Math.floor(SW / 4.3)));   // 7 characters must fit
     d.knob = Math.round(Math.min(SW * 0.5, SH * 0.11, 56));
-    // The selected track's plug-ins or sends take the place of the faders.
-    d.panel = !side && (pluginView.isShown() || sendsPanel());
-    d.firstBtn = sendsPanel() ? 2 : 0;
     // The track name, at the bottom: tall enough to swipe across, less so on short screens
     d.tileH = Math.round(clamp(SH * 0.08, 18, 56));
     d.gripH = Math.round(clamp(SH * 0.03, 16, 24));
     d.bottomEdge = SH - d.tileH - d.p;
-    var btnRows;
-    function placeRows() {
-      d.gripTop = Math.round(clamp(SH * 0.015, 8, 14));   // room above the grip
+    // Where the knob, the buttons and the fader go, for g.firstBtn buttons hidden at the top.
+    function placeRows(g) {
+      g.gripTop = Math.round(clamp(SH * 0.015, 8, 14));   // room above the grip
       // Room to breathe above and below the knob in the Volume view; tight where space is short
-      var gap = d.compact || d.panel ? 6 : Math.round(clamp(SH * 0.02, 8, 16));
-      d.knobTop = d.compact ? d.p + 2 : d.gripTop + d.gripH + gap;
+      var gap = g.compact || g.panel ? 6 : Math.round(clamp(SH * 0.02, 8, 16));
+      g.knobTop = g.compact ? g.p + 2 : g.gripTop + g.gripH + gap;
       // Strip buttons: a 2 x 2 block, or one column on narrow strips (phones held
       // upright), where side by side they'd be too small to hit. The fader gets shorter.
-      d.btnCols = (SW - 3 * d.p) / 2 < (d.compact ? 16 : 30) ? 1 : 2;
-      btnRows = (STRIP_BUTTONS.length - d.firstBtn) / d.btnCols;
-      d.btnH = d.btnCols === 1 ? Math.round(clamp(SH * 0.05, 28, 36)) : Math.round(clamp(SH * 0.06, 22, 40));
-      d.btnTop = d.knobTop + d.knob + gap;
-      d.faderTop = d.btnTop + btnRows * d.btnH + (btnRows - 1) * d.p + 6;
+      g.btnCols = (SW - 3 * g.p) / 2 < (g.compact ? 16 : 30) ? 1 : 2;
+      g.btnRows = (STRIP_BUTTONS.length - g.firstBtn) / g.btnCols;
+      g.btnH = g.btnCols === 1 ? Math.round(clamp(SH * 0.05, 28, 36)) : Math.round(clamp(SH * 0.06, 22, 40));
+      g.btnTop = g.knobTop + g.knob + gap;
+      g.faderTop = g.btnTop + g.btnRows * g.btnH + (g.btnRows - 1) * g.p + 6;
     }
-    d.compact = false;
-    placeRows();
-    if (d.bottomEdge - d.faderTop < 60) {
-      // A short screen (a phone on its side): no grip, so that the fader and the
-      // name fit. Swiping over the names still scrolls.
-      d.compact = true;
-      placeRows();
+    function placeFader(g) {
+      g.compact = false;
+      placeRows(g);
+      if (g.bottomEdge - g.faderTop < 60) {
+        // A short screen (a phone on its side): no grip, so that the fader and the
+        // name fit. Swiping over the names still scrolls.
+        g.compact = true;
+        placeRows(g);
+      }
+      // Tall and narrow, but short enough to leave the fader room to move
+      g.capH = Math.round(clamp(Math.min(SH * 0.09, (g.bottomEdge - g.faderTop) * 0.3), 20, 60));
+      g.capW = Math.round(Math.min(SW * 0.42, g.capH * 0.72, 42));
     }
+    // The master is laid out as in the Volume view in every view, so its fader keeps its size.
+    var dm = {};
+    for (var key in d) {
+      if (d.hasOwnProperty(key)) {
+        dm[key] = d[key];
+      }
+    }
+    dm.panel = false;
+    dm.firstBtn = 0;
+    placeFader(dm);
+    dm.stripBottom = SH;
+    // In Sends there's no Mute or Solo (see STRIP_BUTTONS): the master hides them where they are.
+    dm.hideBtns = sendsPanel() ? 2 : 0;
+    // The selected track's plug-ins or sends take the place of the faders.
+    d.panel = !side && (pluginView.isShown() || sendsPanel());
+    d.firstBtn = sendsPanel() ? 2 : 0;
+    placeFader(d);
+    var btnRows = d.btnRows;
     ui.stripsBox.className = (d.panel ? 'panel-view' : '') + (d.compact ? ' compact' : '');
     view.compact = d.compact;
-    // Tall and narrow, but short enough to leave the fader room to move
-    d.capH = Math.round(clamp(Math.min(SH * 0.09, (d.bottomEdge - d.faderTop) * 0.3), 20, 60));
-    d.capW = Math.round(Math.min(SW * 0.42, d.capH * 0.72, 42));
     d.meterW = Math.round(clamp(SW * 0.1, 5, 12));
     d.stripBottom = SH;
     pluginView.root.className = 'plugins' + (side ? ' side' : '');
@@ -1772,7 +1788,7 @@
     for (i = 0; i < ui.strips.length; i++) {
       layoutStrip(ui.strips[i], SW, SH, d);
     }
-    layoutStrip(ui.master, SW, SH, d);
+    layoutStrip(ui.master, SW, SH, dm);
     place(ui.rail, 0, 0, railWidth(), SH);
 
     // Swiping over the grips or the names scrolls the strips; the bar above shows where you are.
