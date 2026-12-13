@@ -376,6 +376,9 @@
           } else {
             send(message(true));
           }
+          if (def.name === 'select' && pluginView) {
+            pluginView.selecting();   // this device picks the track: it shows its plug-ins
+          }
           if (def.after) {
             def.after();
           }
@@ -1178,6 +1181,9 @@
           setLed(ev.name, (ev.u || 0) * PER_UNIT + ev.ch, ev.v);
           if (ev.name === 'select') {
             sendKnobs.update();
+            if (pluginView) {
+              pluginView.update();    // another track: its plug-ins (plugins.js)
+            }
           }
         }
         break;

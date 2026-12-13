@@ -77,6 +77,7 @@
                               // so two open pages don't undo each other's presses
     var waiting = null;       // 'list' or 'settings': asked for, not shown by Logic yet
     var waitingSince = 0;
+    var listTrack = null;     // the selected track when Logic's list or plug-in was shown
     var acrossLine = '';      // the names Logic shows with every track's plug-ins
     var acrossSeen = '';      // ...what they seem to be, until the list follows
     var kind = '';            // what the tiles show: 'list' or 'settings'
@@ -182,6 +183,7 @@
     // Something was asked for: forget what was there.
     function ask(what) {
       mine = true;
+      listTrack = null;
       waiting = what;
       waitingSince = time();
       presses = [];
@@ -440,6 +442,7 @@
       if (kind !== what) {
         page = 0;
       }
+      listTrack = host.trackName ? host.trackName() : null;
       waiting = null;
       problem = '';
       kind = what;
@@ -578,6 +581,18 @@
       host.place(title, left, 0, Math.max(0, right - left - GAP), HEAD_H);
     }
 
+    // Another track was selected since the list (or a plug-in) was shown, by this device
+    // (the one in use) or in Logic. Not while Logic is still opening something.
+    function trackChanged() {
+      var now = host.trackName ? host.trackName() : '';
+      if (!mine || !now || listTrack === null || now === listTrack ||
+          (waiting && time() - waitingSince < OPEN_WAIT)) {
+        return false;
+      }
+      listTrack = now;
+      return true;
+    }
+
     function show(on) {
       if (on === shown) {
         return;
@@ -625,6 +640,14 @@
         return shown;
       },
 
+      // A SEL of this device's was tapped: it's the one in use.
+      selecting: function () {
+        if (shown) {
+          mine = true;
+          listTrack = listTrack === null && kind ? host.trackName() : listTrack;
+        }
+      },
+
       // The page's own Plug-ins button was tapped.
       entered: function () {
         ask('list');
@@ -653,6 +676,13 @@
 
       // Logic's displays changed.
       update: function () {
+        if (shown && trackChanged()) {
+          // Logic keeps showing the list (or plug-in) of the track it was opened on, as
+          // recorded with Logic 11: Plug-in again (as ‹ Plug-ins does) for this track's.
+          ask('list');
+          host.tap('plugin');
+          return;
+        }
         if (shown) {
           if (eq && waiting === 'list') {
             eq.stop();    // Logic's displays may still hold the EQ for a moment
