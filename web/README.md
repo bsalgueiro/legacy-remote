@@ -15,7 +15,7 @@ The control page shown on the device, served by the bridge.
 | `sendknobs.js` | The Sends view: a knob for each send of the selected track |
 | `plugins.js` | The Plug-ins view: the selected track's plug-ins and their settings as touch tiles |
 | `eq.js` | Channel EQ graph: reads the EQ's values from Logic's displays, draws the curve, turns drags into V-Pot turns |
-| `tempo.js` | The tempo in the top bar and its keypad |
+| `tempo.js` | The tempo in the top bar, its keypad and tap tempo |
 | `icon.png` | Home-screen icon (drawn in `tools/icon.svg`, rebuilt by `tools/make_icon.sh`) |
 
 ## Controls
@@ -48,7 +48,8 @@ The control page shown on the device, served by the bridge.
   and Logic turns further when several steps are sent at once. `python3 tools/demo_logic.py --eq`
   simulates it.
 - **Tempo**: tap the number in the top bar for the keypad: + and − step by 1 BPM, or type a whole number.
-  The bridge reads and changes it in Logic's control bar (tested by `node tools/test_tempo.js`).
+  Tap sets it by tapping in time: from the second tap, the average of the last 4 gaps, in whole BPM; a
+  pause over 2 s or closing the keypad starts over. The bridge reads and changes it in Logic's control bar (tested by `node tools/test_tempo.js`).
 - **Sends view**: Logic's "All Sends" layout (`DL`): its first eight knobs are the sends' buses and its
   first eight faders their levels. A Mackie Control can't name a bus, so `sendpicker.js` turns the knob,
   reads where Logic got to, and presses it only once Logic shows the right one.

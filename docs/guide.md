@@ -210,7 +210,7 @@ for longer faders.
 <p>
   <img src="images/phone-portrait.png" alt="Legacy Remote on a phone held upright" width="240">
   &nbsp;
-  <img src="images/ipad-portrait.png" alt="Legacy Remote on an iPad held upright" width="360">
+  <img src="images/ipad-portrait.png" alt="Legacy Remote on an iPad held upright, in Dark mode, with the tempo keypad open" width="360">
 </p>
 
 ### Transport
@@ -235,7 +235,12 @@ The green number beside the bar position is the project's tempo. Tap it to chang
 **−** change it by 1 BPM (hold them to keep going), or type a whole number from 5 to 990 and tap
 **Set**. Tap anywhere else to close the keypad.
 
-<img src="images/ipad-tempo.png" alt="The tempo keypad: digits, plus and minus, Clear and Set" width="600">
+To set the tempo by feel, tap **Tap** in time with the music. From the second tap on, Logic
+follows: the tempo is the average of your last five taps, in whole BPM. Stop for more than two
+seconds, or close the keypad, and the next tap starts a new count. On a phone held sideways, **Tap**
+is the tall key on the right.
+
+<img src="images/ipad-tempo.png" alt="The tempo keypad: digits, plus and minus, Clear, Set and Tap" width="600">
 
 - For decimals, such as 98.5, set the tempo in Logic. The page shows them, and **+** and **−** keep
   them.

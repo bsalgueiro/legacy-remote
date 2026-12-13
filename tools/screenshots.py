@@ -71,9 +71,9 @@ VOLUME = "tap(button('Volume')).then(function () { return wait(2500); })"
 # name, width, height, mobile, taps before the shot (None: the page as it opens), theme
 SHOTS = [
     ("ipad-landscape", 1024, 768, True, None, "grey"),
-    ("ipad-portrait", 768, 1024, True, None, "dark"),
+    ("ipad-portrait", 768, 1024, True, TEMPO, "dark"),
     ("phone-portrait", 390, 844, True, None, "grey"),
-    ("phone-landscape", 844, 390, True, TEMPO, "grey"),
+    ("phone-landscape", 844, 390, True, None, "grey"),
     ("ipad-sends", 1024, 768, True, SENDS, "grey"),
     ("ipad-plugins", 1024, 768, True, PLUGINS, "grey"),
     ("ipad-plugin-settings", 1024, 768, True, SETTINGS, "grey"),
