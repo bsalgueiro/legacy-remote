@@ -62,6 +62,7 @@
     [14200, 4.2],
     [14900, 6]      // Logic's maximum: further up stays +6
   ];
+  var ZERO_DB = 12443;       // the fader at 0 dB (in DB_POINTS)
   var RULER_MARKS = [6, 3, 0, -3, -6, -10, -15, -20, -30, -40, -60, -Infinity];
 
   var TRANSPORT = [
@@ -683,9 +684,15 @@
     return msg;
   }
 
+  // A double tap on a fader puts it at 0 dB. The page times the taps itself: old
+  // browsers have no double-click for touches.
+  var DOUBLE_TAP = 350;     // ms between the two taps...
+  var TAP_MOVE = 8;         // ...each moving less than this many px
+
   function bindFader(s) {
     var st = s.state;
     var startY, startValue, lastSent = 0, timer = null;
+    var moved = false, reset = false, lastTap = 0;
 
     function flush() {
       timer = null;
@@ -698,12 +705,26 @@
         start: function (x, y) {
           startY = y;
           startValue = st.fader;
+          moved = false;
+          reset = now() - lastTap < DOUBLE_TAP;
           st.touched = true;
           s.levelText = null;
           renderFader(s);
           send(faderMessage(s, { t: 'touch', down: true }));
+          if (reset) {
+            lastTap = 0;
+            st.fader = ZERO_DB;
+            renderFader(s);
+            flush();
+          }
         },
         move: function (x, y) {
+          if (Math.abs(y - startY) >= TAP_MOVE) {
+            moved = true;
+          }
+          if (reset) {
+            return;       // the second tap of a double tap: it stays at 0 dB
+          }
           if (startValue === null) {
             // Position unknown (the bridge has asked Logic for it): never guess,
             // or Logic's fader would jump. Start moving once it arrives.
@@ -734,6 +755,9 @@
           if (timer) {
             clearTimeout(timer);
             flush();
+          }
+          if (!reset) {
+            lastTap = moved ? 0 : now();
           }
           st.touched = false;
           renderFader(s);
