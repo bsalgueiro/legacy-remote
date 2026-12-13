@@ -8,6 +8,7 @@ var display = require(path.join(__dirname, '..', 'web', 'display.js'));
 var comp = require(path.join(__dirname, '..', 'web', 'comp.js'));
 var gate = require(path.join(__dirname, '..', 'web', 'gate.js'));
 var deess = require(path.join(__dirname, '..', 'web', 'deess.js'));
+var limit = require(path.join(__dirname, '..', 'web', 'limit.js'));
 
 var clock = 0;
 var touched = {};
@@ -617,6 +618,75 @@ test('DeEsser 2 values are read and tidied', function () {
   assert.strictEqual(deess.dip(7001, 7001, 20), 20);
   assert.ok(deess.dip(14002, 7001, 20) < 10);
   assert.ok(deess.dip(100, 7001, 20) < 0.01);
+});
+
+// The Adaptive Limiter view (limit.js), with the frame recorded from Logic 11 with
+// extenders ("AdLimt" in the insert list, P3): wide layout, one setting left blank.
+var DASHES = '-             -             -             -             ';
+var BLANK = '                                                        ';
+var LIMIT_WIDE = [
+  ['Input Scale   Gain          Out Ceiling                 ',
+   '0.0           3.0           0.0                         '],
+  ['Lookahead     Remove DC     -             -             ',
+   '50            On                                        '],
+  [DASHES, BLANK], [DASHES, BLANK], [DASHES, BLANK], [DASHES, BLANK], [DASHES, BLANK], [DASHES, BLANK]
+];
+
+test('the Adaptive Limiter is found by its name, or by its settings', function () {
+  assert.ok(limit.isLimiter('AdLimt'));
+  assert.ok(limit.isLimiter('Adaptive Limiter'));
+  assert.ok(!limit.isLimiter('Limitr'));
+  assert.ok(!limit.isLimiter('Comprs'));
+  assert.ok(!comp.isCompressor('AdLimt'));
+  var items = display.readPlugin(LIMIT_WIDE, 'P3', '', false).items;
+  assert.ok(limit.looksLikeLimiter(items));
+  assert.ok(!comp.looksLikeCompressor(items));
+  // Neither the Compressor's settings (it has a Gain too) nor the Gain plug-in's.
+  assert.ok(!limit.looksLikeLimiter(display.readPlugin(COMP_WIDE, 'P2', '', false).items));
+  assert.ok(!limit.looksLikeLimiter(display.readPlugin([
+    ['Gain          Balance       Phase Left    Phase Right   ',
+     '0.0           0.0           Norm          Norm          ']], 'P4', '', false).items));
+});
+
+test('the Adaptive Limiter\u2019s settings are matched by their names', function () {
+  var read = display.readPlugin(LIMIT_WIDE, 'P3', '', false);
+  assert.strictEqual(read.kind, 'settings');
+  // Five settings: the blank one and the dashes are not settings.
+  assert.strictEqual(read.items.length, 5);
+  var found = limit.match(read.items);
+  assert.strictEqual(found.scale.value, '0.0');
+  assert.strictEqual(found.gain.value, '3.0');
+  assert.strictEqual(found.gain.ch, 2);
+  assert.strictEqual(found.ceil.label, 'Out Ceiling');
+  assert.strictEqual(found.ceil.ch, 4);
+  assert.strictEqual(found.look.value, '50');
+  assert.strictEqual(found.look.u, 1);
+  assert.strictEqual(found.dc.value, 'On');
+  assert.strictEqual(found.dc.cells, 2);
+  assert.strictEqual(found.others.length, 0);
+});
+
+test('Adaptive Limiter values are read and tidied', function () {
+  var R = {};
+  limit.ROLES.forEach(function (r) { R[r.id] = r; });
+  assert.strictEqual(limit.parseValue(R.gain, '3.0'), 3);
+  assert.strictEqual(limit.parseValue(R.ceil, '-0,3 dB'), -0.3);
+  assert.strictEqual(limit.parseValue(R.dc, 'On'), 1);
+  assert.strictEqual(limit.parseValue(R.dc, 'Off'), 0);
+  assert.strictEqual(limit.parseValue(R.look, ''), null);
+  assert.strictEqual(limit.tidy(R.gain, '3.0'), '3.0 dB');
+  assert.strictEqual(limit.tidy(R.look, '50'), '50 ms');
+  assert.strictEqual(limit.tidy(R.dc, 'On'), 'On');
+});
+
+test('the Adaptive Limiter\u2019s levels and estimated reduction', function () {
+  // A full-scale peak, 3 dB of Gain against a 0 dB ceiling: 3 dB taken off.
+  assert.deepStrictEqual(limit.levels(0, 0, 3, 0), { driven: 3, out: 0 });
+  assert.strictEqual(limit.reduction(0, 0, 3, 0), 3);
+  assert.strictEqual(limit.reduction(-10, 0, 3, 0), 0);
+  assert.strictEqual(limit.reduction(-2, -1, 6, -1), 4);
+  assert.strictEqual(limit.reduction(-Infinity, 0, 3, 0), 0);
+  assert.strictEqual(limit.meterDb(12), 0);
 });
 
 var failed = 0;

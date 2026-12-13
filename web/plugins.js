@@ -1,8 +1,8 @@
 /*
  * The Plug-ins view: the selected track's plug-ins as tiles, and a plug-in's
  * settings as tiles you drag sideways. The Channel EQ opens as a graph
- * (eq.js); the Compressor, Noise Gate and DeEsser 2 as graphs and knobs
- * (comp.js, gate.js, deess.js: see GRAPHS); "Tiles" shows their settings as tiles.
+ * (eq.js); the Compressor, Noise Gate, DeEsser 2 and Adaptive Limiter as graphs and
+ * knobs (comp.js, gate.js, deess.js, limit.js: see GRAPHS); "Tiles" shows their settings as tiles.
  *
  * Logic shows all this on the Mackie displays; display.js readPlugin() says
  * what they hold. Logic redraws them piece by piece, so the view waits until
@@ -119,7 +119,8 @@
     var GRAPHS = [
       { create: 'createCompView', lib: 'comp', isIt: 'isCompressor', looksLike: 'looksLikeCompressor' },
       { create: 'createGateView', lib: 'gate', isIt: 'isNoiseGate', looksLike: 'looksLikeNoiseGate' },
-      { create: 'createDeessView', lib: 'deess', isIt: 'isDeEsser', looksLike: 'looksLikeDeEsser' }
+      { create: 'createDeessView', lib: 'deess', isIt: 'isDeEsser', looksLike: 'looksLikeDeEsser' },
+      { create: 'createLimitView', lib: 'limit', isIt: 'isLimiter', looksLike: 'looksLikeLimiter' }
     ];
     var graphs = [];
     for (var gi = 0; gi < GRAPHS.length; gi++) {

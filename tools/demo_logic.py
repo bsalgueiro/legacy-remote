@@ -12,8 +12,8 @@ page sends is ignored.
 Press EQ twice on the page for a simulated Channel EQ (Name/Value shows its
 values, V-Pots change them roughly the way Logic does), and Pan to go back.
 --eq starts there. Open the Compressor in the Plug-ins view (Lead Vx, insert 2) for a
-simulated Compressor; --comp starts there. Inserts 4 and 5 are a Noise Gate and DeEsser 2
-(--gate, --deess).
+simulated Compressor; --comp starts there. Inserts 4, 5 and 8 are a Noise Gate, DeEsser 2
+and an Adaptive Limiter (--gate, --deess, --limit).
 """
 
 import argparse
@@ -246,8 +246,8 @@ def eq_text(kind, v):
 
 # Plug-ins: each track's first insert ("P1"), and the selected track's (Lead Vx) eight.
 FIRST_INSERT = {0: "Cha EQ", 1: "Comprs", 3: "Cha EQ", 6: "Cha EQ"}
-INSERTS = ["Cha EQ", "Comprs", "", "NoiGat", "DeEss2", "", "", ""]
-INSERTS_ON = [True, True, False, True, True, False, False, False]   # Logic shows "*" before one that is off
+INSERTS = ["Cha EQ", "Comprs", "", "NoiGat", "DeEss2", "", "", "AdLimt"]
+INSERTS_ON = [True, True, False, True, True, False, False, True]   # Logic shows "*" before one that is off
 # A plug-in's settings: [short name, value, format, step, lowest, highest, long name, wide format].
 # A number step is added per V-Pot step; "x1.06" multiplies (as Logic turns frequencies,
 # ratios and times). A format that is a tuple names the choices, the value is the index.
@@ -282,6 +282,19 @@ COMPRESSOR = [
 ]
 COMP_PARAMS = [list(p) for p in COMPRESSOR]   # the open plug-in's settings
 
+# The Adaptive Limiter, as recorded from Logic 11 with extenders (wide layout): Input Scale,
+# Gain, Out Ceiling, a blank setting, then Lookahead and Remove DC. Values without units.
+# The short names (one unit), ranges and steps are guesses.
+LIMITER = [
+    ["InScal", 0.0, "%.1f dB", 0.5, -30, 12, "Input Scale", "%.1f"],
+    ["Gain", 3.0, "%.1f dB", 0.5, 0, 30, "Gain", "%.1f"],
+    ["OutCei", 0.0, "%.1f dB", 0.1, -20, 0, "Out Ceiling", "%.1f"],
+    ["", 0, "", 0, 0, 0, "", ""],   # Logic shows nothing here
+    ["LookAh", 50, "%.0f ms", 1, 0, 100, "Lookahead", "%.0f"],
+    ["RemDC", 1, ("Off", "On"), 1, 0, 1, "Remove DC", ("Off", "On")],
+]
+LIMIT_PARAMS = [list(p) for p in LIMITER]
+
 # The Noise Gate as read from Logic 11 with extenders (wide layout, defaults): long names,
 # values and their spelling ("Characterstcs") as seen. Guessed: the short names and narrow
 # formats, the ranges and steps, Mode's "Ducking" and Characterstcs' "Notch".
@@ -315,7 +328,7 @@ DEESSER = [
     ["FltSol", 0, ("Off", "On"), 1, 0, 1, "Filter Solo", ("Off", "On")],
 ]
 DEESS_PARAMS = [list(p) for p in DEESSER]
-WIDE_PLUGINS = ("Compressor", "Noise Gate", "DeEsser 2")   # shown 4 settings a unit, with long names
+WIDE_PLUGINS = ("Compressor", "Noise Gate", "DeEsser 2", "Adaptive Limiter")   # shown 4 settings a unit, with long names
 
 
 # --reverb adds a plug-in that is slow to open and has "--" as the value of some settings.
@@ -325,8 +338,9 @@ REVERB_PARAMS = [["Dry", 0.0, "%.1f dB", 0.5], ["Wet", -6.0, "%.1f dB", 0.5],
                  ["FltOff", 0.0, "--", 0], ["Density", 50.0, "%.0f%%", 1]]
 COMP_ONLY = list(COMP_PARAMS)
 OPENS = {"Comprs": (COMP_ONLY, "Compressor"), "NoiGat": (GATE_PARAMS, "Noise Gate"),
-         "DeEss2": (DEESS_PARAMS, "DeEsser 2"), "SpacD": (REVERB_PARAMS, "Space Designer")}
-STARTS = [("comp", "Comprs"), ("gate", "NoiGat"), ("deess", "DeEss2")]   # --comp...: open in that plug-in
+         "DeEss2": (DEESS_PARAMS, "DeEsser 2"), "AdLimt": (LIMIT_PARAMS, "Adaptive Limiter"),
+         "SpacD": (REVERB_PARAMS, "Space Designer")}
+STARTS = [("comp", "Comprs"), ("gate", "NoiGat"), ("deess", "DeEss2"), ("limit", "AdLimt")]   # --comp...: open in that plug-in
 WIDE = 4   # settings a unit in the wide layout
 SLOW = {"delay": 0.1}
 
@@ -1059,6 +1073,8 @@ async def main():
                         help="start in the simulated Noise Gate of the selected track")
     parser.add_argument("--deess", action="store_true",
                         help="start in the simulated DeEsser 2 of the selected track")
+    parser.add_argument("--limit", action="store_true",
+                        help="start in the simulated Adaptive Limiter of the selected track")
     parser.add_argument("--reverb", type=float, metavar="SECONDS",
                         help="add a plug-in that takes this long to open")
     args = parser.parse_args()

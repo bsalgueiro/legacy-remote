@@ -519,6 +519,10 @@ html.dark, .dark body { background: #262626; }
 .comp-knob-label, .comp-knob-value, .comp-knob-ring { position: absolute; }
 .comp-knob-label { color: #b0b0b0; font-size: 11px; text-align: center; overflow: hidden; }
 .comp-knob-value { color: #f0a030; font-size: 13px; text-align: center; overflow: hidden; }
+/* Adaptive Limiter (limit.js): Remove DC as a button */
+.lim-switch .comp-knob-value { color: #b0b0b0; }
+.lim-switch.lim-on .comp-knob-value { color: #f0a030; font-weight: bold; }
+.lim-switch.lim-on { border-color: #f0a030; }
 
 /* ---------- Noise Gate graph (gate.js: the Compressor's look, plus buttons) ---------- */
 .gate-switch .comp-knob-value { color: #e8e8e8; }
