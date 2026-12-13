@@ -80,8 +80,8 @@
     var listTrack = null;     // the selected track when Logic's list or plug-in was shown
     var acrossLine = '';      // the names Logic shows with every track's plug-ins
     var acrossSeen = '';      // ...what they seem to be, until the list follows
-    var acrossSlot = null;    // on the way to the list: the selected track's plug-in in the
-                              // slot Logic showed for every track ({ slot: 2, name: 'DeEs2' })
+    var inSlots = {};         // each track's plug-ins seen where Logic shows every track's
+                              // ({ 'DMB-Ra': { 2: 'DeEs2' } })
     var kind = '';            // what the tiles show: 'list' or 'settings'
     var plugin = '';          // the open plug-in's name
     var problem = '';         // why there is nothing to show
@@ -186,7 +186,6 @@
     function ask(what) {
       mine = true;
       listTrack = null;
-      acrossSlot = null;
       waiting = what;
       waitingSince = time();
       presses = [];
@@ -373,7 +372,6 @@
         var onTheWay = waiting === 'list' && view === 'plugin' || waiting === 'settings' && view === 'eq';
         if (onTheWay && view === 'plugin') {
           acrossSeen = host.lcd()[0][0];
-          acrossSlot = selectedInSlot();
         }
         if (waiting === 'settings' && !onTheWay && !late) {
           problem = '';                           // the plug-in is still opening
@@ -441,22 +439,21 @@
       render();
     }
 
-    // In the view with every track's plug-ins ("P2": each track's second): the selected one's.
-    function selectedInSlot() {
-      var m = /^P(\d)$/.exec(assigned || ''), name = host.trackName ? host.trackName() : '';
-      var lcd = host.lcd(), u, ch, cell;
-      if (!m || !name) {
-        return null;
+    // The view with every track's plug-ins ("P2": each track's second) is on: note them all.
+    // The page passes it in a quarter of a second, so on every change of the displays.
+    function noteSlots() {
+      var m = /^P(\d)$/.exec(assigned || ''), lcd = host.lcd(), u, ch, name;
+      if (!m || !lcd || !lcd[0] || display.readPlugin(lcd, assigned, acrossLine, true).kind !== 'across') {
+        return;
       }
       for (u = 0; u < lcd.length; u++) {
         for (ch = 0; lcd[u] && ch < 8; ch++) {
-          cell = (lcd[u][0] || '').substr(ch * 7, 7).replace(/^\s+|\s+$/g, '');
-          if (cell === name) {
-            return { slot: +m[1], name: plainName((lcd[u][1] || '').substr(ch * 7, 7)) };
+          name = (lcd[u][0] || '').substr(ch * 7, 7).replace(/^\s+|\s+$/g, '');
+          if (name && name !== '-') {
+            (inSlots[name] = inSlots[name] || {})[m[1]] = plainName((lcd[u][1] || '').substr(ch * 7, 7));
           }
         }
       }
-      return null;
     }
 
     function plainName(text) {
@@ -467,16 +464,15 @@
     // Logic keeps the list of the track it was first shown for (recorded with Logic 11; for
     // some tracks it never shows theirs): the list doesn't have the plug-in seen on the way.
     function otherTracks(list) {
-      var seen = acrossSlot, i;
-      acrossSlot = null;
-      if (!seen) {
-        return false;
-      }
-      for (i = 0; i < list.length; i++) {
-        if (list[i].slot === seen.slot) {
+      var seen = inSlots[host.trackName ? host.trackName() : ''], i, a, b;
+      for (i = 0; seen && i < list.length; i++) {
+        if (seen.hasOwnProperty(list[i].slot)) {
           // (Off, Logic gives one letter less to the "*": "*AdLim", "AdLimt".)
-          var a = list[i].name, b = seen.name;
-          return a !== b && !(a && b && (a.indexOf(b) === 0 || b.indexOf(a) === 0));
+          a = list[i].name;
+          b = seen[list[i].slot];
+          if (a !== b && !(a && b && (a.indexOf(b) === 0 || b.indexOf(a) === 0))) {
+            return true;
+          }
         }
       }
       return false;
@@ -727,6 +723,7 @@
 
       // Logic's displays changed.
       update: function () {
+        noteSlots();
         if (shown && trackChanged()) {
           // Logic keeps showing the list (or plug-in) of the track it was opened on, as
           // recorded with Logic 11: Plug-in again (as ‹ Plug-ins does) for this track's.
