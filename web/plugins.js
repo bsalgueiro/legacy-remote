@@ -55,6 +55,7 @@
   var STEP_SETTLE = 80;     // ...and after it did, for its names to come too
   var STEP_MAX = 24;        // most steps to read or reach a slot
   var SWITCH_WAIT = 500;    // ms after switching a plug-in on or off before opening it again
+  var HOLD_MAX = 20000;     // ms the page stays as it was at most, while switching
 
   /*
    * host.el, host.place, host.setText, host.bindPointer, host.send(msg),
@@ -122,6 +123,9 @@
     var headKey = '';         // how the head's buttons were last placed
     var opened = null;        // the plug-in opened from the list: { item, track, eq }
     var switching = null;     // switching it on or off (see switchOpen)
+    var holding = 0;          // since when the page stays as it was (see hold)
+    var holdTimer = null;
+    var cover = null;
 
     var graphOpts = {
       parent: body, el: host.el, place: host.place, setText: host.setText,
@@ -214,6 +218,7 @@
       switching = null;
       if (what === 'list') {
         opened = null;
+        hold(false);
       }
       if (what === 'list' && !keep) {
         read = false;         // read them again: they may have changed on the Mac
@@ -227,7 +232,7 @@
       kind = problem = '';
       page = 0;
       tilesWanted = false;
-      if (eq) {
+      if (eq && !holding) {     // (held: the EQ stays shown, and reads Logic again after)
         eq.stop();
       }
       changed();
@@ -388,19 +393,48 @@
       redraw = redrawing = false;
       switching = { stage: 'leave', since: time(), was: on };
       noteOn(!on);              // shows at once; put back if it can't be done
-      eachGraph(function (v) {
-        v.show(null);           // (a knob turned now would turn another track's)
-      });
-      if (eq) {
-        eq.stop();
-      }
+      hold(true);
       host.tap('plugin');
       changed();
       render();
     }
 
+    // While it switches, the page stays as it was: Logic goes through every track's
+    // plug-ins and back, and would make the strips and this view flash. The plug-in
+    // stays shown (covered, so a touch can't turn another track's knob meanwhile), and
+    // all catches up once Logic shows it again (see settle), or after HOLD_MAX.
+    function hold(on) {
+      if (!!holding === on) {
+        return;
+      }
+      holding = on ? time() : 0;
+      if (on && !cover) {
+        cover = host.el('div', 'plugins-cover', root);   // over the EQ's graph too
+        host.bindPointer(cover, function () {
+          return { start: function () {}, move: function () {}, end: function () {} };
+        });
+        placeCover();
+      }
+      setVisible(cover, on);
+      if (host.hold) {
+        host.hold(on);
+      }
+      clearTimeout(holdTimer);
+      holdTimer = on ? setTimeout(function () {
+        hold(false);
+        render();
+      }, HOLD_MAX) : null;
+    }
+
+    function placeCover() {
+      if (cover && size.w) {
+        host.place(cover, 0, HEAD_H, size.w, size.h);
+      }
+    }
+
     // It couldn't be done: back to the list, with why.
     function switchFailed() {
+      hold(false);
       noteOn(switching.was);
       switching = null;
       opened = null;
@@ -611,6 +645,9 @@
       }
       if (waiting && !settleTimer) {
         again(OPEN_WAIT + 50);
+      }
+      if (holding && !waiting) {
+        hold(false);          // switched, and the plug-in is open again (or a problem shows)
       }
       render();
     }
@@ -829,13 +866,16 @@
       // the open plug-in's power button: lit when it's on (as it will be, while switching)
       var on = switching ? !switching.was : withBack && !problem ? openOn() : null;
       setVisible(power, on !== null);
-      power.className = 'btn plugins-power' + (on ? ' on' : '') + (switching ? ' busy' : '') +
+      power.className = 'btn plugins-power' + (on ? ' on' : '') + (holding ? ' busy' : '') +
         (power.className.indexOf(' pressed') >= 0 ? ' pressed' : '');
+      if (holding) {
+        return;               // the rest stays as it was (see hold)
+      }
       var per = pageSize();
       var pages = Math.max(1, Math.ceil(items.length / per));
       page = Math.min(page, pages - 1);
       // A plug-in with a graph of its own (see GRAPHS).
-      var drawnBy = !graph && kind === 'settings' && !waiting && !switching && items.length > 0 ? graphFor(plugin, items) : null;
+      var drawnBy = !graph && kind === 'settings' && !waiting && items.length > 0 ? graphFor(plugin, items) : null;
       var drawn = !!drawnBy;
       var curve = drawn && !tilesWanted;
       eachGraph(function (v) {
@@ -845,10 +885,9 @@
       setVisible(next, pages > 1 && !graph && !curve);
       setVisible(modeBtn, drawn);
       host.setText(modeBtn, curve ? 'Tiles' : 'Graph');
-      placeHead(drawn, pages > 1 && !graph && !curve && !switching, withBack, on !== null);
-      var busy = !!switching || (!graph && !curve && !problem && (!!waiting || !kind));
-      host.setText(note, switching ? (switching.was ? 'Switching off…' : 'Switching on…') :
-        graph || curve ? '' : problem ? problem : waiting === 'settings' ? 'Opening…' : waiting || !kind ? 'Loading…' :
+      placeHead(drawn, pages > 1 && !graph && !curve, withBack, on !== null);
+      var busy = !graph && !curve && !problem && (!!waiting || !kind);
+      host.setText(note, graph || curve ? '' : problem ? problem : waiting === 'settings' ? 'Opening…' : waiting || !kind ? 'Loading…' :
         items.length ? '' : list ? 'No plug-ins on this track. Tap SEL on another track.' : 'Nothing to show');
       setVisible(spinner, busy);
       var first = page * per;
@@ -862,7 +901,7 @@
         }
         var tile = tiles[i];
         tile.item = item || null;
-        setVisible(tile.root, !!item && i < per && !curve && !switching);
+        setVisible(tile.root, !!item && i < per && !curve);
         if (item) {
           host.setText(tile.label, item.slot ? String(item.slot) : item.label);   // a slot: its number
           host.setText(tile.value, item.value || '–');
@@ -951,6 +990,7 @@
         waiting = null;
         switching = null;
         opened = null;
+        hold(false);
         stopWalk();
         clearTimeout(settleTimer);
         settleTimer = null;
@@ -1069,6 +1109,7 @@
         host.place(body, 0, HEAD_H, w, size.h);
         host.place(note, 0, size.h / 2 - 20, w, 40);
         host.place(spinner, Math.round(w / 2 - 14), Math.round(size.h / 2 - 60), 28, 28);
+        placeCover();
         note.style.lineHeight = '40px';
         var cols = Math.max(1, Math.floor((size.w + GAP) / (TILE_W + GAP)));
         var rows = Math.max(1, Math.floor((size.h - GAP) / (TILE_H + GAP)));

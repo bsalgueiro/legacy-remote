@@ -331,6 +331,9 @@ html.dark, .dark body { background: #262626; }
 .plugins .plugins-power.pressed { background: #6c6c6c; }
 .plugins .plugins-power.on.pressed { background: #2a84f0; }
 .plugins .plugins-power.busy { opacity: 0.6; }
+/* Over the plug-in while it's switched: touches do nothing. Not quite transparent, or old
+   IE lets them through. */
+.plugins-cover { position: absolute; display: none; background: rgba(0, 0, 0, 0.01); }
 .plugins-power-ring { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -6px 0 0 -7px;
   border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; }
 .plugins-power-bar { position: absolute; left: 50%; top: 50%; width: 2px; height: 8px; margin: -9px 0 0 -1px;
