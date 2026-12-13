@@ -117,9 +117,9 @@
   ];
 
   // Above the master, for all the tracks. Not Mackie Control buttons: the bridge clears every
-  // Mute, and clears the solos or brings them back.
+  // Mute, and clears the solos or brings them back. Unmute, not Mute: it never mutes the master.
   var ALL_BUTTONS = [
-    { name: 'unmute_all', label: 'MUTE', short: 'M' },
+    { name: 'unmute_all', label: 'UNMUTE', short: 'UN' },
     { name: 'solo_any', label: 'SOLO', short: 'S' }
   ];
 
