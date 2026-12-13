@@ -990,6 +990,8 @@ def touch_from_page(bridge, unit, msg):
             all_sends_knob(bridge, msg[1] - 0x10, steps)
             return
         send_knob(bridge, unit, msg[1] - 0x10, steps)
+    if SIM and SIM[0].mode == "pan" and not SEND_VIEW["on"]:
+        pan_from_page(bridge, unit, msg)
     if msg[0] == 0x90 and msg[2] and 0x18 <= msg[1] <= 0x1F and unit * 8 + msg[1] - 0x18 < len(TRACKS):
         note(bridge, SELECTED[0] // 8, 0x18 + SELECTED[0] % 8, False)
         SELECTED[0] = unit * 8 + msg[1] - 0x18
@@ -1042,6 +1044,23 @@ def unit_display(bridge, unit):
         g = unit * 8 + ch
         pos = PANS[g] if g < len(TRACKS) else 0
         bridge.handle_midi([0xB0, 0x30 + ch, (0x10 | pos | (0x40 if pos == 6 else 0)) if pos else 0], unit)
+
+
+def pan_from_page(bridge, unit, msg):
+    """In the volume view a V-Pot turns the track's pan (the ring, 1-11, 6 the centre), and
+    pressing it puts the pan in the centre, as Logic does."""
+    if msg[0] == 0xB0 and 0x10 <= msg[1] <= 0x17:
+        ch, steps = msg[1] - 0x10, -(msg[2] & 0x0F) if msg[2] & 0x40 else msg[2] & 0x0F
+    elif msg[0] == 0x90 and msg[2] and 0x20 <= msg[1] <= 0x27:
+        ch, steps = msg[1] - 0x20, None
+    else:
+        return
+    g = unit * 8 + ch
+    if g >= len(TRACKS):
+        return
+    PANS[g] = 6 if steps is None else max(1, min(11, PANS[g] + (1 if steps > 0 else -1)))
+    pos = PANS[g]
+    bridge.handle_midi([0xB0, 0x30 + ch, 0x10 | pos | (0x40 if pos == 6 else 0)], unit)
 
 
 def header(unit):

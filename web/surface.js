@@ -774,6 +774,7 @@
 
   function bindVpot(s) {
     var a = s.address;
+    var lastTap = 0;
     bindPointer(s.vpot, function () {
       var startY, sentSteps, moved;
       return {
@@ -797,9 +798,17 @@
         },
         end: function () {
           s.vpot.className = s.vpot.className.replace(/ pressed/g, '');
-          if (!moved) {
-            // A tap presses the V-Pot (e.g. resets pan in Logic).
-            pressVpot(a);
+          if (!moved && state.assign === 'PN') {
+            // Pressing the V-Pot puts the pan in the centre: on a double tap, as a fader
+            // goes to 0 dB, so that a tap by mistake doesn't.
+            if (now() - lastTap < DOUBLE_TAP) {
+              lastTap = 0;
+              pressVpot(a);
+            } else {
+              lastTap = now();
+            }
+          } else if (!moved) {
+            pressVpot(a);       // elsewhere a tap presses it, as before
           }
         }
       };
