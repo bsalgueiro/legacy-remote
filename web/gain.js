@@ -27,7 +27,7 @@
   var SEEK_GAP = 120;       // ms between steps on the way back to 0
   var SEEK_WAIT = 450;      // ...or longer, when Logic hasn't shown the last one yet
   var SEEK_TIME = 4000;     // give up after this long
-  var AMBER = '#f0a030';
+  var AMBER = '#4cb4ff';
   var FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
 
   // The settings the view knows. re: Logic's name for it, long (as recorded) or
@@ -362,7 +362,7 @@
         c.textBaseline = 'middle';
         for (k = r.lo; k <= r.hi; k += 10) {
           p = Math.round(at0 + len - pos(k)) + 0.5;
-          c.strokeStyle = k === 0 ? '#8c8c8c' : '#555555';
+          c.strokeStyle = k === 0 ? '#7888a3' : '#47526a';
           c.beginPath();
           c.moveTo(tx - 22, p);
           c.lineTo(tx - 10, p);
@@ -370,12 +370,12 @@
           c.lineTo(tx + 22, p);
           c.stroke();
           if (k % every === 0) {
-            c.fillStyle = k === 0 ? '#d0d0d0' : '#8c8c8c';
+            c.fillStyle = k === 0 ? '#bfcde1' : '#7888a3';
             c.textAlign = 'right';
             c.fillText(k > 0 ? '+' + k : String(k), tx - 26, p);
           }
         }
-        c.fillStyle = d ? '#0c0c0c' : '#161616';
+        c.fillStyle = d ? '#0a0c19' : '#121524';
         c.fillRect(tx - tw / 2, at0, tw, len);
         if (f !== null) {
           // from 0 dB to the value, in amber
@@ -384,35 +384,35 @@
           c.fillRect(tx - tw / 2 + 2, at0 + len - b, tw - 4, Math.max(1, b - a));
           // the cap
           var capW = Math.min(64, W - 12), cy = at0 + len - f;
-          c.fillStyle = d ? '#3a3a3a' : '#5a5a5a';
+          c.fillStyle = d ? '#31384c' : '#4c576f';
           c.fillRect(tx - capW / 2, cy - capH / 2, capW, capH);
-          c.fillStyle = d ? '#4a4a4a' : '#6e6e6e';
+          c.fillStyle = d ? '#3e485d' : '#5c6b85';
           c.fillRect(tx - capW / 2, cy - capH / 2, capW, 3);
           c.fillStyle = '#ffffff';
           c.fillRect(tx - capW / 2 + 4, Math.round(cy) - 1, capW - 8, 2);
         }
       } else {
         var ty = Math.round(H / 2), th = 8;
-        c.fillStyle = '#8c8c8c';
+        c.fillStyle = '#7888a3';
         c.textBaseline = 'middle';
         c.textAlign = 'center';
         if (s.id === 'bal') {
           c.fillText('L', 8, ty);
           c.fillText('R', W - 8, ty);
         }
-        c.strokeStyle = '#8c8c8c';
+        c.strokeStyle = '#7888a3';
         c.beginPath();
         c.moveTo(Math.round(at0 + zero) + 0.5, ty - Math.min(12, H / 2));
         c.lineTo(Math.round(at0 + zero) + 0.5, ty + Math.min(12, H / 2));
         c.stroke();
-        c.fillStyle = d ? '#0c0c0c' : '#161616';
+        c.fillStyle = d ? '#0a0c19' : '#121524';
         c.fillRect(at0, ty - th / 2, len, th);
         if (f !== null) {
           c.fillStyle = AMBER;
           var a2 = Math.min(f, zero), b2 = Math.max(f, zero);
           c.fillRect(at0 + a2, ty - th / 2 + 2, Math.max(1, b2 - a2), th - 4);
           var kw = 14, kh = Math.min(30, H - 4);
-          c.fillStyle = d ? '#3a3a3a' : '#5a5a5a';
+          c.fillStyle = d ? '#31384c' : '#4c576f';
           c.fillRect(at0 + f - kw / 2, ty - kh / 2, kw, kh);
           c.fillStyle = '#ffffff';
           c.fillRect(Math.round(at0 + f) - 1, ty - kh / 2 + 4, 2, kh - 8);

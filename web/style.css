@@ -50,11 +50,11 @@ html.dark, .dark body { background: #262626; }
 .dark .more { background: #373737; }
 .dark .scrollbar { background: #101010; }
 .dark .plugins, .dark .eq, .dark .send-picker { background: #1e1e1e; }
-.dark .comp { background: #1e1e1e; }
-.dark .comp-knob { background: #2c2c2c; border-color: #141414; }
-.dark .gain { background: #1e1e1e; }
-.dark .gain-slider, .dark .gain-switch, .dark .gain-mono-half { background: #2c2c2c; border-color: #141414; }
-.dark .gain-switch.on, .dark .gain-mono-half.on { background: #f0a030; border-color: #f0a030; }
+.dark .comp { background: #191d2d; }
+.dark .comp-knob { background: #252b3c; border-color: #111322; }
+.dark .gain { background: #191d2d; }
+.dark .gain-slider, .dark .gain-switch, .dark .gain-mono-half { background: #252b3c; border-color: #111322; }
+.dark .gain-switch.on, .dark .gain-mono-half.on { background: #4cb4ff; border-color: #4cb4ff; }
 .dark .plugins, .dark .eq-head { border-color: #000; }
 .dark .send-bus { background: #373737; }
 .dark .tempo-panel, .dark .tempo-notice { background: #1e1e1e; border-color: #4f4f4f; }
@@ -489,9 +489,9 @@ html.dark, .dark body { background: #262626; }
 .i-bar { width: 3px; height: 14px; background: currentColor; margin-right: 1px; }
 
 /* ---------- Channel EQ graph (eq.js) ---------- */
-.eq { position: absolute; z-index: 6; background: #2d2d2d; }
-.eq-head { position: absolute; z-index: 2; background: #2d2d2d; border-bottom: 1px solid #1c1c1c; }
-.eq-title { position: absolute; font-size: 14px; font-weight: bold; color: #f0f0f0; white-space: nowrap; }
+.eq { position: absolute; z-index: 6; background: #262c3e; }
+.eq-head { position: absolute; z-index: 2; background: #262c3e; border-bottom: 1px solid #181b2b; }
+.eq-title { position: absolute; font-size: 14px; font-weight: bold; color: #e3eefc; white-space: nowrap; }
 .eq-graph { position: absolute; border-radius: 4px; }
 .eq-info { position: absolute; }
 .eq-band { position: absolute; font-size: 15px; font-weight: bold; white-space: nowrap; overflow: hidden; }
@@ -499,65 +499,65 @@ html.dark, .dark body { background: #262626; }
   position: absolute;
   font-family: Menlo, Monaco, "Courier New", monospace;
   font-size: 13px;
-  color: #e0e0e0;
+  color: #d1ddef;
   white-space: pre;
   overflow: hidden;
 }
-.eq-hint { position: absolute; text-align: center; font-size: 14px; color: #b0b0b0; pointer-events: none; }
+.eq-hint { position: absolute; text-align: center; font-size: 14px; color: #9dacc4; pointer-events: none; }
 .eq .btn { font-size: 12px; }
 .eq-master { position: absolute; border-radius: 4px; }
 .eq-pick { text-align: center; }
-.eq-pick-label { color: #b0b0b0; font-size: 9px; font-weight: normal; line-height: 12px; margin-top: 2px; overflow: hidden; }
-.eq-pick-value { color: #f0f0f0; font-size: 12px; line-height: 16px; overflow: hidden; }
-.eq-pick.on .eq-pick-label, .eq-pick.on .eq-pick-value { color: #111; }
-.eq-menu { position: absolute; z-index: 7; background: #2d2d2d; border: 1px solid #1a1a1a; border-radius: 6px; }
-.dark .eq-menu { background: #1e1e1e; border-color: #000; }
-.dark .eq-head { background: #1e1e1e; }
+.eq-pick-label { color: #9dacc4; font-size: 9px; font-weight: normal; line-height: 12px; margin-top: 2px; overflow: hidden; }
+.eq-pick-value { color: #e3eefc; font-size: 12px; line-height: 16px; overflow: hidden; }
+.eq-pick.on .eq-pick-label, .eq-pick.on .eq-pick-value { color: #0e101f; }
+.eq-menu { position: absolute; z-index: 7; background: #262c3e; border: 1px solid #161929; border-radius: 6px; }
+.dark .eq-menu { background: #191d2d; border-color: #000; }
+.dark .eq-head { background: #191d2d; }
 
 /* ---------- Compressor graph (comp.js) ---------- */
-.comp { position: absolute; z-index: 5; background: #2d2d2d; }
+.comp { position: absolute; z-index: 5; background: #262c3e; }
 .comp-graph { position: absolute; border-radius: 4px; }
-.comp-knob { background: #333333; }
-.comp-knob.pressed { background: #4a4a4a; }
+.comp-knob { background: #2b3144; }
+.comp-knob.pressed { background: #3e485d; }
 .comp-knob-label, .comp-knob-value, .comp-knob-ring { position: absolute; }
-.comp-knob-label { color: #b0b0b0; font-size: 11px; text-align: center; overflow: hidden; }
-.comp-knob-value { color: #f0a030; font-size: 13px; text-align: center; overflow: hidden; }
+.comp-knob-label { color: #9dacc4; font-size: 11px; text-align: center; overflow: hidden; }
+.comp-knob-value { color: #4cb4ff; font-size: 13px; text-align: center; overflow: hidden; }
 /* Adaptive Limiter (limit.js): Remove DC as a button */
-.lim-switch .comp-knob-value { color: #b0b0b0; }
-.lim-switch.lim-on .comp-knob-value { color: #f0a030; font-weight: bold; }
-.lim-switch.lim-on { border-color: #f0a030; }
+.lim-switch .comp-knob-value { color: #9dacc4; }
+.lim-switch.lim-on .comp-knob-value { color: #4cb4ff; font-weight: bold; }
+.lim-switch.lim-on { border-color: #4cb4ff; }
 
 /* ---------- Noise Gate graph (gate.js: the Compressor's look, plus buttons) ---------- */
-.gate-switch .comp-knob-value { color: #e8e8e8; }
-.gate-switch.on { background: #4a3a1e; }
-.gate-switch.on .comp-knob-value { color: #f0a030; }
-.dark .gate-switch.on { background: #3e3018; }
+.gate-switch .comp-knob-value { color: #dae5f5; }
+.gate-switch.on { background: #1d3a55; }
+.gate-switch.on .comp-knob-value { color: #4cb4ff; }
+.dark .gate-switch.on { background: #183049; }
 
 /* ---------- DeEsser 2 graph (deess.js; its knobs are the Compressor's) ---------- */
-.deess-switch .comp-knob-value { color: #b0b0b0; font-size: 15px; }
-.deess-switch.on, .dark .deess-switch.on { background: #f0a030; }
-.deess-switch.on .comp-knob-label, .deess-switch.on .comp-knob-value { color: #1e1e1e; }
+.deess-switch .comp-knob-value { color: #9dacc4; font-size: 15px; }
+.deess-switch.on, .dark .deess-switch.on { background: #4cb4ff; }
+.deess-switch.on .comp-knob-label, .deess-switch.on .comp-knob-value { color: #191d2d; }
 
 /* ---------- Gain (gain.js) ---------- */
-.gain { position: absolute; z-index: 5; background: #2d2d2d; }
-.gain-slider { background: #333333; }
-.gain-slider.pressed { background: #3c3c3c; }
+.gain { position: absolute; z-index: 5; background: #262c3e; }
+.gain-slider { background: #2b3144; }
+.gain-slider.pressed { background: #323a4e; }
 .gain-label, .gain-value, .gain-canvas, .gain-switch-label, .gain-switch-value, .gain-mono, .gain-mono-label { position: absolute; }
-.gain-label, .gain-switch-label, .gain-mono-label { color: #b0b0b0; font-size: 11px; text-align: center; overflow: hidden; }
-.gain-value { color: #f0a030; font-size: 16px; text-align: center; overflow: hidden; }
+.gain-label, .gain-switch-label, .gain-mono-label { color: #9dacc4; font-size: 11px; text-align: center; overflow: hidden; }
+.gain-value { color: #4cb4ff; font-size: 16px; text-align: center; overflow: hidden; }
 .gain-slider.side .gain-label { text-align: left; }
 .gain-slider.side .gain-value { text-align: right; }
-.gain-switch { background: #333333; }
-.gain-switch-value { color: #8c8c8c; font-size: 13px; text-align: center; overflow: hidden; }
-.gain-switch.on { background: #f0a030; border-color: #f0a030; }
-.gain-switch.on .gain-switch-label, .gain-switch.on .gain-switch-value { color: #1a1a1a; }
-.gain-switch.pressed { background: #4a4a4a; }
-.gain-mono-half { font-size: 13px; color: #b0b0b0; }
-.gain-mono-half.on { background: #f0a030; border-color: #f0a030; color: #1a1a1a; }
+.gain-switch { background: #2b3144; }
+.gain-switch-value { color: #7888a3; font-size: 13px; text-align: center; overflow: hidden; }
+.gain-switch.on { background: #4cb4ff; border-color: #4cb4ff; }
+.gain-switch.on .gain-switch-label, .gain-switch.on .gain-switch-value { color: #161929; }
+.gain-switch.pressed { background: #3e485d; }
+.gain-mono-half { font-size: 13px; color: #9dacc4; }
+.gain-mono-half.on { background: #4cb4ff; border-color: #4cb4ff; color: #161929; }
 .gain.compact .gain-value { font-size: 14px; }
 .gain.compact .gain-mono-half { font-size: 10px; }
-.gain.compact .gain-switch-label { font-size: 12px; font-weight: bold; color: #d0d0d0; }
-.gain.compact .gain-switch.on .gain-switch-label { color: #1a1a1a; }
+.gain.compact .gain-switch-label { font-size: 12px; font-weight: bold; color: #bfcde1; }
+.gain.compact .gain-switch.on .gain-switch-label { color: #161929; }
 
 /* ---------- pairing screen (pair.js) ---------- */
 .ports-warning {

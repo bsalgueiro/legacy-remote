@@ -32,7 +32,7 @@
   var IN_MAX = 0;
   var F_MIN = 20;           // the filter's range, in Hz
   var F_MAX = 20000;
-  var AMBER = '#f0a030';
+  var AMBER = '#4cb4ff';
   var FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
 
   // The settings the view knows, in the order their knobs come. As read from
@@ -470,7 +470,7 @@
       var f = fraction(kn);
       c.setTransform(view.ratio, 0, 0, view.ratio, 0, 0);
       if (view.mini) {
-        c.fillStyle = dark ? '#141414' : '#1e1e1e';
+        c.fillStyle = dark ? '#111322' : '#191d2d';
         c.fillRect(0, 0, kn.barW, s);
         if (f !== null) {
           c.fillStyle = AMBER;
@@ -482,7 +482,7 @@
       var r = s / 2 - 4, from = Math.PI * 0.75, span = Math.PI * 1.5;
       c.lineWidth = Math.max(3, s / 12);
       c.lineCap = 'round';
-      c.strokeStyle = dark ? '#2a2a2a' : '#3c3c3c';
+      c.strokeStyle = dark ? '#23293a' : '#323a4e';
       c.beginPath();
       c.arc(s / 2, s / 2, r, from, from + span, false);
       c.stroke();
@@ -492,13 +492,13 @@
         c.arc(s / 2, s / 2, r, from, from + span * Math.max(0.001, f), false);
         c.stroke();
       }
-      c.fillStyle = dark ? '#202020' : '#262626';
+      c.fillStyle = dark ? '#1b1f2f' : '#202536';
       c.beginPath();
       c.arc(s / 2, s / 2, r * 0.68, 0, Math.PI * 2, false);
       c.fill();
       if (f !== null) {
         var a = from + span * f;
-        c.strokeStyle = '#e8e8e8';
+        c.strokeStyle = '#dae5f5';
         c.lineWidth = Math.max(2, s / 20);
         c.beginPath();
         c.moveTo(s / 2 + Math.cos(a) * r * 0.25, s / 2 + Math.sin(a) * r * 0.25);
@@ -583,9 +583,9 @@
     function colors() {
       var dark = document.documentElement.className === 'dark';
       return {
-        back: dark ? '#101010' : '#1c1c1c',
-        line: dark ? '#262626' : '#303030',
-        text: '#8c8c8c'
+        back: dark ? '#0d101e' : '#181b2b',
+        line: dark ? '#202536' : '#282f41',
+        text: '#7888a3'
       };
     }
 
@@ -627,13 +627,13 @@
         }
       }
       // 1:1, faintly
-      c.strokeStyle = '#4a4a4a';
+      c.strokeStyle = '#3e485d';
       c.beginPath();
       c.moveTo(0, H);
       c.lineTo(W, 0);
       c.stroke();
       if (!s.known) {
-        c.fillStyle = '#b0b0b0';
+        c.fillStyle = '#9dacc4';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.font = '13px ' + FONT;
@@ -643,10 +643,10 @@
       var l = levels(s.thr, s.hyst);
       var xo = xOf(p, clamp(l.open, IN_MIN, IN_MAX)), xc = xOf(p, clamp(l.close, IN_MIN, IN_MAX));
       // the hysteresis: between closing and opening
-      c.fillStyle = 'rgba(240, 160, 48, 0.12)';
+      c.fillStyle = 'rgba(76, 180, 255, 0.12)';
       c.fillRect(xc, 0, Math.max(1, xo - xc), H);
       x = Math.round(xo) + 0.5;
-      c.strokeStyle = 'rgba(240, 160, 48, 0.45)';
+      c.strokeStyle = 'rgba(76, 180, 255, 0.45)';
       c.beginPath();
       c.moveTo(x, 0);
       c.lineTo(x, H);
@@ -666,7 +666,7 @@
       c.lineTo(xo, yAt(l.open, true));
       c.lineTo(W, yAt(IN_MAX, true));
       c.stroke();
-      c.strokeStyle = 'rgba(240, 160, 48, 0.55)';
+      c.strokeStyle = 'rgba(76, 180, 255, 0.55)';
       c.lineWidth = 1.5;
       c.beginPath();
       c.moveTo(xo, yAt(l.open, true));
@@ -685,7 +685,7 @@
         c.textAlign = 'right';
         c.textBaseline = 'bottom';
         c.font = '11px ' + FONT;
-        c.fillStyle = open ? '#e8e8e8' : AMBER;
+        c.fillStyle = open ? '#dae5f5' : AMBER;
         c.fillText(s.ducking ? (view.trig ? '≈ Ducking' : '≈ Open') : (open ? '≈ Open' : '≈ Closed'), W - 4, H - 14);
         c.font = '10px ' + FONT;
       }
@@ -725,7 +725,7 @@
       c.lineTo(W, H);
       c.lineTo(0, H);
       c.closePath();
-      c.fillStyle = 'rgba(240, 160, 48, 0.12)';
+      c.fillStyle = 'rgba(76, 180, 255, 0.12)';
       c.fill();
       c.beginPath();
       c.moveTo(0, bottom);
@@ -787,14 +787,14 @@
       }
       var xl = fx(p, Math.min(s.lo, s.hi)), xh = fx(p, Math.max(s.lo, s.hi));
       var top = 16, bottom = H - (H > 50 ? 14 : 3);
-      c.fillStyle = s.filter ? 'rgba(240, 160, 48, 0.18)' : 'rgba(255, 255, 255, 0.05)';
+      c.fillStyle = s.filter ? 'rgba(76, 180, 255, 0.18)' : 'rgba(255, 255, 255, 0.05)';
       if (s.band) {
         c.fillRect(xl, top, Math.max(1, xh - xl), bottom - top);
       } else {
         c.fillRect(0, top, xl, bottom - top);
         c.fillRect(xh, top, W - xh, bottom - top);
       }
-      c.strokeStyle = s.filter ? AMBER : '#5a5a5a';
+      c.strokeStyle = s.filter ? AMBER : '#4c576f';
       c.lineWidth = 2;
       c.beginPath();
       c.moveTo(Math.round(xl) + 0.5, top);
@@ -803,7 +803,7 @@
       c.lineTo(Math.round(xh) - 0.5, bottom);
       c.stroke();
       if (!s.filter) {
-        c.fillStyle = '#b0b0b0';
+        c.fillStyle = '#9dacc4';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.font = '11px ' + FONT;

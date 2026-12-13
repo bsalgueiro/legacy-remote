@@ -39,7 +39,7 @@
   var DB_TOP = 0;           // the level axis, in dB: 0 at the top...
   var DB_LOW = -60;         // ...down to here, or lower when the dip goes further
   var SPREAD = 0.45;        // the dip's width, in octaves (a picture: see above)
-  var AMBER = '#f0a030';
+  var AMBER = '#4cb4ff';
 
   // The settings the view knows, in the order their knobs come. re: Logic's
   // name for it, long (wide layout, as recorded) or short (one unit: guessed).
@@ -384,7 +384,7 @@
       var f = fraction(kn);
       c.setTransform(view.ratio, 0, 0, view.ratio, 0, 0);
       if (view.mini) {
-        c.fillStyle = dark ? '#141414' : '#1e1e1e';
+        c.fillStyle = dark ? '#111322' : '#191d2d';
         c.fillRect(0, 0, kn.barW, s);
         if (f !== null) {
           c.fillStyle = AMBER;
@@ -396,7 +396,7 @@
       var r = s / 2 - 4, from = Math.PI * 0.75, span = Math.PI * 1.5;
       c.lineWidth = Math.max(3, s / 12);
       c.lineCap = 'round';
-      c.strokeStyle = dark ? '#2a2a2a' : '#3c3c3c';
+      c.strokeStyle = dark ? '#23293a' : '#323a4e';
       c.beginPath();
       c.arc(s / 2, s / 2, r, from, from + span, false);
       c.stroke();
@@ -406,13 +406,13 @@
         c.arc(s / 2, s / 2, r, from, from + span * Math.max(0.001, f), false);
         c.stroke();
       }
-      c.fillStyle = dark ? '#202020' : '#262626';
+      c.fillStyle = dark ? '#1b1f2f' : '#202536';
       c.beginPath();
       c.arc(s / 2, s / 2, r * 0.68, 0, Math.PI * 2, false);
       c.fill();
       if (f !== null) {
         var a = from + span * f;
-        c.strokeStyle = '#e8e8e8';
+        c.strokeStyle = '#dae5f5';
         c.lineWidth = Math.max(2, s / 20);
         c.beginPath();
         c.moveTo(s / 2 + Math.cos(a) * r * 0.25, s / 2 + Math.sin(a) * r * 0.25);
@@ -484,7 +484,7 @@
       }
       var c = ctx, W = view.w, H = view.h, k, x, y, db, f;
       var dark = document.documentElement.className === 'dark';
-      var back = dark ? '#101010' : '#1c1c1c', line = dark ? '#262626' : '#303030';
+      var back = dark ? '#0d101e' : '#181b2b', line = dark ? '#202536' : '#282f41';
       var s = settings();
       // Deep enough for the dip, in 20 dB steps.
       view.dbLow = s.known ? clamp(Math.floor((s.thr - s.max - 6) / 20) * 20, -100, DB_LOW) : DB_LOW;
@@ -495,13 +495,13 @@
       // grid: frequencies, and every 10 dB (20 dB when it's short)
       c.lineWidth = 1;
       c.font = '10px "Helvetica Neue", Helvetica, Arial, sans-serif';
-      c.fillStyle = '#8c8c8c';
+      c.fillStyle = '#7888a3';
       c.textAlign = 'left';
       c.textBaseline = 'bottom';
       for (k = 0; k < GRID_F.length; k++) {
         f = GRID_F[k];
         x = Math.round(xOf(f)) + 0.5;
-        c.strokeStyle = /^1/.test(String(f)) ? '#3c3c3c' : line;
+        c.strokeStyle = /^1/.test(String(f)) ? '#323a4e' : line;
         c.beginPath();
         c.moveTo(x, 0);
         c.lineTo(x, H);
@@ -526,7 +526,7 @@
       }
 
       if (!s.known) {
-        c.fillStyle = '#b0b0b0';
+        c.fillStyle = '#9dacc4';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.font = '13px "Helvetica Neue", Helvetica, Arial, sans-serif';
@@ -539,10 +539,10 @@
       // the band the detector listens to (brighter while Filter Solo is on)
       var bandL = xOf(Math.max(F_MIN, s.freq / Math.pow(2, SPREAD * 1.6)));
       var bandR = xOf(Math.min(F_MAX, s.freq * Math.pow(2, SPREAD * 1.6)));
-      c.fillStyle = s.solo ? 'rgba(240, 160, 48, 0.22)' : 'rgba(240, 160, 48, 0.08)';
+      c.fillStyle = s.solo ? 'rgba(76, 180, 255, 0.22)' : 'rgba(76, 180, 255, 0.08)';
       c.fillRect(bandL, 0, bandR - bandL, H);
       x = Math.round(fx) + 0.5;
-      c.strokeStyle = 'rgba(240, 160, 48, 0.45)';
+      c.strokeStyle = 'rgba(76, 180, 255, 0.45)';
       c.beginPath();
       c.moveTo(x, 0);
       c.lineTo(x, H);
@@ -550,7 +550,7 @@
 
       // the threshold, across
       y = Math.round(ty) + 0.5;
-      c.strokeStyle = 'rgba(240, 160, 48, 0.6)';
+      c.strokeStyle = 'rgba(76, 180, 255, 0.6)';
       c.lineWidth = 1;
       for (x = 0; x < W; x += 8) {
         c.beginPath();
@@ -572,7 +572,7 @@
       }
       c.lineTo(W, ty);
       c.closePath();
-      c.fillStyle = 'rgba(240, 160, 48, 0.18)';
+      c.fillStyle = 'rgba(76, 180, 255, 0.18)';
       c.fill();
       c.beginPath();
       for (k = 0; k <= n; k++) {

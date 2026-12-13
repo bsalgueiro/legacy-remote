@@ -29,7 +29,7 @@
   var TICK = 60;            // ms between meter redraws
   var IN_MIN = -60;         // the curve's range, in dB
   var IN_MAX = 0;
-  var AMBER = '#f0a030';
+  var AMBER = '#4cb4ff';
 
   // The settings the view knows, in the order their knobs come. re: Logic's
   // name for it. As seen with Logic 11 and the Compressor: with one Mackie unit
@@ -414,7 +414,7 @@
       var f = fraction(kn);
       c.setTransform(view.ratio, 0, 0, view.ratio, 0, 0);
       if (view.mini) {
-        c.fillStyle = dark ? '#141414' : '#1e1e1e';
+        c.fillStyle = dark ? '#111322' : '#191d2d';
         c.fillRect(0, 0, kn.barW, s);
         if (f !== null) {
           c.fillStyle = AMBER;
@@ -426,7 +426,7 @@
       var r = s / 2 - 4, from = Math.PI * 0.75, span = Math.PI * 1.5;
       c.lineWidth = Math.max(3, s / 12);
       c.lineCap = 'round';
-      c.strokeStyle = dark ? '#2a2a2a' : '#3c3c3c';
+      c.strokeStyle = dark ? '#23293a' : '#323a4e';
       c.beginPath();
       c.arc(s / 2, s / 2, r, from, from + span, false);
       c.stroke();
@@ -437,13 +437,13 @@
         c.stroke();
       }
       // the knob itself, with its pointer
-      c.fillStyle = dark ? '#202020' : '#262626';
+      c.fillStyle = dark ? '#1b1f2f' : '#202536';
       c.beginPath();
       c.arc(s / 2, s / 2, r * 0.68, 0, Math.PI * 2, false);
       c.fill();
       if (f !== null) {
         var a = from + span * f;
-        c.strokeStyle = '#e8e8e8';
+        c.strokeStyle = '#dae5f5';
         c.lineWidth = Math.max(2, s / 20);
         c.beginPath();
         c.moveTo(s / 2 + Math.cos(a) * r * 0.25, s / 2 + Math.sin(a) * r * 0.25);
@@ -504,7 +504,7 @@
       }
       var c = ctx, W = view.plotW, H = view.h, k, x, y, db;
       var dark = document.documentElement.className === 'dark';
-      var back = dark ? '#101010' : '#1c1c1c', line = dark ? '#262626' : '#303030';
+      var back = dark ? '#0d101e' : '#181b2b', line = dark ? '#202536' : '#282f41';
       var s = settings();
       view.outMax = s.known ? clamp(Math.ceil((curve(IN_MAX, s.thr, s.ratio, s.width) + s.make) / 6) * 6, 0, 30) : 0;
       c.setTransform(view.ratio, 0, 0, view.ratio, 0, 0);
@@ -514,7 +514,7 @@
       // grid, every 10 dB
       c.lineWidth = 1;
       c.font = '10px "Helvetica Neue", Helvetica, Arial, sans-serif';
-      c.fillStyle = '#8c8c8c';
+      c.fillStyle = '#7888a3';
       var labelX = W / 6 < 26 ? 20 : 10, labelY = H / 6 < 18 ? 20 : 10;
       c.textAlign = 'left';
       for (db = -50; db < 0; db += 10) {
@@ -531,7 +531,7 @@
       }
       for (db = -50; db < view.outMax; db += 10) {
         y = Math.round(yOf(db)) + 0.5;
-        c.strokeStyle = db === 0 ? '#505050' : line;
+        c.strokeStyle = db === 0 ? '#434e64' : line;
         c.beginPath();
         c.moveTo(0, y);
         c.lineTo(W, y);
@@ -542,7 +542,7 @@
         }
       }
       // 1:1, faintly
-      c.strokeStyle = '#4a4a4a';
+      c.strokeStyle = '#3e485d';
       c.beginPath();
       c.moveTo(0, H);
       c.lineTo(W, yOf(IN_MAX));
@@ -551,7 +551,7 @@
       if (s.known) {
         // the threshold
         x = Math.round(xOf(clamp(s.thr, IN_MIN, IN_MAX))) + 0.5;
-        c.strokeStyle = 'rgba(240, 160, 48, 0.45)';
+        c.strokeStyle = 'rgba(76, 180, 255, 0.45)';
         c.beginPath();
         c.moveTo(x, 0);
         c.lineTo(x, H);
@@ -570,7 +570,7 @@
         }
         c.lineTo(W, H);
         c.closePath();
-        c.fillStyle = 'rgba(240, 160, 48, 0.12)';
+        c.fillStyle = 'rgba(76, 180, 255, 0.12)';
         c.fill();
         c.beginPath();
         for (k = 0; k <= n; k++) {
@@ -596,7 +596,7 @@
         c.textAlign = x > W - 60 ? 'right' : 'left';
         c.fillText(tidy(roleOf('thr'), view.found.thr.value), x + (x > W - 60 ? -4 : 4), 4);
       } else {
-        c.fillStyle = '#b0b0b0';
+        c.fillStyle = '#9dacc4';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.font = '13px "Helvetica Neue", Helvetica, Arial, sans-serif';
@@ -612,7 +612,7 @@
       if (mw < 10) {
         return;
       }
-      c.fillStyle = '#8c8c8c';
+      c.fillStyle = '#7888a3';
       c.font = '10px "Helvetica Neue", Helvetica, Arial, sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'top';
@@ -630,13 +630,13 @@
       var marks = [0, 3, 6, 10, 20];
       for (k = 0; k < marks.length; k++) {
         y = Math.round(top + marks[k] / MAX * h) + 0.5;
-        c.strokeStyle = '#5a5a5a';
+        c.strokeStyle = '#4c576f';
         c.beginPath();
         c.moveTo(barX + barW, y);
         c.lineTo(barX + barW + 3, y);
         c.stroke();
         if (barX + barW + 5 + 12 <= view.w) {
-          c.fillStyle = '#8c8c8c';
+          c.fillStyle = '#7888a3';
           c.fillText(String(marks[k]), barX + barW + 5, Math.min(Math.max(y, top + 5), bottom - 5));
         }
       }
