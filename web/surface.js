@@ -901,16 +901,42 @@
     return view.visible * view.stripW;
   }
 
-  function setOffset(x) {
-    stopGlide();
-    moveRail(x);
+  function minOffset() {
+    return Math.min(0, view.viewW - railWidth());
   }
 
+  function setOffset(x) {
+    stopGlide();
+    moveRail(clamp(x, minOffset(), 0));
+  }
+
+  // Moves the strips without keeping them in range: past an end is the elastic stretch.
   function moveRail(x) {
-    var min = Math.min(0, view.viewW - railWidth());
-    view.offset = clamp(x, min, 0);
+    view.offset = x;
     setTransform(ui.rail, 'translate3d(' + Math.round(view.offset) + 'px,0,0)');
     renderScrollbar();
+  }
+
+  // Past the first or last strip the strips stretch like elastic: the further the
+  // finger goes, the less they follow, never more than STRETCH_MAX.
+  var STRETCH_MAX = 120;       // px
+  var SPRING_BACK_MS = 320;    // back from a stretch to the end
+  var BOUNCE_MAX = 36;         // px a flick bounces past an end
+
+  function stretch(over) {
+    return over * STRETCH_MAX / (over + STRETCH_MAX);
+  }
+
+  // Where the strips sit for a place the finger asks for, stretched past the ends.
+  function elastic(x) {
+    var min = minOffset();
+    if (x > 0) {
+      return stretch(x);
+    }
+    if (x < min) {
+      return min - stretch(min - x);
+    }
+    return x;
   }
 
   // After a pan the strips glide to the snapped place instead of jumping there.
@@ -932,26 +958,40 @@
     glide = null;
   }
 
-  function glideTo(x) {
+  function easeOut(t) {
+    return 1 - (1 - t) * (1 - t) * (1 - t);
+  }
+
+  function easeInOut(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - 4 * (1 - t) * (1 - t) * (1 - t);
+  }
+
+  // Glides to x (not kept in range: a bounce goes past an end), then calls after.
+  function glideTo(to, ms, ease, after) {
     var from = view.offset;
-    var min = Math.min(0, view.viewW - railWidth());
-    var to = clamp(x, min, 0);
     if (Math.abs(to - from) < 1) {
+      glide = null;
       moveRail(to);
+      if (after) {
+        after();
+      }
       return;
     }
-    var g = glide = { from: from, to: to, start: now() };
+    var g = glide = { from: from, to: to, start: now(), ms: ms || GLIDE_MS,
+      ease: ease || easeOut };
     var step = function () {
       if (glide !== g) {
         return;         // a new pan or a resize took over
       }
-      var t = Math.min(1, (now() - g.start) / GLIDE_MS);
-      var eased = 1 - (1 - t) * (1 - t) * (1 - t);   // ease-out
-      moveRail(g.from + (g.to - g.from) * eased);
+      var t = Math.min(1, (now() - g.start) / g.ms);
+      moveRail(g.from + (g.to - g.from) * g.ease(t));
       if (t < 1) {
         nextFrame(step);
       } else {
         glide = null;
+        if (after) {
+          after();
+        }
       }
     };
     nextFrame(step);
@@ -969,27 +1009,89 @@
     }
     ui.scrollbar.style.display = 'block';
     var w = view.viewW / total * view.viewW;
-    var left = -view.offset / total * view.viewW;
+    var left = -clamp(view.offset, minOffset(), 0) / total * view.viewW;
     place(ui.thumb, left, 0, w, 4);
+  }
+
+  // A flick carries on: the strips keep the finger's speed and slow down, then settle
+  // on a whole strip. FLING_MS says how far a flick throws (speed × time).
+  var FLING_MS = 250;
+  var FLING_MIN_SPEED = 0.3;   // px/ms; slower than this is a drag, not a flick
+  var FLING_MAX_MS = 900;      // the longest glide a flick makes
+  var SPEED_WINDOW = 100;      // ms of the latest moves that give the speed
+
+  // The finger's speed in px/ms from its latest moves; 0 if it stopped before lifting.
+  function fingerSpeed(track) {
+    var last = track[track.length - 1];
+    if (!last || now() - last.t > 60) {
+      return 0;
+    }
+    var first = last;
+    for (var i = track.length - 1; i >= 0 && last.t - track[i].t <= SPEED_WINDOW; i--) {
+      first = track[i];
+    }
+    return last.t > first.t ? (last.x - first.x) / (last.t - first.t) : 0;
+  }
+
+  // The ease-out starts at 3 × its average speed: matching it to the finger's speed
+  // lets the strips leave the finger without a jolt.
+  function flingMs(dist, speed) {
+    return clamp(3 * dist / speed, GLIDE_MS, FLING_MAX_MS);
+  }
+
+  function settle(speed) {
+    var w = view.stripW;
+    var min = minOffset();
+    var stretched = view.offset > 0 || view.offset < min;
+    var outward = (view.offset > 0 && speed >= 0) || (view.offset < min && speed <= 0);
+    if (stretched && (outward || Math.abs(speed) < FLING_MIN_SPEED)) {
+      // Let go of a stretch: spring back to the end.
+      glideTo(clamp(view.offset, min, 0), SPRING_BACK_MS, easeOut);
+      return;
+    }
+    if (Math.abs(speed) < FLING_MIN_SPEED) {
+      glideTo(clamp(Math.round(view.offset / w) * w, min, 0));
+      return;
+    }
+    var aim = view.offset + speed * FLING_MS;
+    var to = clamp(Math.round(aim / w) * w, min, 0);
+    var edge = aim > 0 ? 0 : (aim < min ? min : null);
+    if (edge !== null) {
+      // A flick into an end: run past it a little, as far as the flick had left to
+      // go, then spring back.
+      var bounce = Math.min(BOUNCE_MAX, stretch(Math.abs(aim - edge)) / 2);
+      var peak = edge + (speed > 0 ? bounce : -bounce);
+      glideTo(peak, flingMs(peak - view.offset, speed), easeOut, function () {
+        glideTo(edge, SPRING_BACK_MS, easeInOut);
+      });
+      return;
+    }
+    glideTo(to, flingMs(to - view.offset, speed));
   }
 
   function bindPan(zone) {
     bindPointer(zone, function () {
-      var startX, startOffset;
+      var startX, startOffset, track;
       return {
         start: function (x) {
           stopGlide();
           startX = x;
           startOffset = view.offset;
+          track = [{ x: x, t: now() }];
           ui.viewport.className = 'viewport panning';
         },
         move: function (x) {
-          setOffset(startOffset + (x - startX));
+          stopGlide();
+          moveRail(elastic(startOffset + (x - startX)));
+          track.push({ x: x, t: now() });
+          if (track.length > 20) {
+            track.shift();
+          }
         },
         end: function () {
           ui.viewport.className = 'viewport';
-          // Snap so that a whole strip sits at the left edge.
-          glideTo(Math.round(view.offset / view.stripW) * view.stripW);
+          // Settle so that a whole strip sits at the left edge.
+          settle(fingerSpeed(track));
         }
       };
     });
