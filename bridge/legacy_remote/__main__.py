@@ -119,6 +119,9 @@ def main(argv=None):
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="web port (default %d)" % DEFAULT_PORT)
     parser.add_argument("--host", default="0.0.0.0", help="address to listen on (default: all)")
     parser.add_argument("--name", default="Legacy Remote", help="MIDI port name shown in Logic")
+    parser.add_argument("--data-folder", default="Legacy Remote", metavar="NAME",
+                        help="folder in Application Support (or ~/.config) where paired devices are kept"
+                        " (default: Legacy Remote)")
     parser.add_argument("--web", default=DEFAULT_WEB_DIR, help="folder with the web surface")
     parser.add_argument("--no-midi", action="store_true", help="run without a MIDI port")
     parser.add_argument("--debug", action="store_true", help="print every message from the pages")
@@ -135,6 +138,7 @@ def main(argv=None):
     parser.add_argument("--theme", choices=THEMES, default=THEMES[0],
                         help="theme of the surface on every device (default %s)" % THEMES[0])
     parser.add_argument("--app", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--beta", action="store_true", help=argparse.SUPPRESS)    # Beta Features app
     args = parser.parse_args(argv)
     if not 0 <= args.extenders <= MAX_EXTENDERS:
         parser.error("--extenders must be between 0 and %d" % MAX_EXTENDERS)
@@ -172,10 +176,10 @@ def main(argv=None):
     if sys.platform == "darwin" and not args.no_midi:
         from .logic_menu import LogicMenu
         menu = LogicMenu()
-    from .pairing import Pairing, format_code
+    from .pairing import Pairing, default_store_path, format_code
     pairing = None
     if not args.no_auth or args.forget_devices:
-        pairing = Pairing(log=log)
+        pairing = Pairing(default_store_path(args.data_folder), log=log)
     if args.forget_devices:
         count = pairing.forget_all()
         log("Forgot %d paired device%s." % (count, "" if count == 1 else "s"))
@@ -185,6 +189,7 @@ def main(argv=None):
                     logic_menu=menu, pairing=pairing, allow_any_address=args.allow_any_address,
                     log=log, on_no_permission=(lambda: link.emit("permission")) if link else None)
     bridge.set_theme(args.theme)
+    bridge.beta = args.beta
     bridge.paused = args.paused and args.app     # in Terminal nothing could resume it
     if link:
         bridge.allow_menu(False)         # until the app says macOS allows it
