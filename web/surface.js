@@ -976,6 +976,16 @@
     return '';
   }
 
+  // The selected track's meter (0-12), or -1 when no track is selected.
+  function selectedMeter() {
+    for (var g = 0; g < ui.strips.length; g++) {
+      if (state.leds[ledKey('select', g)]) {
+        return ui.strips[g].state.meter;
+      }
+    }
+    return -1;
+  }
+
   // Show a fader's level on its cap (only while it is touched here).
   function setCapLevel(s, level) {
     var text = level ? level + ' dB' : null;
@@ -1054,6 +1064,9 @@
       root.className = wanted;
       if (ui.eq) {
         ui.eq.redraw();
+      }
+      if (pluginView) {
+        pluginView.redraw();
       }
     }
   }
@@ -1714,6 +1727,7 @@
         return state.raw;
       },
       trackName: selectedTrackName,
+      meter: selectedMeter,
       shown: showPanels
     }, ui.viewport);
     ui.eq = window.LR.createEqView({

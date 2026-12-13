@@ -50,6 +50,8 @@ html.dark, .dark body { background: #262626; }
 .dark .more { background: #373737; }
 .dark .scrollbar { background: #101010; }
 .dark .plugins, .dark .eq, .dark .send-picker { background: #1e1e1e; }
+.dark .comp { background: #1e1e1e; }
+.dark .comp-knob { background: #2c2c2c; border-color: #141414; }
 .dark .plugins, .dark .eq-head { border-color: #000; }
 .dark .send-bus { background: #373737; }
 .dark .tempo-panel, .dark .tempo-notice { background: #1e1e1e; border-color: #4f4f4f; }
@@ -500,6 +502,15 @@ html.dark, .dark body { background: #262626; }
 }
 .eq-hint { position: absolute; text-align: center; font-size: 14px; color: #b0b0b0; pointer-events: none; }
 .eq .btn { font-size: 12px; }
+
+/* ---------- Compressor graph (comp.js) ---------- */
+.comp { position: absolute; z-index: 5; background: #2d2d2d; }
+.comp-graph { position: absolute; border-radius: 4px; }
+.comp-knob { background: #333333; }
+.comp-knob.pressed { background: #4a4a4a; }
+.comp-knob-label, .comp-knob-value, .comp-knob-ring { position: absolute; }
+.comp-knob-label { color: #b0b0b0; font-size: 11px; text-align: center; overflow: hidden; }
+.comp-knob-value { color: #f0a030; font-size: 13px; text-align: center; overflow: hidden; }
 
 /* ---------- pairing screen (pair.js) ---------- */
 .ports-warning {

@@ -1,7 +1,8 @@
 /*
  * The Plug-ins view: the selected track's plug-ins as tiles, and a plug-in's
  * settings as tiles you drag sideways. The Channel EQ opens as a graph
- * (eq.js).
+ * (eq.js), the Compressor as a curve and knobs (comp.js; "Tiles" shows its
+ * settings as tiles).
  *
  * Logic shows all this on the Mackie displays; display.js readPlugin() says
  * what they hold. Logic redraws them piece by piece, so the view waits until
@@ -58,6 +59,8 @@
     host.setText(prev, '◀');
     var next = host.el('div', 'btn', head);
     host.setText(next, '▶');
+    var modeBtn = host.el('div', 'btn plugins-mode', head);   // a Compressor: curve or tiles
+    host.setText(modeBtn, 'Tiles');
     var body = host.el('div', 'plugins-body', root);
     var note = host.el('div', 'plugins-note', body);
     var tiles = [];
@@ -88,6 +91,28 @@
     var perPage = 1;
     var size = { w: 0, h: 0 };
     var eq = null;
+    var tilesWanted = false;  // the Compressor as tiles, not as its graph
+    var headKey = '';         // how the head's buttons were last placed
+
+    var comp = window.LR.createCompView ? window.LR.createCompView({
+      parent: body, el: host.el, place: host.place, setText: host.setText,
+      bindPointer: host.bindPointer,
+      turn: function (item, steps) {
+        turn(item);
+        host.send({ t: 'vpot', u: item.u, ch: item.ch, d: Math.max(-15, Math.min(15, steps)) });
+      },
+      press: function (item) {
+        turn(item);
+        knob(item, true);
+        knob(item, false);
+      },
+      dragging: function (on) {
+        dragging = on;
+      },
+      meter: function () {
+        return host.meter ? host.meter() : -1;
+      }
+    }) : null;
 
     function onTap(b, fn) {
       host.bindPointer(b, function () {
@@ -119,6 +144,7 @@
       items = [];
       kind = problem = '';
       page = 0;
+      tilesWanted = false;
       if (eq) {
         eq.stop();
       }
@@ -136,6 +162,10 @@
     });
     onTap(next, function () {
       page = Math.min(Math.ceil(items.length / perPage) - 1, page + 1);
+      render();
+    });
+    onTap(modeBtn, function () {
+      tilesWanted = !tilesWanted;
       render();
     });
 
@@ -421,9 +451,17 @@
       setVisible(back, !list && waiting !== 'list');
       var pages = Math.max(1, Math.ceil(items.length / perPage));
       page = Math.min(page, pages - 1);
-      setVisible(prev, pages > 1 && !graph);
-      setVisible(next, pages > 1 && !graph);
-      host.setText(note, graph ? '' : problem ? problem : waiting === 'settings' ? 'Opening…' : waiting || !kind ? 'Loading…' :
+      var isComp = !!comp && !graph && kind === 'settings' && !waiting && window.LR.comp.isCompressor(plugin);
+      var curve = isComp && !tilesWanted && items.length > 0;
+      if (comp) {
+        comp.show(curve ? items : null);
+      }
+      setVisible(prev, pages > 1 && !graph && !curve);
+      setVisible(next, pages > 1 && !graph && !curve);
+      setVisible(modeBtn, isComp && items.length > 0);
+      host.setText(modeBtn, curve ? 'Tiles' : 'Graph');
+      placeHead(isComp && items.length > 0, pages > 1 && !graph && !curve);
+      host.setText(note, graph || curve ? '' : problem ? problem : waiting === 'settings' ? 'Opening…' : waiting || !kind ? 'Loading…' :
         items.length ? '' : list ? 'No plug-ins on this track. Tap SEL on another track.' : 'Nothing to show');
       var first = page * perPage;
       for (var i = 0; i < perPage || i < tiles.length; i++) {
@@ -436,7 +474,7 @@
         }
         var tile = tiles[i];
         tile.item = item || null;
-        setVisible(tile.root, !!item && i < perPage);
+        setVisible(tile.root, !!item && i < perPage && !curve);
         if (item) {
           host.setText(tile.label, item.label);
           host.setText(tile.value, item.value || '–');
@@ -459,6 +497,26 @@
       }
     }
 
+    // The head: ‹ Plug-ins, the title, then (a Compressor) Graph/Tiles and ◀ ▶.
+    function placeHead(withMode, withPages) {
+      var w = size.w, key = w + ':' + withMode + ':' + withPages;
+      if (key === headKey || !w) {
+        return;
+      }
+      headKey = key;
+      var bh = HEAD_H - 8, right = w;
+      if (withPages) {
+        host.place(next, right - (44 + GAP), 4, 44, bh);
+        host.place(prev, right - 2 * (44 + GAP), 4, 44, bh);
+        right -= 2 * (44 + GAP);
+      }
+      if (withMode) {
+        host.place(modeBtn, right - (64 + GAP), 4, 64, bh);
+        right -= 64 + GAP;
+      }
+      host.place(title, 120, 0, Math.max(0, right - 120 - GAP), HEAD_H);
+    }
+
     function show(on) {
       if (on === shown) {
         return;
@@ -470,6 +528,9 @@
       turned = null;
       redraw = redrawing = false;
       if (!on) {
+        if (comp) {
+          comp.show(null);
+        }
         mine = false;
         waiting = null;
         clearTimeout(settleTimer);
@@ -490,6 +551,13 @@
 
       setEq: function (view) {
         eq = view;
+      },
+
+      // The theme changed.
+      redraw: function () {
+        if (comp) {
+          comp.redraw();
+        }
       },
 
       isShown: function () {
@@ -547,11 +615,9 @@
         var bh = HEAD_H - 8;
         host.place(back, GAP, 4, 104, bh);
         back.style.lineHeight = (bh - 2) + 'px';
-        host.place(title, 120, 0, Math.max(0, w - 120 - 2 * (44 + GAP) - GAP), HEAD_H);
         title.style.lineHeight = HEAD_H + 'px';
-        host.place(prev, w - 2 * (44 + GAP), 4, 44, bh);
-        host.place(next, w - (44 + GAP), 4, 44, bh);
-        prev.style.lineHeight = next.style.lineHeight = (bh - 2) + 'px';
+        prev.style.lineHeight = next.style.lineHeight = modeBtn.style.lineHeight = (bh - 2) + 'px';
+        headKey = '';
         size.w = w;
         size.h = h - HEAD_H;
         host.place(body, 0, HEAD_H, w, size.h);
@@ -562,6 +628,9 @@
         perPage = cols * rows;
         if (eq) {
           eq.layout(w, h - HEAD_H, HEAD_H);   // the graph covers the tiles
+        }
+        if (comp) {
+          comp.layout(w, size.h, 0);          // ...and so does the Compressor's
         }
         render();
       }

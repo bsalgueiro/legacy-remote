@@ -5,6 +5,7 @@
 var assert = require('assert');
 var path = require('path');
 var display = require(path.join(__dirname, '..', 'web', 'display.js'));
+var comp = require(path.join(__dirname, '..', 'web', 'comp.js'));
 
 var clock = 0;
 var touched = {};
@@ -293,6 +294,62 @@ test("an alert isn't track names", function () {
   assert.deepStrictEqual(r.read(0, ['', '']).lines[0].trim(), '');   // closed
   assert.ok(display.isAlert(alert));
   assert.ok(!display.isAlert([NAMES1, zeros]));
+});
+
+// The Compressor view (comp.js): Logic's settings as the demo draws them, 7 characters a cell.
+var COMP1 = 'Thresh Ratio  Attack Releas Knee   MakeUp Mix    Lookah ';
+var COMP2 = '-20.0 d4.0:1  15.0ms 50ms   0.5    0.0 dB 100%   0.0ms  ';
+
+test('the Compressor is found by its name, in the list or the header', function () {
+  assert.ok(comp.isCompressor('Comp'));
+  assert.ok(comp.isCompressor('Compressor'));
+  assert.ok(!comp.isCompressor('Cha EQ'));
+  assert.ok(!comp.isCompressor('Compander'));
+});
+
+test('the Compressor\u2019s settings are matched by their short names', function () {
+  var items = display.readPlugin([[COMP1, COMP2]], 'P2', '', false).items;
+  var found = comp.match(items);
+  assert.strictEqual(found.thr.value, '-20.0 d');
+  assert.strictEqual(found.ratio.value, '4.0:1');
+  assert.strictEqual(found.att.label, 'Attack');
+  assert.strictEqual(found.rel.label, 'Releas');
+  assert.strictEqual(found.knee.value, '0.5');
+  assert.strictEqual(found.make.label, 'MakeUp');
+  assert.strictEqual(found.mix.value, '100%');
+  assert.deepStrictEqual(found.others.map(function (it) { return it.label; }), ['Lookah']);
+});
+
+test('Compressor values are read and tidied', function () {
+  var R = {};
+  comp.ROLES.forEach(function (r) { R[r.id] = r; });
+  assert.strictEqual(comp.parseValue(R.thr, '-20.0 d'), -20);
+  assert.strictEqual(comp.parseValue(R.thr, '-8,1 dB'), -8.1);
+  assert.strictEqual(comp.parseValue(R.ratio, '4.0:1'), 4);
+  assert.strictEqual(comp.parseValue(R.ratio, 'Inf:1'), Infinity);
+  assert.strictEqual(comp.parseValue(R.rel, '1.20 s'), 1200);
+  assert.strictEqual(comp.parseValue(R.att, '15.0ms'), 15);
+  assert.strictEqual(comp.parseValue(R.mix, '--'), null);
+  assert.strictEqual(comp.tidy(R.thr, '-20.0 d'), '-20.0 dB');
+  assert.strictEqual(comp.tidy(R.att, '120.0 m'), '120.0 ms');
+  assert.strictEqual(comp.tidy(R.rel, '1.20 s'), '1.20 s');
+  assert.strictEqual(comp.tidy(R.ratio, 'Inf:1'), '\u221e:1');
+  assert.strictEqual(comp.tidy(null, 'Platin'), 'Platin');
+});
+
+test('the Compressor\u2019s curve and gain reduction', function () {
+  // Below the threshold nothing happens; above it, 1 dB out for every 4 in.
+  assert.strictEqual(comp.curve(-40, -20, 4, 0), -40);
+  assert.strictEqual(comp.curve(-4, -20, 4, 0), -16);
+  assert.strictEqual(comp.reduction(-4, -20, 4, 0), 12);
+  assert.strictEqual(comp.reduction(-30, -20, 4, 0), 0);
+  assert.strictEqual(comp.curve(0, -20, Infinity, 0), -20);
+  // A soft knee bends early and meets the straight lines at its ends.
+  assert.ok(comp.reduction(-22, -20, 4, comp.kneeWidth(0.5)) > 0);
+  assert.ok(Math.abs(comp.curve(-10, -20, 4, 10) - comp.curve(-10, -20, 4, 0)) < 1e-9);
+  assert.strictEqual(comp.reduction(-Infinity, -20, 4, 0), 0);
+  assert.strictEqual(comp.meterDb(12), 0);
+  assert.strictEqual(comp.meterDb(0), -Infinity);
 });
 
 var failed = 0;

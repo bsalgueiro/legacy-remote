@@ -11,7 +11,8 @@ page sends is ignored.
 
 Press EQ twice on the page for a simulated Channel EQ (Name/Value shows its
 values, V-Pots change them roughly the way Logic does), and Pan to go back.
---eq starts there.
+--eq starts there. Open the Compressor in the Plug-ins view (Lead Vx, insert 2) for a
+simulated Compressor; --comp starts there.
 """
 
 import argparse
@@ -227,11 +228,18 @@ def eq_text(kind, v):
 FIRST_INSERT = {0: "Cha EQ", 1: "Comp", 3: "Cha EQ", 6: "Cha EQ"}
 INSERTS = ["Cha EQ", "Comp", "", "", "", "", "", ""]
 INSERTS_ON = [True, True, False, False, False, False, False, False]   # Logic shows "*" before one that is off
-COMP_PARAMS = [["Thresh", -20.0, "%.1f dB", 0.5], ["Ratio", 4.0, "%.1f:1", 0.1],
-               ["Attack", 15.0, "%.1fms", 0.5], ["Releas", 50.0, "%.0fms", 5],
-               ["Knee", 0.5, "%.1f", 0.1], ["MakeUp", 0.0, "%.1f dB", 0.5],
-               ["Mix", 100.0, "%.0f%%", 1], ["Lookah", 0.0, "%.1fms", 0.5],
-               ["OutLvl", 0.0, "%.1f dB", 0.5]]
+# The Compressor's settings: [short name, value, format, step, lowest, highest, long name].
+# A step below 1 is added per V-Pot step; "x1.06" multiplies (ratio and times, as Logic
+# turns them faster at the top). The short names are guesses: see comp.js ROLES.
+COMP_PARAMS = [["Thresh", -20.0, "%.1f dB", 0.5, -60, 0, "Threshold"],
+               ["Ratio", 4.0, "%.1f:1", "x1.06", 1, 30, "Ratio"],
+               ["Attack", 15.0, "%.1fms", "x1.08", 0.1, 200, "Attack"],
+               ["Releas", 50.0, "%.0fms", "x1.08", 5, 5000, "Release"],
+               ["Knee", 0.5, "%.1f", 0.1, 0, 1, "Knee"],
+               ["MakeUp", 0.0, "%.1f dB", 0.5, -20, 40, "Make Up"],
+               ["Mix", 100.0, "%.0f%%", 1, 0, 100, "Mix"],
+               ["Lookah", 0.0, "%.1fms", 0.5, 0, 20, "Lookahead"],
+               ["OutLvl", 0.0, "%.1f dB", 0.5, -30, 30, "Output Level"]]
 
 
 # --reverb adds a plug-in that is slow to open and has "--" as the value of some settings.
@@ -322,7 +330,7 @@ class ChannelEq(object):
             if self.mode == "eq":
                 self.turn(i, d)
             elif i < len(COMP_PARAMS):
-                COMP_PARAMS[i][1] = round(COMP_PARAMS[i][1] + d * COMP_PARAMS[i][3], 2)
+                COMP_PARAMS[i][1] = comp_turn(COMP_PARAMS[i], d)
                 self.touched = (i, self.bridge.loop.time() + 1.0)
                 self.draw()
 
@@ -480,7 +488,8 @@ def _draw_plugins(self):
                 line2 = "".join(v[:7].ljust(7) for v in values)
                 if live is not None and live // 8 == unit:
                     ch = live % 8
-                    long = ("Circuit %s" % names[ch]).ljust(21)[:56 - ch * 7] if ch < 7 else names[ch]
+                    name = params[ch][6] if len(params[ch]) > 6 else "Circuit %s" % names[ch]
+                    long = name.ljust(21)[:56 - ch * 7] if ch < 7 else names[ch]
                     line1 = (line1[:ch * 7] + long + line1[ch * 7 + len(long):])[:56]
                     line2 = (line2[:ch * 7 + 7] + " " * 14 + line2[ch * 7 + 21:])[:56]
             else:
@@ -494,6 +503,18 @@ def _draw_plugins(self):
 
 
 ChannelEq.draw_plugins = _draw_plugins
+
+
+def comp_turn(p, d):
+    """A plug-in setting after d V-Pot steps, kept between its ends."""
+    v, step = p[1], p[3]
+    if isinstance(step, str):
+        v = v * float(step[1:]) ** d
+    else:
+        v = v + d * step
+    if len(p) > 5:
+        v = min(p[5], max(p[4], v))
+    return round(v, 2)
 
 BRIDGE = []        # the running bridge, once it exists
 FADER_TOUCH = 0x68 # 0x68-0x6F strips, 0x70 master
@@ -903,6 +924,8 @@ async def main():
     parser.add_argument("--theme", default="grey", help="the pages' colors: grey or dark")
     parser.add_argument("--eq", action="store_true",
                         help="start in the simulated Channel EQ of the selected track")
+    parser.add_argument("--comp", action="store_true",
+                        help="start in the simulated Compressor of the selected track")
     parser.add_argument("--reverb", type=float, metavar="SECONDS",
                         help="add a plug-in that takes this long to open")
     args = parser.parse_args()
@@ -928,6 +951,10 @@ async def main():
     SIM.append(ChannelEq(bridge))
     if args.eq:
         SIM[0].mode = "eq"
+        SIM[0].draw()
+    if args.comp:
+        SIM[0].mode, SIM[0].slot, SIM[0].name_value = "comp", 2, True
+        SIM[0].comp_drawn = [p[1] for p in COMP_PARAMS]
         SIM[0].draw()
     print("Demo running: open http://localhost:%d  (Ctrl+C to stop)" % args.port)
     if pairing:
