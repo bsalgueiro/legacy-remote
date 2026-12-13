@@ -1434,7 +1434,12 @@
     var master = s.g === null;
     // The master fader lines up with the strip faders (same length), so it doesn't dominate
     var top = d.faderTop;
-    place(s.root, master ? 0 : s.g * SW, 0, SW, SH);
+    // Each strip ends where the next begins: rounding its left and its width apart would put
+    // every few strips 1px over the line on the right of the one before (SW isn't whole).
+    var left = master ? 0 : Math.round(s.g * SW);
+    var right = master ? Math.round(SW) : Math.round((s.g + 1) * SW);
+    place(s.root, left, 0, right - left, SH);
+    SW = right - left;     // what's inside fits this strip, not the average one
     // The name is at the bottom of what the view shows of the strip.
     place(s.name, 0, (master ? SH : d.stripBottom) - d.tileH, SW - 1, d.tileH);
     s.name.style.fontSize = d.tileFontPx + 'px';
