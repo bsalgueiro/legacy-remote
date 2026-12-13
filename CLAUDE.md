@@ -41,6 +41,18 @@ iOS 6, Android 4.4 or IE10.
 - The website goes live on every push to `main`. Website-only changes (`docs/index.html`,
   `docs/images/`) may go to `main` on their own when the user says "update site": use the
   `update-site` skill. This is not a release.
+- Two builds, two release processes. The stable **Legacy Remote** is built from `main` by
+  `macos/build.sh` / `tools/make_release.sh` and released as `vX.Y.Z` (the `release` skill).
+  **Legacy Remote Beta Features** is built from `next` by `tools/make_beta.sh` (which runs
+  `macos/build.sh --beta` in a temporary worktree) into `dist/Legacy Remote Beta Features.app`,
+  and published only when the user asks, as a GitHub pre-release `beta-N`, never "Latest" (the
+  `beta-release` skill). It has its own bundle id, settings and Accessibility entry, port 8766,
+  MIDI port names and paired devices, so both apps can run at once; Logic needs a second control
+  surface setup for it. Its build number N is `next`'s commit count. It never replaces
+  `dist/Legacy Remote.app` and never bumps `__version__`. Everything that makes the beta
+  distinct (its identifiers, amber BETA icon, the page's Beta stamp, `make_beta.sh`, this note)
+  lives on the `beta-builds` branch, which is merged only into `next` and never into `main`:
+  never include it in a release, and never cherry-pick it onto a branch headed for `main`.
 
 ### Docs and pictures
 - Don't update the guide, READMEs, protocol or pictures after each change; wait until the user
@@ -89,4 +101,5 @@ in the browser at a small size (320×480) as well as tablet sizes.
 - `update-site`: put website changes live (commit, fast-forward `main`, push, confirm live).
 - `redraw-picture`: redraw a picture in `docs/images/` with the demo (theme, open panel).
 - `release`: build and publish a new version.
+- `beta-release`: build Legacy Remote Beta Features from `next`, and publish it as a pre-release.
 - `run-demo`: run the simulated Logic to try the page without the real Logic.
