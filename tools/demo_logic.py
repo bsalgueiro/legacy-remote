@@ -12,7 +12,7 @@ page sends is ignored.
 Press EQ twice on the page for a simulated Channel EQ (Name/Value shows its
 values, V-Pots change them roughly the way Logic does), and Pan to go back.
 --eq starts there. Open the Compressor in the Plug-ins view (Lead Vx, insert 2) for a
-simulated Compressor; --comp starts there.
+simulated Compressor; --comp starts there. Insert 4 is Gain; --gain starts there.
 """
 
 import argparse
@@ -226,8 +226,8 @@ def eq_text(kind, v):
 
 # Plug-ins: each track's first insert ("P1"), and the selected track's (Lead Vx) eight.
 FIRST_INSERT = {0: "Cha EQ", 1: "Comprs", 3: "Cha EQ", 6: "Cha EQ"}
-INSERTS = ["Cha EQ", "Comprs", "", "", "", "", "", ""]
-INSERTS_ON = [True, True, False, False, False, False, False, False]   # Logic shows "*" before one that is off
+INSERTS = ["Cha EQ", "Comprs", "", "Gain", "", "", "", ""]
+INSERTS_ON = [True, True, False, True, False, False, False, False]   # Logic shows "*" before one that is off
 # A plug-in's settings: [short name, value, format, step, lowest, highest, long name, wide format].
 # A number step is added per V-Pot step; "x1.06" multiplies (as Logic turns frequencies,
 # ratios and times). A format that is a tuple names the choices, the value is the index.
@@ -261,6 +261,20 @@ COMPRESSOR = [
     ["Gain", 0.0, "%.1f dB", 0.5, -20, 20, "Gain", "%.1f"],
 ]
 COMP_PARAMS = [list(p) for p in COMPRESSOR]   # the open plug-in's settings
+
+# Gain as recorded from Logic 11 with extenders (long names, wide values): Gain "0.0",
+# Balance "0.0", Phase Left/Right "Norm", Swap L/R "Norm", Make Mono "Stereo". Guessed:
+# the short names and units (one unit), the ranges and steps, and the values when on.
+GAIN = [
+    ["Gain", 0.0, "%.1f dB", 0.5, -50, 50, "Gain", "%.1f"],
+    ["Balnce", 0.0, "%.1f", 1, -100, 100, "Balance", "%.1f"],
+    ["PhaseL", 0, ("Norm", "Invert"), 1, 0, 1, "Phase Left", ("Norm", "Invert")],
+    ["PhaseR", 0, ("Norm", "Invert"), 1, 0, 1, "Phase Right", ("Norm", "Invert")],
+    ["SwapLR", 0, ("Norm", "Swap"), 1, 0, 1, "Swap L/R", ("Norm", "Swap")],
+    ["MkMono", 0, ("Stereo", "Mono"), 1, 0, 1, "Make Mono", ("Stereo", "Mono")],
+]
+GAIN_PARAMS = [list(p) for p in GAIN]
+WIDE_PLUGINS = ("Compressor", "Gain")   # shown in the wide layout with extenders
 
 
 # --reverb adds a plug-in that is slow to open and has "--" as the value of some settings.
@@ -318,9 +332,9 @@ class ChannelEq(object):
                     return
             elif self.mode == "pl" and unit == 0 and 0x20 <= note <= 0x27:
                 plugin = INSERTS[note - 0x20]   # a knob pressed: open that slot's plug-in
-                if plugin in ("Comprs", "SpacD"):
-                    COMP_PARAMS[:] = COMP_ONLY if plugin == "Comprs" else REVERB_PARAMS
-                    SLOW["name"] = "Compressor" if plugin == "Comprs" else "Space Designer"
+                if plugin in ("Comprs", "SpacD", "Gain"):
+                    COMP_PARAMS[:] = {"Comprs": COMP_ONLY, "Gain": GAIN_PARAMS}.get(plugin, REVERB_PARAMS)
+                    SLOW["name"] = {"Comprs": "Compressor", "Gain": "Gain"}.get(plugin, "Space Designer")
                     self.mode = "comp"
                     self.slot = note - 0x1F
                     self.garbled = self.name_value
@@ -363,7 +377,7 @@ class ChannelEq(object):
 
     def comp_wide(self):
         """The Compressor with extenders: 4 settings a unit, long names (see COMPRESSOR)."""
-        return SLOW.get("name", "Compressor") == "Compressor" and EXTENDERS > 0 and not self.garbled
+        return SLOW.get("name", "Compressor") in WIDE_PLUGINS and EXTENDERS > 0 and not self.garbled
 
     def comp_index(self, unit, ch):
         """The setting under a knob of the open plug-in."""
@@ -981,6 +995,8 @@ async def main():
                         help="start in the simulated Channel EQ of the selected track")
     parser.add_argument("--comp", action="store_true",
                         help="start in the simulated Compressor of the selected track")
+    parser.add_argument("--gain", action="store_true",
+                        help="start in the simulated Gain plug-in of the selected track")
     parser.add_argument("--reverb", type=float, metavar="SECONDS",
                         help="add a plug-in that takes this long to open")
     args = parser.parse_args()
@@ -1009,6 +1025,11 @@ async def main():
         SIM[0].draw()
     if args.comp:
         SIM[0].mode, SIM[0].slot, SIM[0].name_value = "comp", 2, True
+        SIM[0].comp_drawn = [p[1] for p in COMP_PARAMS]
+        SIM[0].draw()
+    if args.gain:
+        COMP_PARAMS[:], SLOW["name"] = GAIN_PARAMS, "Gain"
+        SIM[0].mode, SIM[0].slot, SIM[0].name_value = "comp", 4, True
         SIM[0].comp_drawn = [p[1] for p in COMP_PARAMS]
         SIM[0].draw()
     print("Demo running: open http://localhost:%d  (Ctrl+C to stop)" % args.port)

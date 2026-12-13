@@ -2,7 +2,7 @@
  * The Plug-ins view: the selected track's plug-ins as tiles, and a plug-in's
  * settings as tiles you drag sideways. The Channel EQ opens as a graph
  * (eq.js), the Compressor as a curve and knobs (comp.js; "Tiles" shows its
- * settings as tiles).
+ * settings as tiles), Gain as a fader and switches (gain.js).
  *
  * Logic shows all this on the Mackie displays; display.js readPlugin() says
  * what they hold. Logic redraws them piece by piece, so the view waits until
@@ -111,6 +111,24 @@
       },
       meter: function () {
         return host.meter ? host.meter() : -1;
+      }
+    }) : null;
+
+    // The Gain plug-in as a fader and switches (gain.js), driven as the Compressor's view.
+    var gain = window.LR.createGainView ? window.LR.createGainView({
+      parent: body, el: host.el, place: host.place, setText: host.setText,
+      bindPointer: host.bindPointer,
+      turn: function (item, steps) {
+        turn(item);
+        host.send({ t: 'vpot', u: item.u, ch: item.ch, d: Math.max(-15, Math.min(15, steps)) });
+      },
+      press: function (item) {
+        turn(item);
+        knob(item, true);
+        knob(item, false);
+      },
+      dragging: function (on) {
+        dragging = on;
       }
     }) : null;
 
@@ -453,15 +471,21 @@
       page = Math.min(page, pages - 1);
       var isComp = !!comp && !graph && kind === 'settings' && !waiting && (plugin ?
         window.LR.comp.isCompressor(plugin) : window.LR.comp.looksLikeCompressor(items));
-      var curve = isComp && !tilesWanted && items.length > 0;
+      var isGain = !!gain && !isComp && !graph && kind === 'settings' && !waiting && (plugin ?
+        window.LR.gain.isGain(plugin) : window.LR.gain.looksLikeGain(items));
+      var curve = (isComp || isGain) && !tilesWanted && items.length > 0;
       if (comp) {
-        comp.show(curve ? items : null);
+        comp.show(curve && isComp ? items : null);
       }
+      if (gain) {
+        gain.show(curve && isGain ? items : null);
+      }
+      var withMode = isComp || isGain;    // a view with Graph/Tiles
       setVisible(prev, pages > 1 && !graph && !curve);
       setVisible(next, pages > 1 && !graph && !curve);
-      setVisible(modeBtn, isComp && items.length > 0);
+      setVisible(modeBtn, withMode && items.length > 0);
       host.setText(modeBtn, curve ? 'Tiles' : 'Graph');
-      placeHead(isComp && items.length > 0, pages > 1 && !graph && !curve);
+      placeHead(withMode && items.length > 0, pages > 1 && !graph && !curve);
       host.setText(note, graph || curve ? '' : problem ? problem : waiting === 'settings' ? 'Opening…' : waiting || !kind ? 'Loading…' :
         items.length ? '' : list ? 'No plug-ins on this track. Tap SEL on another track.' : 'Nothing to show');
       var first = page * perPage;
@@ -532,6 +556,9 @@
         if (comp) {
           comp.show(null);
         }
+        if (gain) {
+          gain.show(null);
+        }
         mine = false;
         waiting = null;
         clearTimeout(settleTimer);
@@ -558,6 +585,9 @@
       redraw: function () {
         if (comp) {
           comp.redraw();
+        }
+        if (gain) {
+          gain.redraw();
         }
       },
 
@@ -632,6 +662,9 @@
         }
         if (comp) {
           comp.layout(w, size.h, 0);          // ...and so does the Compressor's
+        }
+        if (gain) {
+          gain.layout(w, size.h, 0);          // ...and Gain's
         }
         render();
       }
