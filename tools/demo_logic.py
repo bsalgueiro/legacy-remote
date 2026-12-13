@@ -244,10 +244,24 @@ def eq_text(kind, v):
     return v
 
 
-# Plug-ins: each track's first insert ("P1"), and the selected track's (Lead Vx) eight.
-FIRST_INSERT = {0: "Cha EQ", 1: "Comprs", 3: "Cha EQ", 6: "Cha EQ"}
+# Plug-ins: Lead Vx's eight inserts (see TRACK_INSERTS for the other tracks').
 INSERTS = ["Cha EQ", "Comprs", "", "NoiGat", "DeEss2", "Gain", "", "AdLimt"]
 INSERTS_ON = [True, True, False, True, True, True, False, True]   # Logic shows "*" before one that is off
+# Each track's inserts and which are on. Logic's own list of the selected track's ("PL") shows
+# Lead Vx's (INSERTS) whichever track is selected: as recorded with Logic 11, it doesn't follow
+# the selected track. Its view of every track's, a slot at a time ("P1".."P8"), does.
+TRACK_INSERTS = {0: (["Cha EQ", "", "Comprs"], [True, False, False]),
+                 1: (["Comprs", "Gain"], [True, False]),
+                 3: (["Cha EQ", "Comprs", "", "", "AdLimt"], [True, True, False, False, False]),
+                 6: (INSERTS, INSERTS_ON)}
+for _names, _on in TRACK_INSERTS.values():
+    _names.extend([""] * (8 - len(_names)))
+    _on.extend([False] * (8 - len(_on)))
+
+
+def track_inserts(g):
+    """A track's 8 insert slots and which are on (none on a track without any)."""
+    return TRACK_INSERTS.setdefault(g, ([""] * 8, [False] * 8))
 # A plug-in's settings: [short name, value, format, step, lowest, highest, long name, wide format].
 # A number step is added per V-Pot step; "x1.06" multiplies (as Logic turns frequencies,
 # ratios and times). A format that is a tuple names the choices, the value is the index.
@@ -372,6 +386,7 @@ class ChannelEq(object):
     def __init__(self, bridge):
         self.bridge = bridge
         self.mode = "pan"
+        self.across = 1          # the slot shown for every track ("P1".."P8")
         self.name_value = False
         self.loading = False     # a plug-in is opening: the display stays as it was
         self.real_mutes = None   # the MUTE lights to put back (see flash_mutes)
@@ -406,23 +421,24 @@ class ChannelEq(object):
                     self.flash_mutes()
                     return
             elif self.mode == "pl" and unit == 0 and 0x20 <= note <= 0x27:
-                plugin = INSERTS[note - 0x20]   # a knob pressed: open that slot's plug-in
-                if plugin in OPENS:
-                    COMP_PARAMS[:], SLOW["name"] = OPENS[plugin]
-                    self.mode = "comp"
-                    self.slot = note - 0x1F
-                    self.garbled = self.name_value
-                    self.comp_drawn = [p[1] for p in COMP_PARAMS]
-                    self.message("Insert %d Instantiate" % self.slot)
-                    self.loading = True
-                    self.bridge.loop.call_later(SLOW["delay"] if plugin == "SpacD" else 0.1, self.loaded)
+                if self.open_slot(INSERTS[note - 0x20], note - 0x1F):   # a knob: open that slot's
                     return
-                elif plugin == "Cha EQ":
-                    self.mode = "eq"
-                    # As recorded: opened from the list with Name/Value on, every unit's values
-                    # are the first unit's moved along a cell more (until Name/Value is pressed).
-                    self.shifted = self.name_value
-                else:
+            elif self.mode == "p1" and note in (0x60, 0x61):
+                # Up and Down: the slot before or after, for every track (as recorded with
+                # Logic 11: the first and the last don't move, and Logic sends nothing)
+                slot = max(1, min(8, self.across + (1 if note == 0x61 else -1)))
+                if slot == self.across:
+                    return
+                self.across = slot
+            elif self.mode == "p1" and 0x20 <= note <= 0x27 and unit * 8 + note - 0x20 < len(TRACKS):
+                names, on = track_inserts(unit * 8 + note - 0x20)
+                i = self.across - 1
+                if getattr(self, "shift", False):
+                    if names[i]:                  # Shift + knob: switch it on or off
+                        on[i] = not on[i]
+                        self.message("Insert %d Bypass (%s (s))" % (self.across, names[i]))
+                    return
+                if self.open_slot(names[i], self.across):   # a knob: open that track's plug-in
                     return
             elif self.mode == "comp" and 0x20 <= note <= 0x27:
                 i = self.comp_index(unit, note - 0x20)   # a setting's knob pressed
@@ -459,6 +475,26 @@ class ChannelEq(object):
     def comp_index(self, unit, ch):
         """The setting under a knob of the open plug-in."""
         return unit * WIDE + ch // 2 if self.comp_wide() else unit * 8 + ch
+
+    def open_slot(self, plugin, slot):
+        """A knob pressed over a plug-in: open it. True if the display is drawn later."""
+        if plugin in OPENS:
+            COMP_PARAMS[:], SLOW["name"] = OPENS[plugin]
+            self.mode = "comp"
+            self.slot = slot
+            self.garbled = self.name_value
+            self.comp_drawn = [p[1] for p in COMP_PARAMS]
+            self.message("Insert %d Instantiate" % self.slot)
+            self.loading = True
+            self.bridge.loop.call_later(SLOW["delay"] if plugin == "SpacD" else 0.1, self.loaded)
+            return True
+        if plugin == "Cha EQ":
+            self.mode = "eq"
+            # As recorded: opened from the list with Name/Value on, every unit's values
+            # are the first unit's moved along a cell more (until Name/Value is pressed).
+            self.shifted = self.name_value
+            return False
+        return True
 
     def flash_mutes(self):
         """As recorded: the MUTE lights show the bypassed inserts ("PM"), then all
@@ -591,8 +627,8 @@ class ChannelEq(object):
 
 
 def _draw_plugins(self):
-    """Logic's Plug-in view: every track's first insert ("P1"), the selected
-    track's inserts ("PL", repeated on every unit, as Logic does), or the
+    """Logic's Plug-in view: every track's insert in one slot ("P1".."P8"), the
+    selected track's inserts ("PL", repeated on every unit, as Logic does), or the
     open plug-in's settings over the knobs."""
     header = 'Track 7 "Lead Vx"              Inserts         Page 1/1 '
     for unit in range(1 + EXTENDERS):
@@ -600,8 +636,15 @@ def _draw_plugins(self):
             g = unit * 8
             names = TRACKS[g:g + 8]
             line1 = "".join(n[:6].ljust(7) for n in names)
-            line2 = "".join((FIRST_INSERT[g + ch] if (g + ch) in FIRST_INSERT else
-                             "--" if g + ch < len(TRACKS) else "-")[:7].ljust(7) for ch in range(8))
+            cells = []
+            for ch in range(8):
+                if g + ch >= len(TRACKS):
+                    cells.append("-")
+                    continue
+                names, on = track_inserts(g + ch)
+                name = names[self.across - 1]
+                cells.append((("" if on[self.across - 1] else "*") + name)[:6] if name else "--")
+            line2 = "".join(c.ljust(7) for c in cells)
         elif self.mode == "pl":
             names = ["Ins%dPl" % (ch + 1) for ch in range(8)]
             values = [(("" if on else "*") + v) if v else "--" for v, on in zip(INSERTS, INSERTS_ON)]
@@ -643,7 +686,7 @@ def _draw_plugins(self):
                 line2 = "".join(n.ljust(7) for n in names)
         lcd(self.bridge, unit, 0, line1.ljust(56)[:56])
         lcd(self.bridge, unit, 56, line2.ljust(56)[:56])
-    text = "P1" if self.mode == "p1" else "PL" if self.mode == "pl" else "P%d" % self.slot
+    text = "P%d" % self.across if self.mode == "p1" else "PL" if self.mode == "pl" else "P%d" % self.slot
     for i, code in enumerate([ord(text[0]), ord(text[1])]):
         self.bridge.handle_midi([0xB0, 0x4B - i, code], 0)
 

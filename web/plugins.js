@@ -8,10 +8,12 @@
  * Logic shows all this on the Mackie displays; display.js readPlugin() says
  * what they hold. Logic redraws them piece by piece, so the view waits until
  * they are still (settle) and then takes one step:
- * - every track's plug-ins ("P1", Plug-in pressed once): press it again, for
- *   the selected track's ("PL"). Only after the list was asked for: pressing it
- *   in an open plug-in would close that;
- * - that list: show it. A tap presses a knob, which opens that plug-in;
+ * - every track's plug-ins, one slot at a time ("P1".."P8", Plug-in pressed once;
+ *   Up and Down step the slot): read slots 1 to 8 there, and show the selected
+ *   track's as its list. A tap steps to its slot and presses the track's knob,
+ *   which opens it. (Logic's own list of the selected track's plug-ins, "PL",
+ *   doesn't follow the selected track, as recorded with Logic 11: it keeps
+ *   another track's or stays blank. So it only leads to the view above.);
  * - names without values (Name/Value is off): press Name/Value;
  * - the first unit's values on every unit (a quirk of Logic's after opening a
  *   plug-in): press Name/Value, which leads to the step above;
@@ -47,6 +49,10 @@
   var SLOT_H = 40;          // the list of plug-ins: one under the other, as in Logic's strip
   var SLOT_W = 190;         // ...at most this wide
   var SLOT_SWITCH_W = 32;   // a slot's power switch, at its left
+  var SLOTS = 8;            // a track's insert slots
+  var STEP_WAIT = 500;      // ms for Logic to show the next slot (Up, Down)...
+  var STEP_SETTLE = 80;     // ...and after it did, for its names to come too
+  var STEP_MAX = 24;        // most steps to read or reach a slot
 
   /*
    * host.el, host.place, host.setText, host.bindPointer, host.send(msg),
@@ -79,9 +85,10 @@
     var waitingSince = 0;
     var listTrack = null;     // the selected track when Logic's list or plug-in was shown
     var acrossLine = '';      // the names Logic shows with every track's plug-ins
-    var acrossSeen = '';      // ...what they seem to be, until the list follows
-    var inSlots = {};         // each track's plug-ins seen where Logic shows every track's
-                              // ({ 'DMB-Ra': { 2: 'DeEs2' } })
+    var inSlots = {};         // each track's plug-ins read where Logic shows every track's:
+                              // { 'DMB-Ra': { u: 0, ch: 0, slots: { 2: '*DeEs2' } } }
+    var read = false;         // slots 1-8 were all read since the list was asked for
+    var walk = null;          // stepping through the slots (see walkTo)
     var kind = '';            // what the tiles show: 'list' or 'settings'
     var plugin = '';          // the open plug-in's name
     var problem = '';         // why there is nothing to show
@@ -186,6 +193,10 @@
     function ask(what) {
       mine = true;
       listTrack = null;
+      stopWalk();
+      if (what === 'list') {
+        read = false;         // read them again: they may have changed on the Mac
+      }
       waiting = what;
       waitingSince = time();
       presses = [];
@@ -273,7 +284,11 @@
             }
             if (onSwitch) {
               mine = true;
-              toggle(item);
+              walkTo(item.slot, function (ok) {
+                if (ok) {
+                  toggle(item);
+                }
+              });
             } else if (item.slot) {
               plugin = item.value;
               var isEq = display.isChannelEq(item.value);
@@ -281,8 +296,16 @@
               if (isEq) {
                 host.tap('eq');
               } else {
-                knob(item, true);
-                knob(item, false);
+                walkTo(item.slot, function (ok) {
+                  if (ok) {
+                    knob(item, true);
+                    knob(item, false);
+                  } else {
+                    waiting = null;
+                    problem = 'Logic isn\u2019t showing the plug-ins. Tap Plug-ins to try again.';
+                    render();
+                  }
+                });
               }
             } else {
               turn(item);
@@ -367,32 +390,40 @@
       if (now.kind === 'wait') {
         waiting = late ? null : waiting;
         problem = late ? 'Logic isn\u2019t showing anything here. Tap Plug-ins to try again.' : '';
-      } else if (now.kind === 'across') {
-        // Plug-in (or EQ) once more, but only on the way to what was asked for.
-        var onTheWay = waiting === 'list' && view === 'plugin' || waiting === 'settings' && view === 'eq';
-        if (onTheWay && view === 'plugin') {
-          acrossSeen = host.lcd()[0][0];
+      } else if (now.kind === 'across' && view === 'plugin') {
+        // Every track's plug-ins, a slot at a time: the list is read here.
+        if (!walk) {
+          noteSlots();
         }
-        if (waiting === 'settings' && !onTheWay && !late) {
-          problem = '';                           // the plug-in is still opening
-        } else if (!onTheWay || !press(view)) {
+        if (walk || (waiting === 'settings' && !late)) {
+          problem = '';                           // stepping, or the plug-in still opening
+        } else if (mine && (waiting === 'list' || !read)) {
+          readSlots();
+        } else {
+          showList();
+        }
+      } else if (now.kind === 'across') {
+        // The EQ once more, on the way to the selected track's.
+        if (waiting === 'settings' && !late) {
+          if (!press(view)) {
+            waiting = null;
+            problem = 'Tap Plug-ins for the selected track\u2019s plug-ins.';
+          }
+        } else {
           waiting = null;
           items = [];
           problem = 'Tap Plug-ins for the selected track\u2019s plug-ins.';
         }
       } else if (now.kind === 'list') {
+        // Logic's own list: Plug-in once more, to every track's (see the top).
         if (waiting !== 'settings' || late) {     // else the plug-in is still opening
-          waiting = null;
           redrawing = false;
-          acrossLine = acrossSeen || acrossLine;
-          acrossSeen = '';
           plugin = '';
-          if (otherTracks(now.items)) {
+          if (!press('plugin')) {
+            waiting = null;
             items = [];
             kind = '';
-            problem = 'Logic isn\u2019t listing this track\u2019s plug-ins. Tap Plug-ins to try again.';
-          } else {
-            take('list', now.items);
+            problem = 'Tap Plug-ins for the selected track\u2019s plug-ins.';
           }
         }
       } else if (waiting === 'list' && !late && now.kind !== 'names') {
@@ -439,43 +470,147 @@
       render();
     }
 
-    // The view with every track's plug-ins ("P2": each track's second) is on: note them all.
-    // The page passes it in a quarter of a second, so on every change of the displays.
+    // ----- the list, read where Logic shows every track's plug-ins (see the top) -----
+
+    // The slot Logic shows for every track ("P2": each track's second), or 0 if it isn't.
+    function acrossSlot() {
+      var m = /^P([1-8])$/.exec(assigned || ''), lcd = host.lcd();
+      if (!m || !lcd || !lcd[0] || display.readPlugin(lcd, assigned, acrossLine, !acrossLine).kind !== 'across') {
+        return 0;
+      }
+      return +m[1];
+    }
+
+    // Note every track's plug-in in the slot shown: over its name, "*" before one that's off.
     function noteSlots() {
-      var m = /^P(\d)$/.exec(assigned || ''), lcd = host.lcd(), u, ch, name;
-      if (!m || !lcd || !lcd[0] || display.readPlugin(lcd, assigned, acrossLine, true).kind !== 'across') {
+      var at = acrossSlot(), lcd = host.lcd(), u, ch, name, rec;
+      if (!at) {
         return;
       }
+      acrossLine = lcd[0][0];
       for (u = 0; u < lcd.length; u++) {
         for (ch = 0; lcd[u] && ch < 8; ch++) {
-          name = (lcd[u][0] || '').substr(ch * 7, 7).replace(/^\s+|\s+$/g, '');
+          name = trim((lcd[u][0] || '').substr(ch * display.CELL, display.CELL));
           if (name && name !== '-') {
-            (inSlots[name] = inSlots[name] || {})[m[1]] = plainName((lcd[u][1] || '').substr(ch * 7, 7));
+            rec = inSlots[name] = inSlots[name] || { slots: {} };
+            rec.u = u;
+            rec.ch = ch;
+            rec.slots[at] = trim((lcd[u][1] || '').substr(ch * display.CELL, display.CELL));
           }
         }
       }
     }
 
-    function plainName(text) {
-      var name = text.replace(/^\s+|\s+$/g, '').replace(/^\*/, '');
-      return name === '--' ? '' : name;
+    function trim(text) {
+      return text.replace(/^\s+|\s+$/g, '');
     }
 
-    // Logic keeps the list of the track it was first shown for (recorded with Logic 11; for
-    // some tracks it never shows theirs): the list doesn't have the plug-in seen on the way.
-    function otherTracks(list) {
-      var seen = inSlots[host.trackName ? host.trackName() : ''], i, a, b;
-      for (i = 0; seen && i < list.length; i++) {
-        if (seen.hasOwnProperty(list[i].slot)) {
-          // (Off, Logic gives one letter less to the "*": "*AdLim", "AdLimt".)
-          a = list[i].name;
-          b = seen[list[i].slot];
-          if (a !== b && !(a && b && (a.indexOf(b) === 0 || b.indexOf(a) === 0))) {
-            return true;
-          }
+    // The selected track's list, from what was read.
+    function showList() {
+      var rec = inSlots[host.trackName ? host.trackName() : ''], list = [], n, raw, name;
+      waiting = null;
+      plugin = '';
+      for (n = 1; rec && n <= SLOTS; n++) {
+        if (!read && !rec.slots.hasOwnProperty(n)) {
+          rec = null;       // not all its slots seen yet (another device may read them)
         }
       }
-      return false;
+      if (!rec) {
+        items = [];
+        kind = '';
+        problem = 'Tap Plug-ins for the selected track\u2019s plug-ins.';
+        return;
+      }
+      for (n = 1; n <= SLOTS; n++) {
+        raw = rec.slots[n] || '';
+        name = raw.replace(/^\*/, '');
+        list.push({ u: rec.u, ch: rec.ch, slot: n, name: name === '--' ? '' : name,
+                    on: !!raw && raw.charAt(0) !== '*' && name !== '--' });
+      }
+      take('list', list);
+    }
+
+    // Read slots 1 to 8: Up to the first, then Down to the last, noting each.
+    function readSlots(again) {
+      walkTo(0, function (ok) {
+        read = ok;
+        if (ok) {
+          showList();
+        } else if (!again) {
+          setTimeout(function () {   // once more: Logic may still be changing views
+            if (shown && waiting === 'list' && !walk) {
+              readSlots(true);
+            }
+          }, OPEN_WAIT / 6);
+          return;
+        } else {
+          waiting = null;
+          items = [];
+          kind = '';
+          problem = 'Logic isn\u2019t showing the plug-ins. Tap Plug-ins to try again.';
+        }
+        render();
+      });
+    }
+
+    // Step with Up and Down to a slot (1-8), or with 0 read them all; then done(reached).
+    // Logic shows the next slot a few hundredths of a second after each press; on the
+    // first and the last one, the press does nothing.
+    function walkTo(to, done) {
+      stopWalk();
+      walk = { to: to, up: !to, done: done, steps: 0, from: 0, timer: null };
+      stepWalk();
+    }
+
+    function stopWalk() {
+      if (walk) {
+        clearTimeout(walk.timer);
+        walk = null;
+      }
+    }
+
+    function endWalk(ok) {
+      var w = walk;
+      stopWalk();
+      w.done(ok);
+    }
+
+    function stepWalk() {
+      if (!walk) {
+        return;
+      }
+      clearTimeout(walk.timer);
+      var at = acrossSlot(), down;
+      if (!at || !mine || walk.steps >= STEP_MAX) {
+        endWalk(false);
+        return;
+      }
+      noteSlots();
+      var stuck = walk.steps > 0 && at === walk.from;   // the last press did nothing
+      if (walk.to) {
+        if (at === walk.to) {
+          endWalk(true);
+          return;
+        }
+        if (stuck) {
+          endWalk(false);
+          return;
+        }
+        down = walk.to > at;
+      } else {
+        if (walk.up && (at === 1 || stuck)) {
+          walk.up = false;
+        } else if (!walk.up && (at === SLOTS || stuck)) {
+          endWalk(true);
+          return;
+        }
+        down = !walk.up;
+      }
+      walk.from = at;
+      walk.steps++;
+      waitingSince = time();
+      host.tap(down ? 'down' : 'up');
+      walk.timer = setTimeout(stepWalk, STEP_WAIT);
     }
 
     var namesAt = 0;        // since when the names show without values
@@ -499,7 +634,7 @@
         if (what === 'settings') {
           items.push(it);
         } else if (it.name) {
-          items.push({ u: 0, ch: it.ch, slot: it.slot, on: it.on, label: 'Insert ' + it.slot, value: it.name });
+          items.push({ u: it.u || 0, ch: it.ch, slot: it.slot, on: it.on, label: 'Insert ' + it.slot, value: it.name });
         }
       }
     }
@@ -539,7 +674,7 @@
         return;
       }
       var graph = !!eq && eq.isOpen();
-      var list = kind === 'list' && !waiting;
+      var list = (kind === 'list' || !kind) && !waiting;   // (nothing yet: as the list)
       var name = host.trackName();
       var what = waiting === 'list' || list ? 'Plug-ins' : graph ? 'EQ' :
         plugin || (view === 'instrument' ? 'Instrument' : 'Settings');
@@ -656,6 +791,7 @@
         });
         mine = false;
         waiting = null;
+        stopWalk();
         clearTimeout(settleTimer);
         settleTimer = null;
         changedAt = 0;
@@ -702,7 +838,12 @@
 
       // Logic's two-character display.
       assign: function (text) {
+        var before = assigned;
         assigned = text;
+        if (walk && text !== before) {
+          clearTimeout(walk.timer);
+          walk.timer = setTimeout(stepWalk, STEP_SETTLE);
+        }
         var v = display.viewOf(text);
         if (v === 'plugin' || v === 'eq' || v === 'instrument') {
           view = v;
@@ -723,12 +864,17 @@
 
       // Logic's displays changed.
       update: function () {
-        noteSlots();
-        if (shown && trackChanged()) {
-          // Logic keeps showing the list (or plug-in) of the track it was opened on, as
-          // recorded with Logic 11: Plug-in again (as ‹ Plug-ins does) for this track's.
-          ask('list');
-          host.tap('plugin');
+        if (shown && !walk && trackChanged()) {
+          if (kind === 'list' && read && acrossSlot() && inSlots[host.trackName()]) {
+            showList();                       // every track's were read already
+            render();
+          } else {
+            // A plug-in of the track before: Plug-in, as ‹ Plug-ins does, for this one's.
+            ask('list');
+            if (!acrossSlot()) {
+              host.tap('plugin');
+            }
+          }
           return;
         }
         if (shown) {
