@@ -31,6 +31,10 @@ iOS 6, Android 4.4 or IE10.
 ### Branches and releases
 - Don't work or commit on `main`. Fixes, bugs and improvements go on `fixes-and-improvements`;
   each new feature gets its own branch.
+- `main` is what's released (and the website). `next` is for testing everything together:
+  `fixes-and-improvements` and each feature branch are merged into `next` as they're ready, and
+  the demo and the app are tried from there. Don't commit work directly on `next`, and never merge
+  `next` into `main`: a release merges into `main` only the branches the user picks.
 - Releases are about weekly, with everything collected. Don't suggest a release after each fix.
 - Commit, push, merge to `main` and release only when the user asks; each yes covers that one
   action.

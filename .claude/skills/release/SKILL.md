@@ -12,7 +12,8 @@ https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remo
 ## Steps
 
 1. **What's in it.** `git log --oneline $(git describe --tags --abbrev=0)..` on each branch to
-   include. Merge feature branches and `fixes-and-improvements` into `main` (as the user asked).
+   include. Merge feature branches and `fixes-and-improvements` into `main` (as the user asked),
+   never `next` itself: it may hold features that aren't going out yet.
    Pick the version: a new feature raises the middle number (0.4.0), fixes only the last (0.4.1).
 2. **Docs.** This is when docs catch up: guide, README.md, docs/index.html, docs/protocol.md,
    web/README.md, macos/README.md. Keep the "Beta" stamp until 1.0 is on the App Store.
@@ -33,7 +34,8 @@ https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remo
    "Legacy Remote" (identifier io.github.bsalgueiro.legacy-remote, x86_64 and arm64):
    unzip it in the scratchpad and run `codesign -dv` and `lipo -archs` on the app.
 7. **Commit and tag** on `main`: commit "Version X.Y.Z: <what's new>", `git tag vX.Y.Z`,
-   push `main` and the tag, then bring `fixes-and-improvements` level with `main`.
+   push `main` and the tag, then bring `fixes-and-improvements` level with `main` and merge
+   `main` into `next`.
 8. **Notes.** Write them in the scratchpad, in the style of the last release
    (`gh release view --json body -q .body`): the download paragraph, then **New**, **Fixed**,
    **Updating** (quit the old version first; reload the page on each device), and the closing
