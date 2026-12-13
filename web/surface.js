@@ -659,6 +659,7 @@
 
   function setEmpty(s, on) {
     s.empty = on;
+    renderVpot(s);
     s.root.className = s.root.className.replace(/ empty/g, '') + (on ? ' empty' : '');
     if (state.lcd[s.address.u]) {
       setText(s.name, on ? 'Empty' : trim(namesLine(s.address.u).substr(s.address.ch * LCD_CELL, LCD_CELL)));
@@ -1133,12 +1134,31 @@
     }
     var v = s.state.vpot;
     var pos = v & 0x0F;
+    var center = !!(v & 0x40);
+    if (!pos && panRingEmpty(s)) {
+      // A track's pan with an empty ring is in the centre: Logic sometimes leaves a centred
+      // pan's ring dark (after the app restarts while Logic is open, for one).
+      pos = 6;
+      center = true;
+    }
+    var drawn = pos + (center ? 'c' : '');
+    if (s.vpotDrawn === drawn) {
+      return;
+    }
+    s.vpotDrawn = drawn;
     s.pointer.style.display = pos ? 'block' : 'none';
     if (pos) {
       var angle = -135 + (clamp(pos, 1, 11) - 1) * 27;
       setTransform(s.pointer, 'rotate(' + angle + 'deg)');
     }
-    s.vpot.className = 'vpot' + (v & 0x40 ? ' center' : '');
+    var pressed = / pressed/.test(s.vpot.className);
+    s.vpot.className = 'vpot' + (center ? ' center' : '') + (pressed ? ' pressed' : '');
+  }
+
+  // In the Volume view every track has a pan, so its ring is never really dark.
+  function panRingEmpty(s) {
+    return display.viewOf(state.assign) === 'volume' && !s.empty &&
+      stripUsed(s.address.u * PER_UNIT + s.address.ch);
   }
 
   function renderMeter(s) {
@@ -1166,6 +1186,7 @@
       setText(s.name, s.empty ? 'Empty' : trim(namesLine(unit).substr(ch * LCD_CELL, LCD_CELL)));
       s.knobText = aboutOneTrack() ? '' : shortValue(lines[1].substr(ch * LCD_CELL, LCD_CELL));
       renderKnobTip(s);
+      renderVpot(s);     // a track may have come or gone (see panRingEmpty)
     }
     updateVisible();
     updateEmpty();
@@ -1197,6 +1218,12 @@
     ui.paused.style.display = state.bridge && state.paused ? 'block' : 'none';
     if (ui.emptyHint) {
       updateEmpty();
+    }
+  }
+
+  function renderVpots() {
+    for (var g = 0; g < ui.strips.length; g++) {
+      renderVpot(ui.strips[g]);
     }
   }
 
@@ -1529,6 +1556,7 @@
         }
         var wasOneTrack = aboutOneTrack();
         state.assign = ev.text;
+        renderVpots();
         sendView.assign(ev.text);
         pluginView.assign(ev.text);
         if (wasOneTrack !== aboutOneTrack()) {

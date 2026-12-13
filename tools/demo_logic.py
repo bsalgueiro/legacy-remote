@@ -8,6 +8,7 @@ page sends is ignored.
     python3 tools/demo_logic.py --port 9000
     python3 tools/demo_logic.py --no-tracks   # strips past the last track, as Logic shows them
     python3 tools/demo_logic.py --pairing     # ask for a pairing code, as the real bridge does
+    python3 tools/demo_logic.py --dark-centre # centred pans' rings not sent at the start
 
 Press EQ twice on the page for a simulated Channel EQ (Name/Value shows its
 values, V-Pots change them roughly the way Logic does), and Pan to go back.
@@ -39,6 +40,7 @@ FADERS = [11800, 11200, 10400, 12100, 10800, 9900, 12443, 10200,
 PANS = [6, 6, 6, 6, 4, 8, 6, 7, 2, 10, 6, 6, 6, 6]     # V-Pot ring position, 6 = centre
 MASTER = 12443                                         # 0 dB
 EXTENDERS = 7
+DARK_CENTRE = [False]   # like Logic after the app restarts: centred pans' rings aren't sent
 
 
 class NoMidi(object):
@@ -1095,7 +1097,7 @@ def setup(bridge):
             g = unit * 8 + ch
             value = FADERS[g] if g < len(TRACKS) else 0
             bridge.handle_midi([0xE0 | ch, value & 0x7F, value >> 7], unit)
-            if g < len(TRACKS):
+            if g < len(TRACKS) and not (DARK_CENTRE[0] and PANS[g] == 6):
                 pos = PANS[g]
                 bridge.handle_midi([0xB0, 0x30 + ch, 0x10 | pos | (0x40 if pos == 6 else 0)], unit)
     bridge.handle_midi([0xE8, MASTER & 0x7F, MASTER >> 7], 0)
@@ -1142,6 +1144,8 @@ async def main():
                         help="show strips without tracks, as when the page points past the last track")
     parser.add_argument("--full", action="store_true",
                         help="a track on every strip, as in a project with more tracks than strips")
+    parser.add_argument("--dark-centre", action="store_true",
+                        help="don't send centred pans' rings at the start, as Logic may not")
     parser.add_argument("--pairing", action="store_true",
                         help="ask devices for a pairing code (paired devices are forgotten on exit)")
     parser.add_argument("--multiple-tempos", action="store_true",
@@ -1173,6 +1177,7 @@ async def main():
         INSERTS[2], INSERTS_ON[2], SLOW["delay"] = "SpacD", True, args.reverb
     if args.no_tracks:
         del TRACKS[:]
+    DARK_CENTRE[0] = args.dark_centre
     if args.full:
         n = 8 * (1 + EXTENDERS)
         TRACKS.extend("Trk %d" % (i + 1) for i in range(len(TRACKS), n))
