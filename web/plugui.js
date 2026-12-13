@@ -76,6 +76,9 @@
     var el = opts.el, place = opts.place, setText = opts.setText;
     var ratio = window.devicePixelRatio || 1;
 
+    // a panel's look (panel spec.look): the knobs' ring, the display's face and ink
+    var look = { ring: null, face: null, ink: null };
+
     function canvasFor(parent, cls) {
       var cv = el('canvas', cls, parent);
       return { el: cv, ctx: cv.getContext ? cv.getContext('2d') : null, w: 0, h: 0 };
@@ -215,7 +218,7 @@
           c.fillRect(2, 2, W - 4, H - 4);
           if (k.f !== null) {
             var a0 = 2 + (W - 4) * Math.min(k.f, k.from), a1 = 2 + (W - 4) * Math.max(k.f, k.from);
-            c.fillStyle = C.mint;
+            c.fillStyle = look.ring || C.mint;
             c.fillRect(a0, 2, Math.max(2, a1 - a0), H - 4);
           }
           return;
@@ -236,7 +239,7 @@
         c.fill();
         if (k.f !== null) {
           // the ring, from where it starts to the value
-          c.strokeStyle = C.mint;
+          c.strokeStyle = look.ring || C.mint;
           c.lineWidth = ring;
           c.beginPath();
           var a = angle(k.f), b = angle(k.from);
@@ -316,16 +319,16 @@
         return top + th;
       }
       function drawMeter(c, W, H, top) {
-        var i, a;
+        var i, a, ink = look.ink || '#2b2e31';
         var px = W / 2, py = H - 8, R = Math.min(W * 0.42, (H - top - 8) * 0.95);
         var A = 0.8;                         // the scale's half angle
-        c.strokeStyle = '#2b2e31';
+        c.strokeStyle = ink;
         c.lineWidth = 1.5;
         c.beginPath();
         c.arc(px, py, R * 0.78, -Math.PI / 2 - A, -Math.PI / 2 + A, false);
         c.stroke();
         c.font = Math.max(9, Math.round(R / 7)) + 'px ' + FONT;
-        c.fillStyle = '#2b2e31';
+        c.fillStyle = ink;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         for (i = 0; i < VU_MARKS.length; i++) {
@@ -339,7 +342,7 @@
         c.font = '10px ' + FONT;
         c.fillText(o.title || '', px, py - R * 0.35);
         a = -Math.PI / 2 - A + 2 * A * vuFraction(m.gr === null ? 0 : m.gr);
-        c.strokeStyle = '#111';
+        c.strokeStyle = ink;
         c.lineWidth = 2;
         c.beginPath();
         c.moveTo(px, py);
@@ -347,31 +350,34 @@
         c.stroke();
       }
       function drawGraph(c, W, H, top) {
-        var i, v, gx = 30, gy = top + 8, gh = H - gy - 22, gw = Math.min(gh, Math.round((W - 60) * 0.35));
+        var ink = look.ink || '#2b2e31', i, v, gx = 30, gy = top + 8, gh = H - gy - 22, gw = Math.min(gh, Math.round((W - 60) * 0.35));
         if (gh < 20) {
           return;
         }
         c.font = '9px ' + FONT;
-        c.fillStyle = '#4a4e53';
-        c.strokeStyle = 'rgba(60, 64, 70, 0.35)';
+        c.fillStyle = ink;
+        c.strokeStyle = ink;
         c.lineWidth = 1;
         c.textBaseline = 'middle';
         // the curve: -40..0 dB both ways
         for (v = -40; v <= 0; v += 10) {
           var gyv = Math.round(gy + gh * (-v / 40)) + 0.5, gxv = Math.round(gx + gw * (1 + v / 40)) + 0.5;
+          c.globalAlpha = 0.3;
           c.beginPath();
           c.moveTo(gx, gyv);
           c.lineTo(gx + gw, gyv);
           c.moveTo(gxv, gy);
           c.lineTo(gxv, gy + gh);
           c.stroke();
+          c.globalAlpha = 1;
           c.textAlign = 'right';
           c.fillText(String(v), gx - 3, gyv);
           c.textAlign = 'center';
           c.fillText(String(v), gxv, gy + gh + 9);
         }
         if (m.curve) {
-          c.fillStyle = 'rgba(40, 44, 50, 0.55)';
+          c.fillStyle = ink;
+          c.globalAlpha = 0.5;
           c.beginPath();
           c.moveTo(gx, gy + gh);
           for (i = 0; i <= 40; i++) {
@@ -381,7 +387,8 @@
           c.lineTo(gx + gw, gy + gh);
           c.closePath();
           c.fill();
-          c.strokeStyle = '#25282c';
+          c.globalAlpha = 1;
+          c.strokeStyle = ink;
           c.lineWidth = 1.5;
           c.stroke();
         }
@@ -390,24 +397,28 @@
         if (hw < 30) {
           return;
         }
-        c.strokeStyle = 'rgba(60, 64, 70, 0.35)';
+        c.strokeStyle = ink;
         c.lineWidth = 1;
-        c.fillStyle = '#4a4e53';
+        c.fillStyle = ink;
         c.textAlign = 'left';
         for (v = 0; v <= 40; v += 10) {
           var hy = Math.round(gy + gh * v / 40) + 0.5;
+          c.globalAlpha = 0.3;
           c.beginPath();
           c.moveTo(hx, hy);
           c.lineTo(hx + hw, hy);
           c.stroke();
+          c.globalAlpha = 1;
           c.fillText(v ? '-' + v : 'dB', hx + hw + 3, hy);
         }
-        c.fillStyle = 'rgba(40, 44, 50, 0.55)';
+        c.fillStyle = ink;
+        c.globalAlpha = 0.5;
         var n = m.history.length, step = hw / (HISTORY - 1);
         for (i = 0; i < n; i++) {
           var hgt = gh * clamp(m.history[i], 0, 40) / 40;
           c.fillRect(hx + hw - (n - 1 - i) * step - step, gy, Math.ceil(step), hgt);
         }
+        c.globalAlpha = 1;
       }
       m.draw = function () {
         var c = begin(m.cv);
@@ -420,7 +431,7 @@
         }
         c.fillStyle = '#16191d';
         c.fillRect(0, 0, W, H);
-        c.fillStyle = '#c9cdd0';
+        c.fillStyle = look.face || '#c9cdd0';
         c.fillRect(6, 6, W - 12, H - 12);
         var top = tabs(c, W, 10);
         if (m.graph) {
@@ -477,9 +488,11 @@
     }
 
     // ----- two or more choices side by side (Gate | Ducker, Split | Wide) -----
-    // o: { label, choices: [...], onPick(index) }
+    // o: { label, choices: [...], long: [names in two lines, '\n' between] (when there's
+    //      room), tiny: [short names] (compact, on a small screen), minW (narrower: more
+    //      rows), maxW, onPick(index) }. s.compact: as small as it goes (the grid).
     function choice(parent, o) {
-      var s = { o: o, at: -1, parts: [] };
+      var s = { o: o, at: -1, parts: [], two: false, compact: false };
       s.root = el('div', 'pu-choice', parent);
       s.label = el('div', 'pu-label', s.root);
       setText(s.label, o.label || '');
@@ -507,25 +520,40 @@
       s.set = function (index) {
         s.at = index;
         for (var i = 0; i < s.parts.length; i++) {
-          s.parts[i].className = 'pu-button' + (i === index ? ' on' : '');
+          s.parts[i].className = 'pu-button' + (i === index ? ' on' : '') + (s.two ? ' two' : '');
         }
       };
       s.show = function (on) {
         s.root.style.display = on ? 'block' : 'none';
       };
+      // the short names, when compact and the long ones don't fit in a row
+      function tiny(w) {
+        return !!(s.compact && o.tiny && Math.floor(w / (o.minW || 60)) < s.parts.length);
+      }
+      // the rows it takes at a width
+      s.rows = function (w) {
+        var n = s.parts.length;
+        return Math.ceil(n / Math.min(n, Math.max(1, Math.floor(w / (tiny(w) ? 50 : o.minW || 60)))));
+      };
       s.layout = function (x, y, w, h) {
         place(s.root, x, y, w, h);
-        var lh = o.label ? 15 : 0, bh = Math.min(26, Math.max(18, h - lh - 4));
-        var n = s.parts.length, pw = Math.floor(Math.min(w, n * 72) / n);
-        var x0 = Math.round((w - pw * n) / 2);
-        var y0 = Math.max(0, Math.floor((h - lh - 3 - bh) / 2));
+        var n = s.parts.length, rows = s.rows(w), cols = Math.ceil(n / rows);
+        var lh = o.label && h - rows * 22 >= 18 ? 15 : 0;
+        var bh = Math.min(o.long ? 36 : 26, Math.max(18, Math.floor((h - lh - 3) / rows) - 3));
+        var pw = Math.floor(Math.min(w, cols * (o.maxW || 72)) / cols);
+        var x0 = Math.round((w - pw * cols) / 2);
+        var y0 = Math.max(0, Math.floor((h - lh - 3 - rows * (bh + 3)) / 2));
         place(s.label, 0, y0, w, lh);
         s.label.style.lineHeight = lh + 'px';
         s.label.style.display = lh ? 'block' : 'none';
+        s.two = !!o.long && bh >= 30 && !s.compact;
+        var names = s.two ? o.long : tiny(w) ? o.tiny : o.choices;
         for (var i = 0; i < n; i++) {
-          place(s.parts[i], x0 + i * pw, y0 + lh + 3, pw - 2, bh);
-          s.parts[i].style.lineHeight = (bh - 2) + 'px';
+          place(s.parts[i], x0 + (i % cols) * pw, y0 + lh + 3 + Math.floor(i / cols) * (bh + 3), pw - 3, bh);
+          setText(s.parts[i], names[i]);
+          s.parts[i].style.lineHeight = (s.two ? Math.floor((bh - 4) / 2) : bh - 2) + 'px';
         }
+        s.set(s.at);
       };
       return s;
     }
@@ -577,7 +605,7 @@
           return;
         }
         var at = 4 + (W - 8) * s.f, from = 4 + (W - 8) * s.from;
-        c.strokeStyle = C.mint;
+        c.strokeStyle = look.ring || C.mint;
         c.beginPath();
         c.moveTo(Math.min(at, from), y);
         c.lineTo(Math.max(at, from), y);
@@ -659,7 +687,7 @@
       return m;
     }
 
-    return { knob: knob, toggle: toggle, choice: choice, slider: slider, meter: meter, vu: vu };
+    return { knob: knob, toggle: toggle, choice: choice, slider: slider, meter: meter, vu: vu, look: look };
   }
 
   // ---------- a whole plug-in, laid out like Logic's window ----------
@@ -667,6 +695,9 @@
   var SEEK_GAP = 120;       // ms between steps on the way back to a value
   var SEEK_WAIT = 450;      // ...or longer, when Logic hasn't shown the last one yet
   var SEEK_TIME = 4000;     // give up after this long
+  var CHOICE_GAP = 120;     // ms between the steps to a choice (closer, some get lost)
+  var CHOICE_WAIT = 2600;   // ...then until Logic has redrawn, to see where it got to
+  var CHOICE_TIME = 9000;   // give up after this long
   var METER_DB = [-Infinity, -60, -50, -40, -30, -20, -14, -10, -8, -6, -4, -2, 0];
 
   // The track's meter (0-12, as Mackie Control sends it) in dB.
@@ -698,12 +729,16 @@
    * A control: { type: 'knob' | 'slider', id, label, min, max, log, from (where the
    *              ring starts), home (a double tap goes back there), lo, hi (the ends) }
    *          | { type: 'toggle', id, label, show(text, on) -> the button's text }
-   *          | { type: 'choice', id, label, choices: [...], index(text) -> which }
+   *          | { type: 'choice', id, label, choices: [...], long: [...], index(text) -> which,
+   *              seek: true (a tap turns the setting to that choice; else it presses it),
+   *              fullRow: true (in the grid, a row of its own at the top) }
    *          | { type: 'meter', title, lo, hi, every, level(get) -> dB or null,
    *              marker(get) -> dB or null, fromTop, color }
    *          | { type: 'gap' }
    * get(id) is the setting's number, as for the knobs; level(get, inDb) gets the track's
    * level in dB too.
+   * spec.look(item) -> { cls, hide: { id: true }, ring, face, ink } or null: a look and
+   * the controls left out that depend on a setting (the Compressor's Circuit Type).
    * Returns { root, show(items), layout(width, height, top), isOpen(), redraw() }.
    */
   function panel(opts, spec) {
@@ -758,11 +793,66 @@
       seekStep();
     }
 
+    // To a choice (index). Each V-Pot step is a choice, but after a turn Logic shows the
+    // value only once it redraws (a second or two, plugins.js), and may show the one from
+    // before until then: so the steps go all at once, then it waits for the redraw, and
+    // once more if it didn't get there. Meanwhile the choice (and spec.look) show the
+    // one picked.
+    function seekChoice(c, target) {
+      var it = item(c.id), at = it ? c.index(it.value) : -1;
+      stopSeek();
+      if (at < 0) {
+        return;
+      }
+      view.seek = { id: c.id, choice: c, target: target, left: Math.abs(target - at),
+                    dir: target > at ? 1 : -1, round: 1, check: 0, until: now() + CHOICE_TIME };
+      refresh();
+      seekStep();
+    }
+
+    function seekStepChoice(q, t) {
+      var it = item(q.id), at = it ? q.choice.index(it.value) : -1;
+      if (!it || t > q.until) {
+        stopSeek();
+        refresh();
+        return;
+      }
+      if (q.left > 0) {
+        if (t - (q.sentAt || 0) < CHOICE_GAP) {
+          view.seekTimer = setTimeout(seekStep, CHOICE_GAP - (t - q.sentAt));   // not too fast
+          return;
+        }
+        q.left -= 1;
+        q.sentAt = t;
+        opts.turn(it, q.dir);
+        q.check = t + CHOICE_WAIT;
+        view.seekTimer = setTimeout(seekStep, q.left ? CHOICE_GAP : CHOICE_WAIT);
+        return;
+      }
+      if (t < q.check) {
+        view.seekTimer = setTimeout(seekStep, q.check - t);   // Logic hasn't redrawn yet
+        return;
+      }
+      if (at === q.target || at < 0 || q.round >= 2) {
+        stopSeek();                                     // there (or as near as it goes)
+        refresh();
+        return;
+      }
+      q.round += 1;                                     // not there: the steps it's short
+      q.left = Math.abs(q.target - at);
+      q.dir = q.target > at ? 1 : -1;
+      seekStepChoice(q, t);
+    }
+
     function seekStep() {
       var q = view.seek, t = now();
       clearTimeout(view.seekTimer);
       view.seekTimer = null;
       if (!q || !view.open) {
+        return;
+      }
+      if (q.choice) {
+        seekStepChoice(q, t);
         return;
       }
       var it = item(q.id), v = num(q.id);
@@ -813,8 +903,13 @@
           turn(c.id, n);              // a setting with several values: a drag goes through them
         } : null });
       } else if (c.type === 'choice') {
-        w = ui.choice(parent, { label: c.label, choices: c.choices, onPick: function () {
-          press(c.id);                  // a press moves a switch on to its next choice
+        w = ui.choice(parent, { label: c.label, choices: c.choices, long: c.long, tiny: c.tiny, minW: c.minW,
+                                maxW: c.maxW, onPick: function (i) {
+          if (c.seek) {
+            seekChoice(c, i);
+          } else {
+            press(c.id);                // a press moves a switch on to its next choice
+          }
         } });
       } else if (c.type === 'vu') {
         w = ui.vu(parent, { title: c.title });
@@ -855,6 +950,40 @@
       return view.level;
     }
 
+    // The look and the controls left out, as the settings are now (spec.look).
+    view.look = { cls: '', hide: {} };
+    function lookNow() {
+      var q = view.seek;
+      return (spec.look && spec.look(function (id) {
+        // on the way to a choice: as if there already
+        return q && q.choice && q.id === id ? { value: q.choice.choices[q.target] } : item(id);
+      })) || { cls: '', hide: {} };
+    }
+    // The look and the controls again, as the settings are now (or are going).
+    function refresh() {
+      var l = lookNow();
+      if (lookKey(l) !== lookKey(view.look)) {
+        view.look = l;
+        if (view.size) {
+          layout(view.size[0], view.size[1], view.size[2]);   // other controls, other colours
+          return;
+        }
+      }
+      draw();
+    }
+    function lookKey(l) {
+      var k = l.cls || '', id;
+      for (id in l.hide) {
+        if (l.hide.hasOwnProperty(id) && l.hide[id]) {
+          k += ' ' + id;
+        }
+      }
+      return k;
+    }
+    function hidden(c) {
+      return !!(c.id && view.look.hide && view.look.hide[c.id]);
+    }
+
     function drawMeters() {
       for (var i = 0; i < all.length; i++) {
         var e = all[i], c = e.c;
@@ -888,7 +1017,8 @@
           var on = it && c.lit !== false ? spec.on(c.id, text) : null;
           e.w.set(!it ? '–' : c.show ? c.show(text, on) : (on ? 'ON' : 'OFF'), !!on);
         } else if (c.type === 'choice') {
-          e.w.set(it ? c.index(text) : -1);
+          var q = view.seek;
+          e.w.set(q && q.choice === c ? q.target : (it ? c.index(text) : -1));
         }
       }
       drawMeters();
@@ -938,7 +1068,7 @@
       if (sig !== view.sig) {
         view.sig = sig;
         view.found = spec.match(items);
-        draw();
+        refresh();
         if (view.seek) {
           seekStep();         // the value moved: the next step at once
         }
@@ -967,6 +1097,10 @@
     function layout(width, height, top) {
       var p = 6, g = 4, i, j, x;
       opts.place(rootEl, 0, top || 0, width, height);
+      view.size = [width, height, top];
+      ui.look.ring = view.look.ring || null;
+      ui.look.face = view.look.face || null;
+      ui.look.ink = view.look.ink || null;
       var rowsMax = 0;
       for (i = 0; i < secs.length; i++) {
         rowsMax = Math.max(rowsMax, secs[i].rows.length);
@@ -996,7 +1130,8 @@
               if (e.c.type === 'meter') {
                 ch = height - 2 * p;
               }
-              e.w.show(true);
+              e.w.show(!hidden(e.c));
+              e.w.compact = false;
               e.w.layout(cx + 2, cy + 2, cw - g, ch);
             }
             y += rh;
@@ -1006,28 +1141,35 @@
         more.style.display = 'none';
       } else {
         // a grid: the controls in turn, as many columns as fit
-        var list = [];
+        var list = [], y0 = p;
         for (i = 0; i < secs.length; i++) {
           secs[i].root.style.display = 'none';
         }
         for (i = 0; i < all.length; i++) {
           var t = all[i].c.type;
-          if (t === 'meter' || t === 'gap' || t === 'vu') {
+          if (t === 'meter' || t === 'gap' || t === 'vu' || hidden(all[i].c)) {
             all[i].w.show(false);
+          } else if (all[i].c.fullRow) {
+            // a row of its own, at the top (the Compressor's Circuit Type)
+            all[i].w.compact = true;
+            var fh = all[i].w.rows(width - 2 * p - g) * 26 + 3;
+            all[i].w.show(true);
+            all[i].w.layout(p, y0, width - 2 * p - g, fh);
+            y0 += fh + g;
           } else {
             list.push(all[i]);
           }
         }
         // each at least 104 by 30; more than fit: pages, the last place turns them
         var cols = clamp(Math.floor((width - 2 * p) / 104), 1, 6);
-        var nrows = Math.max(1, Math.min(Math.ceil(list.length / cols), Math.floor((height - 2 * p) / 30)));
+        var nrows = Math.max(1, Math.min(Math.ceil(list.length / cols), Math.floor((height - y0 - p) / 30)));
         var per = cols * nrows, paged = list.length > per;
         if (paged) {
           per -= 1;
         }
         var pages = Math.ceil(list.length / per);
         view.page = (view.page || 0) % pages;
-        var gw = Math.floor((width - 2 * p) / cols), gh = Math.min(150, Math.floor((height - 2 * p) / nrows));
+        var gw = Math.floor((width - 2 * p) / cols), gh = Math.min(150, Math.floor((height - y0 - p) / nrows));
         for (i = 0; i < list.length; i++) {
           var at = i - view.page * per;
           if (at < 0 || at >= per) {
@@ -1035,17 +1177,17 @@
             continue;
           }
           list[i].w.show(true);
-          list[i].w.layout(p + (at % cols) * gw, p + Math.floor(at / cols) * gh, gw - g, gh - g);
+          list[i].w.layout(p + (at % cols) * gw, y0 + Math.floor(at / cols) * gh, gw - g, gh - g);
         }
         more.style.display = paged ? 'block' : 'none';
         if (paged) {
           opts.setText(more, 'More ' + (view.page + 1) + '/' + pages);
-          opts.place(more, p + (per % cols) * gw, p + Math.floor(per / cols) * gh, gw - g, gh - g);
+          opts.place(more, p + (per % cols) * gw, y0 + Math.floor(per / cols) * gh, gw - g, gh - g);
           more.style.lineHeight = (gh - g - 2) + 'px';
         }
-        view.size = [width, height, top];
       }
-      rootEl.className = 'pu ' + (spec.cls || '') + (view.wide ? '' : ' grid');
+      rootEl.className = 'pu ' + (spec.cls || '') + (view.look.cls ? ' ' + view.look.cls : '') +
+        (view.wide ? '' : ' grid');
       draw();
     }
 

@@ -320,6 +320,23 @@ var COMP_WIDE = [
 var COMP_SHORT = ['CirTyp Thrs   Ratio  Attack Rel    AutRel MakeUp AutGai ',
                   'VintgT -14.0  2.2:1  5.5 ms 150.0  Off    8.5 dB Off    '];
 
+test('the Circuit Type is read whole, even where it breaks at the cells\u2019 edge', function () {
+  ['Platinum Digital', 'Studio VCA', 'Studio FET', 'Classic VCA', 'Vintage VCA', 'Vintage FET',
+   'Vintage Opto'].forEach(function (name, i) {
+    var lcd = COMP_WIDE.slice();
+    lcd[0] = [COMP_WIDE[0][0], (name + '              ').slice(0, 14) + COMP_WIDE[0][1].slice(14)];
+    var found = comp.match(display.readPlugin(lcd, 'P2', '', false).items);
+    assert.strictEqual(found.circuit.value, name.slice(0, 14));   // as Logic cuts it
+    assert.strictEqual(comp.circuitIndex(found.circuit.value), i);
+    assert.strictEqual(found.thr.value, '-14.0');
+  });
+  // the short names (one unit)
+  assert.strictEqual(comp.circuitIndex('VintgT'), 5);
+  assert.strictEqual(comp.circuitIndex('StdVCA'), 1);
+  assert.strictEqual(comp.circuitIndex('VntOpt'), 6);
+  assert.strictEqual(comp.circuitIndex('Off'), -1);
+});
+
 test('the Compressor is found by its name, in the list or the header', function () {
   assert.ok(comp.isCompressor('Comprs'));
   assert.ok(comp.isCompressor('Compressor'));

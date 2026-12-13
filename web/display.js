@@ -248,10 +248,17 @@
   // Noise Gate's "Characterstcs"): then the name runs on into it as well, which a
   // short name (6 characters and a space) never does.
   function knobs(lines, namesOnly) {
-    var list = [], wide = !namesOnly && !blank(lines[1]), ch, n, label;
+    var list = [], wide = !namesOnly && !blank(lines[1]), ch, n, label, long = false;
     for (ch = 1; ch < PER_UNIT; ch += 2) {
       wide = wide && (!cell(lines[1], ch) || (runsOn(lines[1], ch) && runsOn(lines[0], ch)));
     }
+    // A long name, two cells wide, breaking just at the cells' edge ("Circuit Type" over
+    // "Vintage Opto"): it fills the cell, a space, then goes on. A short name fills its
+    // cell too ("ThreshoRatio"), but none starts with a space.
+    for (ch = 0; ch < PER_UNIT; ch += 2) {
+      long = long || /^\S \S/.test((lines[0] || '').substr(ch * CELL + CELL - 1, 3));
+    }
+    wide = wide || (long && !namesOnly && !blank(lines[1]));
     n = wide ? 2 : 1;
     for (ch = 0; ch < PER_UNIT; ch += n) {
       label = trim((namesOnly ? lines[1] : lines[0]).substr(ch * CELL, n * CELL));

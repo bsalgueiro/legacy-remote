@@ -2,7 +2,8 @@
  * Legacy Remote: a view for Logic's Compressor.
  *
  * Opened from the Plug-ins view (plugins.js) when the open plug-in is the
- * Compressor, in place of its tiles ("Tiles" shows those). It finds the
+ * Compressor, in place of its tiles ("Tiles" shows those). Its Circuit Types are
+ * buttons; each has its colours and only the controls Logic shows for it. It finds the
  * settings it knows by their long and short names (Thresh, Ratio, Knee,
  * Attack...) and lays them out as Logic's window does (plugui.js). A drag turns
  * a setting's V-Pot, as dragging a tile does. The display shows the gain reduction
@@ -180,6 +181,46 @@
 
   var DISTORTION = ['off', 'soft', 'hard', 'clip'];
 
+  // The circuit types, in Logic's order (a V-Pot step goes to the next), each with its
+  // look and the controls it has. Logic leaves out Knee on the Studio circuits and the
+  // Classic VCA, and Attack and Release on the Classic VCA too.
+  // cls: the colours (style.css); ring, face, ink: the knobs' ring and the display's.
+  var CIRCUITS = [
+    { name: 'Platinum Digital', tiny: 'Platin', cls: 'c-plat', hide: {} },
+    { name: 'Studio VCA', tiny: 'Std VCA', cls: 'c-svca', hide: { knee: true }, ring: '#ffd9d2', face: '#cfc590', ink: '#3b3820' },
+    { name: 'Studio FET', tiny: 'Std FET', cls: 'c-sfet', hide: { knee: true }, ring: '#f2c94c', face: '#dca25e', ink: '#3d2810' },
+    { name: 'Classic VCA', tiny: 'Cls VCA', cls: 'c-cvca', hide: { knee: true, att: true, rel: true, autoRel: true },
+      ring: '#f5a64a', face: '#b9cfe6', ink: '#2a4466' },
+    { name: 'Vintage VCA', tiny: 'Vnt VCA', cls: 'c-vvca', hide: {}, ring: '#2f6fd0', face: '#2b2c2e', ink: '#c9cdd2' },
+    { name: 'Vintage FET', tiny: 'Vnt FET', cls: 'c-vfet', hide: {}, ring: '#c8641e', face: '#c98b57', ink: '#3a2414' },
+    { name: 'Vintage Opto', tiny: 'Vnt Opto', cls: 'c-vopto', hide: {}, ring: '#b8862a', face: '#e8d8aa', ink: '#4a3c1c' }
+  ];
+
+  // Which circuit Logic's value names: long ("Vintage FET") or short ("Platin", "StdVCA",
+  // "ClsVCA", "VntOpt", "VintgT"); -1 if none.
+  function circuitIndex(text) {
+    var t = (text || '').toLowerCase().replace(/[^a-z]/g, '');
+    if (!t) {
+      return -1;
+    }
+    if (/plat/.test(t)) {
+      return 0;
+    }
+    if (/opt/.test(t)) {
+      return 6;
+    }
+    if (/^cl/.test(t)) {
+      return 3;
+    }
+    if (/^v/.test(t)) {
+      return /vca$/.test(t) ? 4 : 5;
+    }
+    if (/^s/.test(t)) {
+      return /vca$/.test(t) ? 1 : 2;
+    }
+    return -1;
+  }
+
   function knob(id, label, min, max, lo, hi, extra) {
     var c = { type: 'knob', id: id, label: label, min: min, max: max, lo: lo, hi: hi };
     for (var k in extra) {
@@ -205,10 +246,20 @@
       c.turns = true;
       return c;
     }
+    var names = [], long = [], tiny = [];
+    for (var i = 0; i < CIRCUITS.length; i++) {
+      names.push(CIRCUITS[i].name);
+      tiny.push(CIRCUITS[i].tiny);
+      long.push(CIRCUITS[i].name.replace(' ', '\n'));
+    }
     return window.LR.plugUI.panel(opts, {
       cls: 'pu-comp',
       match: match,
       minH: 330,
+      look: function (item) {
+        var it = item('circuit');
+        return CIRCUITS[it ? circuitIndex(it.value) : -1] || null;
+      },
       number: function (id, text) {
         return parseValue(roleOf(id), text);
       },
@@ -225,10 +276,9 @@
       },
       sections: [
         { w: 3, h: [0.55, 1.7, 1.3, 1.3], rows: [
-          [grow({ type: 'toggle', id: 'circuit', label: 'Circuit Type', wide: true, lit: false,
-                  show: function (t) {
-                    return t;
-                  } })],
+          [{ type: 'choice', id: 'circuit', label: '', choices: names, long: long, tiny: tiny,
+             index: circuitIndex,
+             seek: true, fullRow: true, minW: 74, maxW: 96 }],
           [{ type: 'vu', title: '≈ Gain Reduction', level: function (get, inDb) {
             var s = settings(get);
             return inDb === null ? null : reduction(inDb, s.thr, s.ratio, s.width);
@@ -279,6 +329,8 @@
     curve: curve,
     kneeWidth: kneeWidth,
     reduction: reduction,
+    circuitIndex: circuitIndex,
+    CIRCUITS: CIRCUITS,
     tidy: tidy,
     meterDb: meterDb,
     ROLES: ROLES
