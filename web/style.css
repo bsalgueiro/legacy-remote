@@ -582,6 +582,10 @@ html.dark, .dark body { background: #262626; }
   border-radius: 4px; }
 .pu.grid .pu-value { font-size: 12px; }
 .pu-more { cursor: pointer; font-size: 12px; text-transform: none; }
+.pu-title { font-size: 12px; }
+.pu-gain .pu-section { border-left: none; }   /* one group, as in Logic */
+.pu-gain .pu-value { color: #9bf0c3; }
+.pu-gain .pu-button { font-size: 12px; }
 .pu-vu { position: absolute; }
 /* The Compressor: a brighter blue, white capitals, as in Logic */
 .pu-comp { background-color: #2b4b76;

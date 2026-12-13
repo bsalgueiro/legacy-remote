@@ -308,6 +308,12 @@ GAIN = [
     ["MkMono", 0, ("Stereo", "Mono"), 1, 0, 1, "Make Mono", ("Stereo", "Mono")],
 ]
 GAIN_PARAMS = [list(p) for p in GAIN]
+# Gain on a mono track (--gain-mono): only Gain and one Phase Invert, as in Logic's window.
+# Not recorded: the names and values are guesses.
+GAIN_MONO = [
+    ["Gain", 0.0, "%.1f dB", 0.5, -50, 50, "Gain", "%.1f"],
+    ["Phase", 0, ("Norm", "Invert"), 1, 0, 1, "Phase Invert", ("Norm", "Invert")],
+]
 
 # The Adaptive Limiter, as recorded from Logic 11 with extenders (wide layout): Input Scale,
 # Gain, Out Ceiling, a blank setting, then Lookahead and Remove DC. Values without units.
@@ -1155,9 +1161,13 @@ async def main():
                         help="start in the simulated Adaptive Limiter of the selected track")
     parser.add_argument("--gain", action="store_true",
                         help="start in the simulated Gain plug-in of the selected track")
+    parser.add_argument("--gain-mono", action="store_true",
+                        help="the Gain plug-in is on a mono track (with --gain)")
     parser.add_argument("--reverb", type=float, metavar="SECONDS",
                         help="add a plug-in that takes this long to open")
     args = parser.parse_args()
+    if args.gain_mono:
+        GAIN_PARAMS[:] = [list(p) for p in GAIN_MONO]
     LAG[0] = max(0.0, args.lag)
     if args.reverb is not None:
         INSERTS[2], INSERTS_ON[2], SLOW["delay"] = "SpacD", True, args.reverb
