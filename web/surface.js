@@ -84,6 +84,7 @@
     // with track settings on the knobs, isn't offered.) Flip (faders and knobs
     // swapped) has no button either: if Logic is left in it, Volume turns it off.
     { name: 'pan', label: 'Volume', view: 'i-fader', after: function () {
+      sendView.cancel();
       pluginView.leave();
       if (state.leds.flip) {
         tap('flip');
@@ -91,13 +92,16 @@
     } },
     { name: 'send', label: 'Sends', view: 'i-knob',
       // Already there: another press would make Logic go to its next Send view.
-      skip: function () { return sendView.isShown() || sendView.isOpening(); },
+      skip: function () { return sendView.isShown() || sendView.isOpening() || sendView.isComing(); },
       after: function () {
         pluginView.leave();
         sendView.entered();
       } },
     // Plug-in shows the selected track's plug-ins (the Channel EQ as a graph): see plugins.js.
-    { name: 'plugin', label: 'Plug-ins', view: 'i-plug', after: function () { pluginView.entered(); } },
+    { name: 'plugin', label: 'Plug-ins', view: 'i-plug', after: function () {
+      sendView.cancel();
+      pluginView.entered();
+    } },
     null,
     { name: 'undo', label: 'Undo' },
     { name: 'save', label: 'Save' },
@@ -1076,12 +1080,17 @@
     }
   }
 
+  // The Sends panel: open, or on its way (tapped here)
+  function sendsPanel() {
+    return sendView.isShown() || sendView.isComing();
+  }
+
   // The Plug-ins or Sends view opened or closed.
   function showPanels() {
     // Logic lights EQ, not Plug-in, while the EQ graph is open: the page has no such button.
     var b = ui.buttons.plugin[0];
     b.className = b.className.replace(/ here/g, '') + (pluginView.isShown() ? ' here' : '');
-    sendKnobs.show(sendView.isShown());
+    sendKnobs.show(sendsPanel());
     layout();      // sets the view's class
   }
 
@@ -1616,8 +1625,8 @@
     d.tileFontPx = Math.min(d.fontPx, Math.max(7, Math.floor(SW / 4.3)));   // 7 characters must fit
     d.knob = Math.round(Math.min(SW * 0.5, SH * 0.11, 56));
     // The selected track's plug-ins or sends take the place of the faders.
-    d.panel = !side && (pluginView.isShown() || sendView.isShown());
-    d.firstBtn = sendView.isShown() ? 2 : 0;
+    d.panel = !side && (pluginView.isShown() || sendsPanel());
+    d.firstBtn = sendsPanel() ? 2 : 0;
     // The track name, at the bottom: tall enough to swipe across, less so on short screens
     d.tileH = Math.round(clamp(SH * 0.08, 18, 56));
     d.gripH = 12;
