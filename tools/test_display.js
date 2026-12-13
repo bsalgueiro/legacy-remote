@@ -7,6 +7,7 @@ var path = require('path');
 var display = require(path.join(__dirname, '..', 'web', 'display.js'));
 var comp = require(path.join(__dirname, '..', 'web', 'comp.js'));
 var gate = require(path.join(__dirname, '..', 'web', 'gate.js'));
+var deess = require(path.join(__dirname, '..', 'web', 'deess.js'));
 
 var clock = 0;
 var touched = {};
@@ -561,6 +562,61 @@ test('the Noise Gate opens at the threshold and closes Hysteresis under it', fun
   assert.ok(e.start < e.attack && e.attack < e.hold && e.hold < e.release && e.release <= 0.9 + 1e-9);
   e = gate.envelope(0, 0, 0);
   assert.ok(e.attack > e.start && e.hold > e.attack && e.release > e.hold);
+});
+
+// The DeEsser 2 view (deess.js), with the frame recorded from Logic 11 (default settings,
+// extenders): 4 settings a unit, 14 characters each; Logic leaves two places blank.
+var DEESS_WIDE = [
+  ['Detector Freq Threshold                   Max Reduction ',
+   '7001          -9.5                        20.0          '],
+  ['              Filter Solo   -             -             ',
+   '              Off                                       '],
+  ['-      -      -      -      -      -      -      -      ',
+   '                                                        ']
+];
+
+test('DeEsser 2 is found by its name, in the list or the header', function () {
+  assert.ok(deess.isDeEsser('DeEss2'));
+  assert.ok(deess.isDeEsser('DeEsser 2'));
+  assert.ok(!deess.isDeEsser('DeEsser'));
+  assert.ok(!deess.isDeEsser('Comprs'));
+});
+
+test('DeEsser 2’s settings are read from the recorded frame, blanks skipped', function () {
+  var r = display.readPlugin(DEESS_WIDE, 'P2', '', false);
+  assert.strictEqual(r.kind, 'settings');
+  assert.deepStrictEqual(r.items.map(function (it) { return it.label + '=' + it.value; }),
+                         ['Detector Freq=7001', 'Threshold=-9.5', 'Max Reduction=20.0', 'Filter Solo=Off']);
+  var found = deess.match(r.items);
+  assert.strictEqual(found.freq.ch, 0);
+  assert.strictEqual(found.thr.ch, 2);
+  assert.strictEqual(found.max.ch, 6);
+  assert.strictEqual(found.solo.u, 1);
+  assert.strictEqual(found.solo.ch, 2);
+  assert.strictEqual(found.others.length, 0);
+  assert.ok(deess.looksLikeDeEsser(r.items));
+  // Nor the Compressor's, nor DeEsser 2's for the Compressor.
+  assert.ok(!comp.looksLikeCompressor(r.items));
+  assert.ok(!deess.looksLikeDeEsser(display.readPlugin(COMP_WIDE, 'P2', '', false).items));
+});
+
+test('DeEsser 2 values are read and tidied', function () {
+  var R = {};
+  deess.ROLES.forEach(function (r) { R[r.id] = r; });
+  assert.strictEqual(deess.parseValue(R.freq, '7001'), 7001);
+  assert.strictEqual(deess.parseValue(R.freq, '7.0k'), 7000);
+  assert.strictEqual(deess.parseValue(R.thr, '-9,5 dB'), -9.5);
+  assert.strictEqual(deess.parseValue(R.max, ''), null);
+  assert.strictEqual(deess.tidy(R.freq, '7001'), '7001 Hz');
+  assert.strictEqual(deess.tidy(R.freq, '7.0k'), '7.0 kHz');
+  assert.strictEqual(deess.tidy(R.thr, '-9.5'), '-9.5 dB');
+  assert.strictEqual(deess.tidy(R.max, '20.0'), '20.0 dB');
+  assert.strictEqual(deess.tidy(R.solo, 'Off'), 'Off');
+  assert.ok(deess.isOn('On') && !deess.isOn('Off') && !deess.isOn(''));
+  // The dip: Max Reduction at the Detector Freq, less an octave off, none far away.
+  assert.strictEqual(deess.dip(7001, 7001, 20), 20);
+  assert.ok(deess.dip(14002, 7001, 20) < 10);
+  assert.ok(deess.dip(100, 7001, 20) < 0.01);
 });
 
 var failed = 0;

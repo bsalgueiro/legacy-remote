@@ -1,8 +1,8 @@
 /*
  * The Plug-ins view: the selected track's plug-ins as tiles, and a plug-in's
  * settings as tiles you drag sideways. The Channel EQ opens as a graph
- * (eq.js), the Compressor as a curve and knobs (comp.js), the Noise Gate
- * likewise (gate.js); "Tiles" shows their settings as tiles.
+ * (eq.js); the Compressor, Noise Gate and DeEsser 2 as graphs and knobs
+ * (comp.js, gate.js, deess.js: see GRAPHS); "Tiles" shows their settings as tiles.
  *
  * Logic shows all this on the Mackie displays; display.js readPlugin() says
  * what they hold. Logic redraws them piece by piece, so the view waits until
@@ -113,8 +113,39 @@
         return host.meter ? host.meter() : -1;
       }
     };
-    var comp = window.LR.createCompView ? window.LR.createCompView(graphOpts) : null;
-    var gate = window.LR.createGateView ? window.LR.createGateView(graphOpts) : null;
+    // Plug-ins drawn as a graph of their own instead of tiles. Each view file adds
+    // window.LR.create<Name>View and, in window.LR[lib], a test by the plug-in's name
+    // and one by its settings (for a plug-in opened on the Mac, which has no name).
+    var GRAPHS = [
+      { create: 'createCompView', lib: 'comp', isIt: 'isCompressor', looksLike: 'looksLikeCompressor' },
+      { create: 'createGateView', lib: 'gate', isIt: 'isNoiseGate', looksLike: 'looksLikeNoiseGate' },
+      { create: 'createDeessView', lib: 'deess', isIt: 'isDeEsser', looksLike: 'looksLikeDeEsser' }
+    ];
+    var graphs = [];
+    for (var gi = 0; gi < GRAPHS.length; gi++) {
+      var g = GRAPHS[gi];
+      if (window.LR[g.create] && window.LR[g.lib]) {
+        graphs.push({ view: window.LR[g.create](graphOpts), lib: window.LR[g.lib], isIt: g.isIt,
+                      looksLike: g.looksLike });
+      }
+    }
+
+    // The graph view for the open plug-in, if it has one.
+    function graphFor(plugin, items) {
+      for (var k = 0; k < graphs.length; k++) {
+        var g = graphs[k];
+        if (plugin ? g.lib[g.isIt](plugin) : g.lib[g.looksLike](items)) {
+          return g.view;
+        }
+      }
+      return null;
+    }
+
+    function eachGraph(fn) {
+      for (var k = 0; k < graphs.length; k++) {
+        fn(graphs[k].view);
+      }
+    }
 
     function onTap(b, fn) {
       host.bindPointer(b, function () {
@@ -453,22 +484,18 @@
       setVisible(back, !list && waiting !== 'list');
       var pages = Math.max(1, Math.ceil(items.length / perPage));
       page = Math.min(page, pages - 1);
-      var isComp = !!comp && !graph && kind === 'settings' && !waiting && (plugin ?
-        window.LR.comp.isCompressor(plugin) : window.LR.comp.looksLikeCompressor(items));
-      var isGate = !!gate && !graph && !isComp && kind === 'settings' && !waiting && (plugin ?
-        window.LR.gate.isNoiseGate(plugin) : window.LR.gate.looksLikeNoiseGate(items));
-      var curve = (isComp || isGate) && !tilesWanted && items.length > 0;
-      if (comp) {
-        comp.show(curve && isComp ? items : null);
-      }
-      if (gate) {
-        gate.show(curve && isGate ? items : null);
-      }
+      // A plug-in with a graph of its own (see GRAPHS).
+      var drawnBy = !graph && kind === 'settings' && !waiting && items.length > 0 ? graphFor(plugin, items) : null;
+      var drawn = !!drawnBy;
+      var curve = drawn && !tilesWanted;
+      eachGraph(function (v) {
+        v.show(curve && v === drawnBy ? items : null);
+      });
       setVisible(prev, pages > 1 && !graph && !curve);
       setVisible(next, pages > 1 && !graph && !curve);
-      setVisible(modeBtn, (isComp || isGate) && items.length > 0);
+      setVisible(modeBtn, drawn);
       host.setText(modeBtn, curve ? 'Tiles' : 'Graph');
-      placeHead((isComp || isGate) && items.length > 0, pages > 1 && !graph && !curve);
+      placeHead(drawn, pages > 1 && !graph && !curve);
       host.setText(note, graph || curve ? '' : problem ? problem : waiting === 'settings' ? 'Opening…' : waiting || !kind ? 'Loading…' :
         items.length ? '' : list ? 'No plug-ins on this track. Tap SEL on another track.' : 'Nothing to show');
       var first = page * perPage;
@@ -536,12 +563,9 @@
       turned = null;
       redraw = redrawing = false;
       if (!on) {
-        if (comp) {
-          comp.show(null);
-        }
-        if (gate) {
-          gate.show(null);
-        }
+        eachGraph(function (v) {
+          v.show(null);
+        });
         mine = false;
         waiting = null;
         clearTimeout(settleTimer);
@@ -566,12 +590,9 @@
 
       // The theme changed.
       redraw: function () {
-        if (comp) {
-          comp.redraw();
-        }
-        if (gate) {
-          gate.redraw();
-        }
+        eachGraph(function (v) {
+          v.redraw();
+        });
       },
 
       isShown: function () {
@@ -643,12 +664,9 @@
         if (eq) {
           eq.layout(w, h - HEAD_H, HEAD_H);   // the graph covers the tiles
         }
-        if (comp) {
-          comp.layout(w, size.h, 0);          // ...and so does the Compressor's
-        }
-        if (gate) {
-          gate.layout(w, size.h, 0);          // ...and the Noise Gate's
-        }
+        eachGraph(function (v) {
+          v.layout(w, size.h, 0);             // ...and so do the other plug-ins' graphs
+        });
         render();
       }
     };

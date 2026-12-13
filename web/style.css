@@ -526,6 +526,11 @@ html.dark, .dark body { background: #262626; }
 .gate-switch.on .comp-knob-value { color: #f0a030; }
 .dark .gate-switch.on { background: #3e3018; }
 
+/* ---------- DeEsser 2 graph (deess.js; its knobs are the Compressor's) ---------- */
+.deess-switch .comp-knob-value { color: #b0b0b0; font-size: 15px; }
+.deess-switch.on, .dark .deess-switch.on { background: #f0a030; }
+.deess-switch.on .comp-knob-label, .deess-switch.on .comp-knob-value { color: #1e1e1e; }
+
 /* ---------- pairing screen (pair.js) ---------- */
 .ports-warning {
   display: none;
