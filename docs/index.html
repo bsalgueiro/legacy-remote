@@ -144,6 +144,11 @@
   .views .lead { width: 64%; }              /* on a row of its own: the others go two by two */
   .views figcaption { text-align: left; font-size: 15px; color: #a9aeb5; }
   .views figcaption b { color: #e8eaed; }
+  .plugviews figure { width: 30%; margin: 0 1.5% 24px; }
+  .plugviews .tablet { padding: 6px; margin-bottom: 0; border-radius: 14px; box-shadow: none; }
+  .plugviews .tablet img { width: 100%; border-radius: 6px; }
+  .plugviews figcaption { margin-top: 10px; font-size: 15px; font-weight: bold; color: #e8eaed; }
+  .plugviews-more { margin-top: 4px; text-align: center; }
 
   /* steps */
   ol.steps { list-style: none; padding: 0; margin: 32px 0 24px; counter-reset: step; }
@@ -179,6 +184,7 @@
     section { padding: 56px 0; }
     .card { width: 100%; }
     .views figure, .views .lead { width: 100%; margin: 0 0 24px; }
+    .plugviews figure { width: 45%; margin: 0 2% 20px; }
     .hero { padding-top: 12px; }
     .hero h1 { font-size: 32px; }
     h2 { font-size: 26px; }
@@ -493,13 +499,13 @@
       </figure>
       <figure>
         <div class="tablet"><img src="images/ipad-plugins.png" width="1024" height="768" loading="lazy"
-             alt="The Plug-ins view: the selected track's plug-ins as tiles with On/Off switches"></div>
+             alt="The Plug-ins view: the selected track's plug-ins as a column of slots with power switches, like Logic's channel strip"></div>
         <figcaption><b>Plug-ins.</b> Toggle or tap it to open it.</figcaption>
       </figure>
       <figure>
         <div class="tablet"><img src="images/ipad-plugin-settings.png" width="1024" height="768" loading="lazy"
-             alt="A compressor's settings as tiles"></div>
-        <figcaption><b>Plug-in settings.</b> Slide sideways to change values.</figcaption>
+             alt="The Compressor laid out like its window in Logic"></div>
+        <figcaption><b>Plug-in settings.</b> Adjust plug-in settings.</figcaption>
       </figure>
       <figure>
         <div class="tablet"><img src="images/ipad-eq.png" width="1024" height="768" loading="lazy"
@@ -537,7 +543,52 @@
   </div>
 </section>
 
-<section id="devices">
+<section id="plugins">
+  <div class="wrap">
+    <h2>Graphic Plug-in Interface</h2>
+    <p class="lede">
+      Some of Logic Pro's stock plug-ins can be shown as a graphic interface, laid out like their
+      windows in Logic: knobs, buttons, meters and graphs you touch, instead of a list of values.
+    </p>
+    <p>For now: the Channel EQ, Compressor, Noise Gate, DeEsser&nbsp;2, Adaptive Limiter and Gain.</p>
+    <div class="shots views plugviews">
+      <figure>
+        <div class="tablet"><img src="images/plugin-eq.png" width="910" height="487" loading="lazy"
+             alt="The Channel EQ as a graph, with its bands, Gain slider, Processing, Gain-Q Couple and Oversampling"></div>
+        <figcaption>Channel EQ</figcaption>
+      </figure>
+      <figure>
+        <div class="tablet"><img src="images/plugin-comp.png" width="910" height="487" loading="lazy"
+             alt="The Compressor: Circuit Type buttons, the gain reduction meter and its knobs"></div>
+        <figcaption>Compressor</figcaption>
+      </figure>
+      <figure>
+        <div class="tablet"><img src="images/plugin-gate.png" width="910" height="487" loading="lazy"
+             alt="The Noise Gate: Gate or Ducker, Threshold, Reduction, Attack, Hold and Release knobs, and the side chain filter"></div>
+        <figcaption>Noise Gate</figcaption>
+      </figure>
+      <figure>
+        <div class="tablet"><img src="images/plugin-deess.png" width="910" height="487" loading="lazy"
+             alt="DeEsser 2: Detection and Reduction meters, and Threshold, Max Reduction and Frequency knobs"></div>
+        <figcaption>DeEsser 2</figcaption>
+      </figure>
+      <figure>
+        <div class="tablet"><img src="images/plugin-limit.png" width="910" height="487" loading="lazy"
+             alt="The Adaptive Limiter: Input, Reduction and Output meters, and Gain, Out Ceiling and Lookahead knobs"></div>
+        <figcaption>Adaptive Limiter</figcaption>
+      </figure>
+      <figure>
+        <div class="tablet"><img src="images/plugin-gain.png" width="910" height="487" loading="lazy"
+             alt="The Gain plug-in: Gain and Balance knobs, Phase Invert, Swap L/R and Mono"></div>
+        <figcaption>Gain</figcaption>
+      </figure>
+    </div>
+    <p class="plugviews-more muted">More plug-ins will be available in future versions. Every other
+    plug-in shows its settings as tiles you slide sideways.</p>
+  </div>
+</section>
+
+<section id="devices" class="alt">
   <div class="wrap">
     <h2>Fits the screen you have</h2>
     <p class="lede">
@@ -572,7 +623,7 @@
   </div>
 </section>
 
-<section id="start" class="alt">
+<section id="start">
   <div class="wrap">
     <h2>Get started in a few minutes</h2>
     <ol class="steps">
@@ -614,7 +665,7 @@
   </div>
 </section>
 
-<section id="faq">
+<section id="faq" class="alt">
   <div class="wrap">
     <h2>Questions</h2>
     <details>

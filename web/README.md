@@ -13,8 +13,14 @@ The control page shown on the device, served by the bridge.
 | `sends.js` | Opening Logic's view of the selected track's sends, and knowing when it's open |
 | `sendpicker.js` | The list of buses for a send (those that go to a track, the rest behind "Other…"), and getting Logic to the one picked |
 | `sendknobs.js` | The Sends view: a knob for each send of the selected track |
-| `plugins.js` | The Plug-ins view: the selected track's plug-ins and their settings as touch tiles |
+| `plugins.js` | The Plug-ins view: the selected track's plug-ins as Logic's channel strip, their settings as touch tiles, and which plug-ins open in a view of their own |
 | `eq.js` | Channel EQ graph: reads the EQ's values from Logic's displays, draws the curve, turns drags into V-Pot turns |
+| `plugui.js` | Controls that look like Logic's plug-in windows (knobs, buttons, sliders, meters), shared by the plug-in views below |
+| `comp.js` | The Compressor laid out like Logic's window: Circuit Type buttons, Meter and Graph, knobs |
+| `gate.js` | The Noise Gate laid out like Logic's window |
+| `deess.js` | DeEsser 2 laid out like Logic's window, with its meters |
+| `limit.js` | The Adaptive Limiter laid out like Logic's window, with its meters |
+| `gain.js` | The Gain plug-in laid out like Logic's window |
 | `tempo.js` | The tempo in the top bar, its keypad and tap tempo |
 | `icon.png` | Home-screen icon (drawn in `tools/icon.svg`, rebuilt by `tools/make_icon.sh`) |
 

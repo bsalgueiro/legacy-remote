@@ -281,8 +281,8 @@ Each strip shows, from top to bottom:
 - **Value**: normally the knob's value (the pan position); while you touch a fader it shows the
   level in dB, e.g. `-7,6`.
 - **Ridged grip band**: swipe here (or across the names) to scroll through the tracks.
-- **Knob (V-Pot)**: drag up or down to turn it; tap it to press (for example, to reset pan to the
-  centre). In the Volume view it's the pan.
+- **Knob (V-Pot)**: drag up or down to turn it; tap it to press. In the Volume view it's the pan:
+  double-tap it to put the pan back in the centre.
 - **MUTE / SOLO / REC / SEL**: mute, solo, record arm and select the track.
 - **Fader** with a dB scale beside it.
 - **Track name**. The selected track's strip is lighter, with its name on white.
@@ -292,7 +292,7 @@ out: swipe across the names to scroll.
 
 **Moving faders:** put your finger anywhere between the buttons and the track name and drag. Movement is
 relative, so touching a fader never makes it jump. While your finger is on a fader, Logic's
-automation and other devices don't move it.
+automation and other devices don't move it. **Double-tap a fader** to put it at 0 dB.
 
 A fader that looks **faded out** is one whose position Logic hasn't reported yet. The page won't
 move it until Logic sends the position, so your mix can't jump; this normally clears within a
@@ -356,15 +356,33 @@ Tap **Plug-ins** to work on the selected track's plug-ins (tap **SEL** on a stri
 track). The faders and knobs make way for a panel; the track names and MUTE, SOLO, REC and SEL
 stay.
 
-<img src="images/ipad-plugins.png" alt="The Plug-ins view: the selected track's plug-ins as tiles, each with an On/Off switch" width="600">
+<img src="images/ipad-plugins.png" alt="The Plug-ins view: the selected track's plug-ins as a column of blue slots, like Logic's channel strip" width="600">
 
-- The panel lists the track's plug-ins as tiles. Tap one to open it, or tap its **On/Off**
-  switch to turn it on or off (bypass it).
-- A plug-in's settings show as tiles with their values. **Drag a tile sideways** to change that
-  setting; tap it to switch a setting that is on or off. **◀ ▶** show more when they don't all fit.
+- The panel lists the track's plug-ins as a column of slots, like Logic's channel strip: the name,
+  the insert's number at the right and a power switch at the left. Tap a name to open the plug-in,
+  or tap the switch to turn it on or off (bypass it; a plug-in that is off is grey). A turning ring
+  shows while the list loads or a plug-in opens. Select another track and its list shows.
+- On a phone held sideways, the strips move to the left and the plug-ins take the right of the
+  screen, at full height.
+- The **Compressor**, **Noise Gate**, **DeEsser 2**, **Adaptive Limiter** and **Gain** open laid
+  out like their windows in Logic, with knobs, buttons and meters:
+  - **Drag a knob** up or down (or sideways) to turn it; tap a button to switch it. On some knobs,
+    such as Gain, Balance and the Compressor's Make Up, a **double tap** brings it back to 0.
+  - The Compressor's **Circuit Type** buttons switch the circuit; each one shows only the
+    controls Logic has for it. Tap its display to switch between the **Meter** and the **Graph**
+    (the curve, with the gain reduction over time).
+  - Mackie Control doesn't send a plug-in's gain reduction, so the Compressor's, DeEsser 2's and
+    the Adaptive Limiter's meters are worked out from the selected track's level and the
+    settings: a guide to how hard they work, not a reading.
+  - **Tiles** shows the same settings as tiles, and **Graph** goes back.
+  - On a phone the controls become compact rows, a page at a time.
+
+  <img src="images/ipad-plugin-settings.png" alt="The Compressor laid out like Logic's window: Circuit Type buttons, the gain reduction meter and knobs" width="600">
+
+- Other plug-ins show their settings as tiles with their values. **Drag a tile sideways** to change
+  that setting; tap it to switch a setting that is on or off. **◀ ▶** show more when they don't all
+  fit.
 - **‹ Plug-ins** goes back to the list.
-
-  <img src="images/ipad-plugin-settings.png" alt="A compressor's settings as tiles: drag one sideways to change it" width="600">
 
 - The **Channel EQ** opens as a graph, like Logic's own:
   - **Drag a point** to change that band: left and right for frequency, up and down for gain.
@@ -373,8 +391,11 @@ stay.
   - **Tap a point** to select it. The bar below shows its values, with **On/Off**, **Q −** and
     **Q +**, and **Slope** for the low and high cut.
   - **Double-tap a point** to set its gain back to 0 dB (on a cut: Q back to 0.71, no bump).
+  - The **Gain** slider at the right is the EQ's overall gain: drag it, or double-tap it for 0 dB.
+  - **Processing** (on stereo tracks: Stereo, Left, Right, Mid or Side) and **Gain-Q Couple** open
+    a list to choose from; **Oversampling** switches on and off.
 
-  <img src="images/ipad-eq.png" alt="The Channel EQ as a graph: drag the points to shape the EQ" width="600">
+  <img src="images/ipad-eq.png" alt="The Channel EQ as a graph, with its Gain slider, Processing, Gain-Q Couple and Oversampling: drag the points to shape the EQ" width="600">
 
 - Tap **Volume** or **Sends** to go back.
 
