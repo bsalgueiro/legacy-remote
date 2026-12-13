@@ -12,7 +12,7 @@ page sends is ignored.
 Press EQ twice on the page for a simulated Channel EQ (Name/Value shows its
 values, V-Pots change them roughly the way Logic does), and Pan to go back.
 --eq starts there. Open the Compressor in the Plug-ins view (Lead Vx, insert 2) for a
-simulated Compressor; --comp starts there.
+simulated Compressor; --comp starts there. DeEsser 2 is insert 4 (--deess).
 """
 
 import argparse
@@ -226,8 +226,8 @@ def eq_text(kind, v):
 
 # Plug-ins: each track's first insert ("P1"), and the selected track's (Lead Vx) eight.
 FIRST_INSERT = {0: "Cha EQ", 1: "Comprs", 3: "Cha EQ", 6: "Cha EQ"}
-INSERTS = ["Cha EQ", "Comprs", "", "", "", "", "", ""]
-INSERTS_ON = [True, True, False, False, False, False, False, False]   # Logic shows "*" before one that is off
+INSERTS = ["Cha EQ", "Comprs", "", "DeEss2", "", "", "", ""]
+INSERTS_ON = [True, True, False, True, False, False, False, False]   # Logic shows "*" before one that is off
 # A plug-in's settings: [short name, value, format, step, lowest, highest, long name, wide format].
 # A number step is added per V-Pot step; "x1.06" multiplies (as Logic turns frequencies,
 # ratios and times). A format that is a tuple names the choices, the value is the index.
@@ -261,6 +261,21 @@ COMPRESSOR = [
     ["Gain", 0.0, "%.1f dB", 0.5, -20, 20, "Gain", "%.1f"],
 ]
 COMP_PARAMS = [list(p) for p in COMPRESSOR]   # the open plug-in's settings
+
+# DeEsser 2 as recorded from Logic 11 (wide layout, default settings): Detector Freq, Threshold,
+# a blank cell, Max Reduction | a blank cell, Filter Solo. Logic hides two settings: blank names
+# and values. The ranges, steps and short names (one unit) are guesses.
+HIDDEN = ["", 0, "", 0, 0, 0, "", ""]
+DEESSER = [
+    ["DetFrq", 7001.0, "%.0f", "x1.03", 500, 20000, "Detector Freq", "%.0f"],
+    ["Thrs", -9.5, "%.1f", 0.5, -60, 0, "Threshold", "%.1f"],
+    list(HIDDEN),
+    ["MaxRed", 20.0, "%.1f", 0.5, 0, 40, "Max Reduction", "%.1f"],
+    list(HIDDEN),
+    ["FltSol", 0, ("Off", "On"), 1, 0, 1, "Filter Solo", ("Off", "On")],
+]
+DEESS_PARAMS = [list(p) for p in DEESSER]
+WIDE_PLUGINS = ("Compressor", "DeEsser 2")   # shown 4 settings a unit, with long names
 
 
 # --reverb adds a plug-in that is slow to open and has "--" as the value of some settings.
@@ -318,9 +333,9 @@ class ChannelEq(object):
                     return
             elif self.mode == "pl" and unit == 0 and 0x20 <= note <= 0x27:
                 plugin = INSERTS[note - 0x20]   # a knob pressed: open that slot's plug-in
-                if plugin in ("Comprs", "SpacD"):
-                    COMP_PARAMS[:] = COMP_ONLY if plugin == "Comprs" else REVERB_PARAMS
-                    SLOW["name"] = "Compressor" if plugin == "Comprs" else "Space Designer"
+                if plugin in ("Comprs", "SpacD", "DeEss2"):
+                    COMP_PARAMS[:] = {"Comprs": COMP_ONLY, "DeEss2": DEESS_PARAMS}.get(plugin, REVERB_PARAMS)
+                    SLOW["name"] = {"Comprs": "Compressor", "DeEss2": "DeEsser 2"}.get(plugin, "Space Designer")
                     self.mode = "comp"
                     self.slot = note - 0x1F
                     self.garbled = self.name_value
@@ -362,8 +377,8 @@ class ChannelEq(object):
                 self.draw()
 
     def comp_wide(self):
-        """The Compressor with extenders: 4 settings a unit, long names (see COMPRESSOR)."""
-        return SLOW.get("name", "Compressor") == "Compressor" and EXTENDERS > 0 and not self.garbled
+        """The Compressor or DeEsser 2 with extenders: 4 settings a unit, long names (see COMPRESSOR)."""
+        return SLOW.get("name", "Compressor") in WIDE_PLUGINS and EXTENDERS > 0 and not self.garbled
 
     def comp_index(self, unit, ch):
         """The setting under a knob of the open plug-in."""
@@ -515,9 +530,9 @@ def _draw_plugins(self):
             if self.name_value and self.comp_wide():
                 params = COMP_PARAMS[unit * WIDE:unit * WIDE + WIDE]
                 line1 = "".join(p[6][:14].ljust(14) for p in params).ljust(56)
-                line2 = "".join(comp_text(p, p[1] if live == COMP_PARAMS.index(p) else
-                                          self.comp_drawn[COMP_PARAMS.index(p)], True)[:14].ljust(14)
-                                for p in params)
+                line2 = "".join(comp_text(p, p[1] if live == unit * WIDE + j else
+                                          self.comp_drawn[unit * WIDE + j], True)[:14].ljust(14)
+                                for j, p in enumerate(params))
                 line1 = (line1[:len(params) * 14] + "-".ljust(14) * (WIDE - len(params)))
                 lcd(self.bridge, unit, 0, line1.ljust(56)[:56])
                 lcd(self.bridge, unit, 56, line2.ljust(56)[:56])
@@ -526,8 +541,9 @@ def _draw_plugins(self):
             params = COMP_PARAMS[first:first + 8]
             names = [p[0] for p in params] + ["-"] * (8 - len(params))
             shown = COMP_PARAMS[:8] if self.garbled else params
-            values = [comp_text(p, p[1] if live == COMP_PARAMS.index(p) else self.comp_drawn[COMP_PARAMS.index(p)])
-                      for p in shown] + ["-"] * (8 - len(shown))
+            base = 0 if self.garbled else first
+            values = [comp_text(p, p[1] if live == base + j else self.comp_drawn[base + j])
+                      for j, p in enumerate(shown)] + ["-"] * (8 - len(shown))
             if self.name_value:
                 line1 = "".join(n.ljust(7) for n in names)
                 line2 = "".join(v[:7].ljust(7) for v in values)
@@ -981,6 +997,8 @@ async def main():
                         help="start in the simulated Channel EQ of the selected track")
     parser.add_argument("--comp", action="store_true",
                         help="start in the simulated Compressor of the selected track")
+    parser.add_argument("--deess", action="store_true",
+                        help="start in the simulated DeEsser 2 of the selected track")
     parser.add_argument("--reverb", type=float, metavar="SECONDS",
                         help="add a plug-in that takes this long to open")
     args = parser.parse_args()
@@ -1009,6 +1027,12 @@ async def main():
         SIM[0].draw()
     if args.comp:
         SIM[0].mode, SIM[0].slot, SIM[0].name_value = "comp", 2, True
+        SIM[0].comp_drawn = [p[1] for p in COMP_PARAMS]
+        SIM[0].draw()
+    if args.deess:
+        COMP_PARAMS[:] = DEESS_PARAMS
+        SLOW["name"] = "DeEsser 2"
+        SIM[0].mode, SIM[0].slot, SIM[0].name_value = "comp", 4, True
         SIM[0].comp_drawn = [p[1] for p in COMP_PARAMS]
         SIM[0].draw()
     print("Demo running: open http://localhost:%d  (Ctrl+C to stop)" % args.port)
