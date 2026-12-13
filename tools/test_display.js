@@ -388,6 +388,99 @@ test('the Compressor\u2019s curve and gain reduction', function () {
   assert.strictEqual(comp.meterDb(0), -Infinity);
 });
 
+// The Channel EQ view (eq.js), with frames recorded from Logic 11 on a stereo track.
+global.window = global.window || {};
+require(path.join(__dirname, '..', 'web', 'eq.js'));
+var eq = global.window.LR.eqInternals;
+var EQ_NAMES = [
+  'LoCutF LoCutS LoCutQ LCO/Of LoShF  LoShGa LoShQ  LSO/Of ',
+  'Peak1F Pea1Ga Peak1Q Pe1On/ Peak2F Pea2Ga Peak2Q Pe2On/ ',
+  'Peak3F Pea3Ga Peak3Q Pe3On/ Peak4F Pea4Ga Peak4Q Pe4On/ ',
+  'HiShF  HiShGa HiShQ  HSO/Of HiCutF HiCutS HiCutQ HCO/Of ',
+  'AnOn/O AnlRes AnlTop MasGai        AnlPos AnlrMd        ',
+  'Ga-QCo G-QCou        AnlzrD CPrcss ViMaGa EQDBSM Ovrsmp ',
+  'AnlRan               EQScSh                             ',
+  '                                                        '
+];
+var EQ_VALUES = [
+  '131 Hz 48     0.60   On     75.0Hz 0.0 dB 1.00   On     ',
+  '100 Hz 0.0 dB 0.60   On     250 Hz 0.0 dB 0.30   On     ',
+  '750 Hz 0.0 dB 0.30   On     2500Hz 0.0 dB 0.20   On     ',
+  '7500Hz 0.0 dB 1.00   On     20000  24     0.71   Off    ',
+  'On     Medium 0 dB   0.0 dB        Post Q Peak          ',
+  'On     AsmStr        10dB/s SidOnl On     Warped On     ',
+  '60 dB  --            0                                  ',
+  '                                                        '
+];
+// Opened from the list of inserts with Name/Value on: the first unit's values, moved along.
+var EQ_SHIFTED = [
+  '131 Hz 48     0.60   On     75.0Hz 0.0 dB 1.00   On     ',
+  '48     0.60   On     75.0Hz 0.0 dB 1.00   On     100 Hz ',
+  '0.60   On     75.0Hz 0.0 dB 1.00   On     100 Hz 0.0 dB ',
+  'On     75.0Hz 0.0 dB 1.00   On     100 Hz 0.0 dB 0.60   ',
+  '75.0Hz 0.0 dB 1.00   On     100 Hz 0.0 dB 0.60   On     ',
+  '0.0 dB 1.00   On     100 Hz 0.0 dB 0.60   On     250 Hz ',
+  '1.00   On     100 Hz 0.0 dB 0.60   On     250 Hz 0.0 dB ',
+  'On     100 Hz 0.0 dB 0.60   On     250 Hz 0.0 dB 0.30   '
+];
+function eqFrames(values) {
+  return EQ_NAMES.map(function (names, u) { return [names, values[u]]; });
+}
+
+test('the EQ’s values shifted along the units are noticed', function () {
+  assert.ok(eq.shiftedValues(eqFrames(EQ_SHIFTED), 8));
+  assert.ok(!eq.shiftedValues(eqFrames(EQ_VALUES), 8));
+  // Blank units are not shifted ones.
+  var blank = new Array(57).join(' ');
+  assert.ok(!eq.shiftedValues([[EQ_NAMES[0], EQ_VALUES[0]], [blank, blank], [blank, blank]], 3));
+});
+
+test('the EQ’s Processing and Gain-Q Couple are read', function () {
+  assert.strictEqual(eq.parseProcessing('SidOnl'), 4);
+  assert.strictEqual(eq.parseProcessing('Stereo'), 0);
+  assert.strictEqual(eq.parseProcessing('LftOnl'), 1);
+  assert.strictEqual(eq.parseProcessing('Right Only'), 2);
+  assert.strictEqual(eq.parseProcessing('MidOnl'), 3);
+  assert.strictEqual(eq.parseProcessing('--'), null);
+  assert.strictEqual(eq.parseCoupling('AsmStr'), 5);
+  assert.strictEqual(eq.parseCoupling('Asym Light'), 3);
+  assert.strictEqual(eq.parseCoupling('Medium'), 1);
+  assert.strictEqual(eq.parseCoupling('Strong'), 2);
+  assert.strictEqual(eq.parseCoupling('Light'), 0);
+  assert.strictEqual(eq.parseNumber('0.0 dB'), 0);
+  // Where they are: found by name, like the bands.
+  assert.strictEqual(display.cell(EQ_NAMES[5], 4), 'CPrcss');
+  assert.strictEqual(display.cell(EQ_VALUES[5], 4), 'SidOnl');
+  assert.strictEqual(display.cell(EQ_NAMES[4], 3), eq.EXTRAS.mg);
+});
+
+test('every name the real Channel EQ shows is known (the view tells the EQ by them)', function () {
+  // While Master Gain turns, its long name covers it: the rest of its unit
+  // (analyzer settings) must still say "this is the EQ", or the value is ignored.
+  var known = {};
+  eq.BANDS.forEach(function (b) {
+    ['f', 'g', 's', 'q', 'on'].forEach(function (k) {
+      if (b[k]) {
+        known[b[k]] = true;
+      }
+    });
+  });
+  Object.keys(eq.EXTRAS).forEach(function (k) {
+    known[eq.EXTRAS[k]] = true;
+  });
+  Object.keys(eq.OTHER_NAMES).forEach(function (k) {
+    known[k] = true;
+  });
+  EQ_NAMES.forEach(function (line) {
+    for (var ch = 0; ch < 8; ch++) {
+      var name = display.cell(line, ch);
+      if (name) {
+        assert.ok(known[name], 'unknown name ' + name);
+      }
+    }
+  });
+});
+
 var failed = 0;
 tests.forEach(function (t) {
   clock = 10000;

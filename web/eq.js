@@ -19,6 +19,11 @@
  * - Entering EQ mode with Name/Value already on, Logic can show the first
  *   unit's text on every unit. A name found on two units means the displays
  *   can't be trusted: the view turns nothing and resyncs.
+ * - Opening the Channel EQ from the list of inserts with Name/Value on, Logic
+ *   can show the right names but the first unit's values shifted along: each
+ *   unit's values start one cell further into the first unit's (seen with
+ *   Logic 11, 8 units). The names look fine, so the values are checked too
+ *   (shiftedValues), with the same remedy.
  *
  * ES5 only, like surface.js. surface.js creates the view and feeds it the
  * display lines: see createEqView() at the bottom.
@@ -51,10 +56,41 @@
     { id: 'hc', label: 'High Cut', type: 'highcut', color: '#a874e4', f: 'HiCutF', s: 'HiCutS', q: 'HiCutQ', on: 'HCO/Of' }
   ];
 
+  // The Channel EQ's other settings the view shows (as seen with Logic 11):
+  // Master Gain (the slider at the right of Logic's window), Processing on
+  // stereo tracks ("CPrcss": "SidOnl" for Side Only), Gain-Q Couple ("Ga-QCo"
+  // On/Off, "G-QCou" its strength: "AsmStr" for Asymmetric Strong) and
+  // Oversampling. Only "SidOnl" and "AsmStr" were seen: the other choices are
+  // read by how they start, so "Stereo", "Left Only" or "LftOnl" all do.
+  // The EQ's other settings (analyzer and display), as seen in Logic 11: the view
+  // doesn't use them, but they tell it a display still shows the Channel EQ.
+  var OTHER_NAMES = { 'AnOn/O': 1, AnlRes: 1, AnlTop: 1, AnlPos: 1, AnlrMd: 1, AnlzrD: 1,
+                      ViMaGa: 1, EQDBSM: 1, AnlRan: 1, EQScSh: 1 };
+  var EXTRAS = { mg: 'MasGai', proc: 'CPrcss', gq: 'Ga-QCo', gqs: 'G-QCou', os: 'Ovrsmp' };
+  var PROCESSING = ['Stereo', 'Left', 'Right', 'Mid', 'Side'];
+  var COUPLING = ['Light', 'Medium', 'Strong', 'Asym Light', 'Asym Medium', 'Asym Strong'];
+  var MG_RANGE = 24;         // Master Gain, dB either way
+
+  // A Processing choice: 0 Stereo, 1 Left, 2 Right, 3 Mid, 4 Side.
+  function parseProcessing(text) {
+    var m = /^(st|l|r|m|si)/i.exec(trim(text || ''));
+    return m ? { st: 0, l: 1, r: 2, m: 3, si: 4 }[m[1].toLowerCase()] : null;
+  }
+
+  // A Gain-Q Couple strength: 0-2 Light, Medium, Strong; 3-5 the same, Asymmetric.
+  function parseCoupling(text) {
+    var m = /^(as(?:ym|m)?\w*?\s*)?(l|m|s)/i.exec(trim(text || ''));
+    if (!m) {
+      return null;
+    }
+    return (m[1] ? 3 : 0) + { l: 0, m: 1, s: 2 }[m[2].toLowerCase()];
+  }
+
   // Starting guesses for one V-Pot step, in "units": log for frequency and Q,
   // dB for gain. Refined from what Logic reports.
-  var STEP = { f: Math.log(1.08), q: Math.log(1.1), g: 0.3 };
-  var RANGE = { f: [F_MIN, F_MAX], g: [-G_RANGE, G_RANGE], q: [0.1, 100] };
+  var STEP = { f: Math.log(1.08), q: Math.log(1.1), g: 0.3, mg: 0.3 };
+  var RANGE = { f: [F_MIN, F_MAX], g: [-G_RANGE, G_RANGE], q: [0.1, 100], mg: [-MG_RANGE, MG_RANGE],
+                proc: [0, 4], gqs: [0, 5] };
 
   function now() {
     return new Date().getTime();
@@ -91,7 +127,39 @@
   }
 
   function parseValue(kind, text) {
-    return kind === 'on' ? parseOn(text) : parseNumber(text);
+    switch (kind) {
+      case 'on':
+      case 'gq':
+      case 'os':
+        return parseOn(text);
+      case 'proc':
+        return parseProcessing(text);
+      case 'gqs':
+        return parseCoupling(text);
+    }
+    return parseNumber(text);
+  }
+
+  // Switches and choices: turned a step at a time, as Logic's order isn't known.
+  function isChoice(kind) {
+    return kind === 'on' || kind === 'gq' || kind === 'os' || kind === 'proc' || kind === 'gqs';
+  }
+
+  function blankLine(line) {
+    return !line || !/\S/.test(line);
+  }
+
+  // Logic's shifted values (see the top): some unit's value line is the one
+  // before it moved along by one cell.
+  function shiftedValues(lcd, units) {
+    var n = (PER_UNIT - 1) * LCD_CELL;
+    for (var u = 1; u < units; u++) {
+      if (lcd[u] && lcd[u - 1] && !blankLine(lcd[u][1]) && !blankLine(lcd[u - 1][1].substr(LCD_CELL, n)) &&
+          lcd[u][1].substr(0, n) === lcd[u - 1][1].substr(LCD_CELL, n)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // ---------- curve ----------
@@ -171,6 +239,16 @@
       }
       bands.push(band);
     }
+    var extra = {};           // Master Gain etc.: kind -> param
+    for (var kind in EXTRAS) {
+      if (EXTRAS.hasOwnProperty(kind)) {
+        extra[kind] = { name: EXTRAS[kind], kind: kind, band: null, u: -1, ch: -1, value: null, text: '',
+                        target: null, sentAt: 0, sentD: 0, sentFrom: null, misses: 0, live: false,
+                        step: STEP[kind] || 1, turns: 0 };
+        params[EXTRAS[kind]] = extra[kind];
+        list.push(extra[kind]);
+      }
+    }
 
     var view = {
       active: false,      // a Channel EQ is on the displays
@@ -179,6 +257,7 @@
       valuesShown: false,
       garbled: false,     // the displays repeat themselves (see above)
       lastTurn: 0,
+      replyMs: 100,         // how long Logic takes to show a turn (measured)
       turned: {},         // per unit: the setting last turned (Logic shows its long name)
       resyncPhase: 0,     // 1: Name/Value tapped off, 2: tapped on again
       resyncAt: 0,
@@ -211,6 +290,30 @@
     setText(slopeUp, 'Slope +');
     var hint = el('div', 'eq-hint', root);
     var ctx = canvas.getContext ? canvas.getContext('2d') : null;
+    // Master Gain: a slider at the right of the graph, as in Logic's window
+    var mgCanvas = el('canvas', 'eq-master', root);
+    var mgCtx = mgCanvas.getContext ? mgCanvas.getContext('2d') : null;
+    // Processing, Gain-Q Couple and Oversampling: buttons in the head, with a
+    // menu for the first two
+    var procBtn = pick('Processing');
+    var gqBtn = pick('Gain-Q Couple');
+    var osBtn = pick('Oversampling');
+    // Short screens: the head stays hidden until More is tapped (see layout).
+    var moreBtn = el('div', 'btn', info);
+    setText(moreBtn, 'More');
+    var menu = el('div', 'eq-menu', root);
+    menu.style.display = 'none';
+    var menuItems = [];
+    var menuFor = null;       // the button whose menu is open
+
+    // A head button: its name small, its value under it.
+    function pick(label) {
+      var b = el('div', 'btn eq-pick', head);
+      setText(el('div', 'eq-pick-label', b), label);
+      b.valueEl = el('div', 'eq-pick-value', b);
+      b.style.display = 'none';
+      return b;
+    }
 
     function button(b, press) {
       opts.bindPointer(b, function () {
@@ -238,6 +341,188 @@
     button(qUp, function () { nudgeQ(1.25); });
     button(slopeDown, function () { turn(view.selected.p.s, -1); });
     button(slopeUp, function () { turn(view.selected.p.s, 1); });
+
+    button(procBtn, function () {
+      openMenu(procBtn, PROCESSING, shown(extra.proc), function (i) {
+        setTarget(extra.proc, i);
+      });
+    });
+    button(gqBtn, function () {
+      openMenu(gqBtn, ['Off'].concat(COUPLING), couplingIndex(), function (i) {
+        setTarget(extra.gq, i > 0);
+        if (i > 0 && extra.gqs.u >= 0) {
+          setTarget(extra.gqs, i - 1);
+        }
+      });
+    });
+    button(moreBtn, function () {
+      closeMenu();
+      view.headOpen = !view.headOpen;
+      showHead();
+    });
+
+    function showHead() {
+      head.style.display = !view.compact || view.headOpen ? 'block' : 'none';
+      moreBtn.className = 'btn' + (view.headOpen ? ' on' : '');
+    }
+
+    button(osBtn, function () {
+      closeMenu();
+      var on = shown(extra.os);
+      if (on !== null) {
+        setTarget(extra.os, !on);
+      }
+    });
+
+    // Gain-Q Couple as one choice: 0 Off, then COUPLING's.
+    function couplingIndex() {
+      var on = shown(extra.gq), strength = shown(extra.gqs);
+      if (on === false) {
+        return 0;
+      }
+      return on && strength !== null ? strength + 1 : null;
+    }
+
+    // A menu under the head: its choices in as many columns as it needs.
+    function openMenu(owner, labels, current, choose) {
+      if (menuFor === owner) {
+        closeMenu();
+        return;
+      }
+      menuFor = owner;
+      // Short screens: over the head too, for room.
+      var itemH = view.compact ? 30 : 36, gap = 4, top = view.compact ? 0 : view.headH;
+      var avail = Math.max(itemH, view.rootH - top - 14);
+      var rows = Math.max(1, Math.min(labels.length, Math.floor((avail + gap) / (itemH + gap))));
+      var cols = Math.ceil(labels.length / rows);
+      var w = Math.min(150, Math.floor((view.rootW - 24 - (cols - 1) * gap) / cols));
+      var left = Math.max(6, Math.min(owner.offsetLeft, view.rootW - 6 - cols * w - (cols - 1) * gap - 12));
+      place(menu, left, top, cols * w + (cols - 1) * gap + 12,
+            rows * itemH + (rows - 1) * gap + 12);
+      for (var k = 0; k < labels.length || k < menuItems.length; k++) {
+        if (k >= menuItems.length) {
+          menuItems.push(menuItem());
+        }
+        var it = menuItems[k];
+        it.style.display = k < labels.length ? 'block' : 'none';
+        if (k < labels.length) {
+          setText(it, labels[k]);
+          it.choice = k;
+          it.choose = choose;
+          it.className = 'btn' + (k === current ? ' on' : '');
+          place(it, 6 + Math.floor(k / rows) * (w + gap), 6 + (k % rows) * (itemH + gap), w, itemH);
+          it.style.lineHeight = (itemH - 2) + 'px';
+        }
+      }
+      menu.style.display = 'block';
+    }
+
+    function menuItem() {
+      var it = el('div', 'btn', menu);
+      opts.bindPointer(it, function () {
+        return {
+          start: function () {
+            it.className += ' pressed';
+          },
+          move: function () {},
+          end: function () {
+            var choose = it.choose, k = it.choice;
+            closeMenu();
+            if (choose) {
+              choose(k);
+            }
+          }
+        };
+      });
+      return it;
+    }
+
+    function closeMenu() {
+      menuFor = null;
+      menu.style.display = 'none';
+    }
+
+    // ----- Master Gain: drag the slider, double tap for 0 dB -----
+
+    function mgToY(g) {
+      return view.mgTop + (0.5 - g / (2 * MG_RANGE)) * view.mgTrack;
+    }
+
+    opts.bindPointer(mgCanvas, function () {
+      var rect, off = 0;
+      return {
+        start: function (x, y) {
+          closeMenu();
+          var p = extra.mg, g = shown(p);
+          if (g === null) {
+            return;
+          }
+          rect = mgCanvas.getBoundingClientRect();
+          var t = now();
+          if (view.lastTap.band === 'mg' && t - view.lastTap.time < 350) {
+            setTarget(p, 0);
+            g = 0;
+          }
+          view.lastTap = { band: 'mg', time: t };
+          // Grab the thumb where it is; elsewhere on the track, jump there.
+          var at = mgToY(g), yy = y - rect.top;
+          off = Math.abs(yy - at) < 24 ? at - yy : 0;
+          dragging.mg = true;
+          if (!off) {
+            this.move(x, y);
+          }
+        },
+        move: function (x, y) {
+          if (!dragging.mg || !rect) {
+            return;
+          }
+          var yy = clamp(y - rect.top + off, view.mgTop, view.mgTop + view.mgTrack);
+          var g = (0.5 - (yy - view.mgTop) / view.mgTrack) * 2 * MG_RANGE;
+          setTarget(extra.mg, Math.round(g * 10) / 10);
+        },
+        end: function () {
+          delete dragging.mg;
+        }
+      };
+    });
+
+    function drawMaster() {
+      if (!mgCtx || !view.mgW) {
+        return;
+      }
+      var c = mgCtx, W = view.mgW, H = view.h, g = shown(extra.mg);
+      var dark = document.documentElement.className === 'dark';
+      c.setTransform(view.ratio, 0, 0, view.ratio, 0, 0);
+      c.fillStyle = dark ? '#101010' : '#1c1c1c';
+      c.fillRect(0, 0, W, H);
+      c.font = '10px "Helvetica Neue", Helvetica, Arial, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'top';
+      c.fillStyle = '#8c8c8c';
+      if (!view.compact) {
+        c.fillText('Gain', W / 2, 4);
+      }
+      c.fillStyle = '#e0e0e0';
+      c.fillText(g === null ? '\u2013' : (g > 0 ? '+' : '') + g.toFixed(1), W / 2, view.compact ? 4 : 17);
+      var x = Math.round(W / 2) + 0.5, top = view.mgTop, bottom = view.mgTop + view.mgTrack;
+      c.fillStyle = '#000000';
+      c.fillRect(x - 2.5, top, 4, bottom - top);
+      c.strokeStyle = '#6a6a6a';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(x - 9, Math.round(mgToY(0)) + 0.5);
+      c.lineTo(x + 9, Math.round(mgToY(0)) + 0.5);
+      c.stroke();
+      if (g !== null) {
+        var y = mgToY(g);
+        c.fillStyle = '#67c1ff';
+        c.fillRect(x - 2.5, Math.min(y, mgToY(0)), 4, Math.abs(y - mgToY(0)));
+        c.fillStyle = '#d8d8d8';
+        c.fillRect(Math.round(W / 2 - 13), Math.round(y - 6), 26, 12);
+        c.fillStyle = '#505050';
+        c.fillRect(Math.round(W / 2 - 9), Math.round(y) - 1, 18, 2);
+      }
+    }
 
     function nudgeQ(factor) {
       var p = view.selected.p.q;
@@ -269,7 +554,8 @@
           }
         }
       }
-      view.garbled = garbled;
+      // Positions come from the names; the values may still be shifted.
+      view.garbled = garbled || (found >= MIN_FOUND && shiftedValues(lcd, units));
       if (!garbled) {
         for (k in at) {
           if (at.hasOwnProperty(k)) {
@@ -295,7 +581,7 @@
         }
         return;
       }
-      if (garbled) {
+      if (view.garbled) {
         resync();
       } else if (view.valuesShown) {
         if (view.resyncPhase === 2) {
@@ -341,11 +627,16 @@
         if (p.live && nameCell === p.name) {
           continue;
         }
+        p.raw = text;           // Logic's text, even when the view can't read it
         var v = parseValue(p.kind, text);
         if (v === null) {
           continue;
         }
         if (v !== p.value) {
+          if (p.sentD && p.sentAt) {
+            // How long Logic takes to answer (network, old device, busy Mac).
+            view.replyMs = 0.7 * view.replyMs + 0.3 * Math.min(2000, now() - p.sentAt);
+          }
           learnStep(p, v);
           p.value = v;
           p.misses = 0;
@@ -365,7 +656,8 @@
 
     function lineHasNames(line) {
       for (var ch = 0; ch < PER_UNIT; ch++) {
-        if (params.hasOwnProperty(trim(line.substr(ch * LCD_CELL, LCD_CELL)))) {
+        var name = trim(line.substr(ch * LCD_CELL, LCD_CELL));
+        if (params.hasOwnProperty(name) || OTHER_NAMES.hasOwnProperty(name)) {
           return true;
         }
       }
@@ -375,14 +667,14 @@
     // ----- turning V-Pots -----
 
     function units(p, v) {
-      if (p.kind === 'on') {
-        return v ? 1 : 0;
+      if (isChoice(p.kind)) {
+        return typeof v === 'boolean' ? (v ? 1 : 0) : v;
       }
       return p.kind === 'f' || p.kind === 'q' ? Math.log(Math.max(v, 1e-6)) : v;
     }
 
     function learnStep(p, v) {
-      if (!p.sentD || p.sentFrom === null || p.kind === 'on' || p.kind === 's') {
+      if (!p.sentD || p.sentFrom === null || isChoice(p.kind) || p.kind === 's') {
         p.sentD = 0;
         return;
       }
@@ -452,6 +744,7 @@
       }
       p.target = v;
       p.misses = 0;
+      p.turns = 0;
       view.dirty = true;
     }
 
@@ -476,30 +769,43 @@
         return;   // wait until the displays can be trusted again
       }
       var t = now();
-      if (p.sentAt && t - p.sentAt < WAIT_REPLY && p.value === p.sentFrom) {
+      var wait = clamp(2 * view.replyMs, WAIT_REPLY, 1500);
+      if (p.sentAt && t - p.sentAt < wait && p.value === p.sentFrom) {
         return;   // Logic hasn't answered the last turn yet
       }
       if (p.sentAt && p.value === p.sentFrom && p.sentD) {
         // No change after a turn: at the end of the range, or Logic didn't take it.
         p.sentD = 0;
         if (++p.misses >= 2) {
-          p.target = null;
-          view.dirty = true;
+          // While the finger is down, wait for it to move (a new target) rather
+          // than let the thumb jump back to Logic's value.
+          if (!dragging[p.band ? p.band.id : p.kind]) {
+            p.target = null;
+            view.dirty = true;
+          }
           return;
         }
       }
+      if (p.misses >= 2) {
+        if (!dragging[p.band ? p.band.id : p.kind]) {
+          p.target = null;    // let go while holding: show Logic's value
+          view.dirty = true;
+        }
+        return;   // holding (see above) until the finger moves
+      }
       var d;
-      if (p.kind === 'on') {
-        if (p.value === p.target) {
+      if (isChoice(p.kind)) {
+        // A step at a time, and not for ever if Logic's order isn't the one expected.
+        if (p.value === p.target || ++p.turns > 12) {
           p.target = null;
           view.dirty = true;
           return;
         }
-        d = p.target ? 1 : -1;
+        d = units(p, p.target) > units(p, p.value) ? 1 : -1;
       } else {
         var steps = (units(p, p.target) - units(p, p.value)) / p.step;
         if (Math.abs(steps) < 0.5) {
-          if (!dragging[p.band.id]) {
+          if (!dragging[p.band ? p.band.id : p.kind]) {
             p.target = null;
             view.dirty = true;
           }
@@ -565,6 +871,7 @@
       var band = null, dx = 0, dy = 0, rect;
       return {
         start: function (x, y) {
+          closeMenu();
           rect = canvas.getBoundingClientRect();
           x -= rect.left;
           y -= rect.top;
@@ -725,6 +1032,19 @@
       c.lineWidth = 2;
       c.stroke();
 
+      // Short screens: the selected band's name and values over the graph.
+      if (view.compact) {
+        c.font = 'bold 12px "Helvetica Neue", Helvetica, Arial, sans-serif';
+        c.textAlign = 'left';
+        c.textBaseline = 'top';
+        c.fillStyle = sel.color;
+        c.fillText(sel.label, 30, 4);
+        var nameW = c.measureText(sel.label + '  ').width;
+        c.font = '11px Menlo, Monaco, "Courier New", monospace';
+        c.fillStyle = '#e0e0e0';
+        c.fillText(bandValues(sel, '  '), 30 + nameW, 4);
+      }
+
       // band points
       for (k = 0; k < bands.length; k++) {
         var bb = bands[k], pt = bandPoint(bb);
@@ -789,10 +1109,8 @@
       return '';
     }
 
-    function renderInfo() {
-      var b = view.selected;
-      setText(infoName, b.label);
-      infoName.style.color = b.color;
+    // The selected band's values, as text.
+    function bandValues(b, gap) {
       var parts = [format(b.p.f)];
       if (b.p.g) {
         parts.push(format(b.p.g));
@@ -801,7 +1119,14 @@
         parts.push(format(b.p.s));
       }
       parts.push(format(b.p.q));
-      setText(infoText, parts.join('   '));
+      return parts.join(gap || '   ');
+    }
+
+    function renderInfo() {
+      var b = view.selected;
+      setText(infoName, b.label);
+      infoName.style.color = b.color;
+      setText(infoText, bandValues(b));
       var on = bandOn(b);
       setText(onBtn, on ? 'On' : 'Off');
       onBtn.className = 'btn eq-on' + (on ? ' on' : '');
@@ -810,6 +1135,56 @@
       var waiting = !view.valuesShown && !view.resyncPhase;
       setText(hint, waiting ? 'Waiting for values from Logic…' : '');
       hint.style.display = waiting ? 'block' : 'none';
+      renderExtras();
+    }
+
+    // The head's buttons and the Master Gain slider, for the settings Logic shows.
+    function renderExtras() {
+      var proc = shown(extra.proc), gq = couplingIndex(), os = shown(extra.os);
+      showPick(procBtn, extra.proc.u >= 0, proc !== null ? PROCESSING[proc] : extra.proc.raw);
+      showPick(gqBtn, extra.gq.u >= 0, gq !== null ? ['Off'].concat(COUPLING)[gq] :
+        shown(extra.gq) ? extra.gqs.raw || 'On' : extra.gq.raw);
+      showPick(osBtn, extra.os.u >= 0, os === null ? extra.os.raw : os ? 'On' : 'Off');
+      osBtn.className = 'btn eq-pick' + (os ? ' on' : '');
+      var mg = extra.mg.u >= 0;
+      if (mg !== view.mgLaid && view.dims) {
+        layout(view.dims[0], view.dims[1], view.dims[2]);   // room for the slider, or not
+        return;
+      }
+      placePicks();
+      drawMaster();
+    }
+
+    function showPick(b, on, value) {
+      var v = on ? 'block' : 'none';
+      if (b.style.display !== v) {
+        b.style.display = v;
+        view.picksKey = '';
+      }
+      setText(b.valueEl, (value || '\u2013') + (b === osBtn ? '' : ' \u25be'));
+    }
+
+    // The head: the title, then the buttons Logic's settings call for, at the right.
+    function placePicks() {
+      var picks = [procBtn, gqBtn, osBtn], shownPicks = [], k;
+      for (k = 0; k < picks.length; k++) {
+        if (picks[k].style.display !== 'none') {
+          shownPicks.push(picks[k]);
+        }
+      }
+      var key = view.rootW + ':' + shownPicks.length;
+      if (key === view.picksKey) {
+        return;
+      }
+      view.picksKey = key;
+      var W = view.rootW, gap = 6, bh = view.headH - 6, n = shownPicks.length;
+      var narrow = W < 480;
+      var bw = narrow ? Math.floor((W - 2 * gap - (n - 1) * gap) / Math.max(1, n)) : 118;
+      var x = narrow ? gap : W - gap - n * bw - (n - 1) * gap;
+      title.style.display = narrow && n ? 'none' : 'block';
+      for (k = 0; k < n; k++) {
+        place(shownPicks[k], x + k * (bw + gap), 3, bw, bh);
+      }
     }
 
     // ----- life cycle -----
@@ -851,11 +1226,12 @@
         var p = list[k];
         p.u = p.ch = -1;
         p.value = p.target = null;
-        p.text = '';
+        p.text = p.raw = '';
         p.sentAt = p.sentD = 0;
         p.live = false;
       }
       dragging = {};
+      closeMenu();
       view.turned = {};
       view.garbled = false;
       view.resyncAt = 0;
@@ -872,25 +1248,54 @@
     function layout(width, height, top) {
       // Narrow screens (phones held upright): the band's values get a row of their own.
       var narrow = width < 560;
-      var headH = 36, rowH = 42, p = 6;
-      var infoH = narrow ? 2 * rowH : rowH;
+      // Short screens (phones, and tablets with few rows): one row of buttons under
+      // the graph, the band's name and values over it.
+      var compact = height < 300;
+      var headH = 38, rowH = compact ? 38 : 42, p = 6;
+      var graphTop = compact ? 0 : headH;     // compact: the head opens over the graph
+      var infoH = narrow && !compact ? 2 * rowH : rowH;
+      view.compact = compact;
+      view.dims = [width, height, top];
+      view.rootW = width;
+      view.rootH = height;
+      view.headH = headH;
+      view.picksKey = '';
+      closeMenu();
       place(root, 0, top || 0, width, height);
       place(head, 0, 0, width, headH);
+      showHead();
       place(title, 12, 0, width / 2, headH);
       title.style.lineHeight = headH + 'px';
-      view.w = Math.max(10, width - 2 * p);
-      view.h = Math.max(10, height - headH - infoH - 2 * p);
-      place(canvas, p, headH + p, view.w, view.h);
+      // Master Gain, when Logic shows it, takes a strip at the right.
+      view.mgLaid = extra.mg.u >= 0;
+      view.mgW = view.mgLaid ? (width < 480 ? 40 : 48) : 0;
+      view.w = Math.max(10, width - 2 * p - (view.mgW ? view.mgW + p : 0));
+      view.h = Math.max(10, height - graphTop - infoH - 2 * p);
+      place(canvas, p, graphTop + p, view.w, view.h);
       canvas.width = Math.round(view.w * view.ratio);
       canvas.height = Math.round(view.h * view.ratio);
-      place(hint, 0, headH + view.h / 2 - 20, width, 40);
+      mgCanvas.style.display = view.mgW ? 'block' : 'none';
+      if (view.mgW) {
+        place(mgCanvas, width - p - view.mgW, graphTop + p, view.mgW, view.h);
+        mgCanvas.width = Math.round(view.mgW * view.ratio);
+        mgCanvas.height = Math.round(view.h * view.ratio);
+        view.mgTop = compact ? 22 : 40;
+        view.mgTrack = Math.max(10, view.h - view.mgTop - 12);
+      }
+      place(hint, 0, graphTop + view.h / 2 - 20, width, 40);
       hint.style.lineHeight = '40px';
 
-      place(info, 0, headH + view.h + 2 * p, width, infoH);
-      var bh = rowH - 10, btnTop = narrow ? rowH + 4 : 4;
+      place(info, 0, graphTop + view.h + 2 * p, width, infoH);
+      var bh = rowH - 10, btnTop = narrow && !compact ? rowH + 4 : 4;
       var order = [onBtn, qDown, qUp, slopeDown, slopeUp];
-      var bw = narrow ? (width - 2 * p - 4 * 4) / 5 : Math.min(90, width / 9);
-      var x = narrow ? p : width - p - 5 * (bw + 4) + 4;
+      if (compact) {
+        order.push(moreBtn);
+      }
+      moreBtn.style.display = compact ? 'block' : 'none';
+      var n = order.length, full = narrow || compact;
+      var bw = full ? (width - 2 * p - (n - 1) * 4) / n : Math.min(90, width / 9);
+      var x = full ? p : width - p - n * (bw + 4) + 4;
+      infoName.style.display = infoText.style.display = compact ? 'none' : 'block';
       for (var k = 0; k < order.length; k++) {
         place(order[k], x + k * (bw + 4), btnTop, bw, bh);
         order[k].style.lineHeight = (bh - 2) + 'px';
@@ -927,5 +1332,8 @@
 
   LR.createEqView = createEqView;
   // For tests
-  LR.eqInternals = { parseNumber: parseNumber, parseOn: parseOn, bandDb: bandDb, BANDS: BANDS };
+  LR.eqInternals = { parseNumber: parseNumber, parseOn: parseOn, bandDb: bandDb, BANDS: BANDS,
+                     parseProcessing: parseProcessing, parseCoupling: parseCoupling,
+                     shiftedValues: shiftedValues, EXTRAS: EXTRAS,
+                     OTHER_NAMES: OTHER_NAMES };
 }());

@@ -29,6 +29,8 @@ from legacy_remote.errors import MultipleTempos  # noqa: E402
 from legacy_remote.pairing import Pairing, format_code  # noqa: E402
 from legacy_remote.server import Bridge  # noqa: E402
 
+# Logic shows a track name in 6 characters, leaving the last of each cell blank (the bridge
+# tells names from alerts that way): "Lead Vx" shows as "Lead V".
 TRACKS = ["Kick", "Snare", "OH", "Bass", "Keys", "Piano", "Lead Vx", "BV",
           "Gtr L", "Gtr R", "Strings", "Pad", "Reverb", "Delay"]
 FADERS = [11800, 11200, 10400, 12100, 10800, 9900, 12443, 10200,
@@ -43,6 +45,13 @@ class NoMidi(object):
         self.index = index
 
     def send(self, messages):
+        if BRIDGE and LAG[0]:
+            # Like a slow network or a busy Mac: Logic sees the page's messages late.
+            BRIDGE[0].loop.call_later(LAG[0], self.handle, list(messages))
+        else:
+            self.handle(messages)
+
+    def handle(self, messages):
         if BRIDGE:
             for msg in messages:
                 touch_from_page(BRIDGE[0], self.index, msg)
@@ -89,7 +98,7 @@ def mute_solo(bridge, unit, msg):
             if turn == SOLO_TEXT[0]:
                 for u in range((len(TRACKS) + 7) // 8):
                     names = TRACKS[u * 8:u * 8 + 8]
-                    lcd(bridge, u, 0, "".join(n[:7].ljust(7) for n in names).ljust(56))
+                    lcd(bridge, u, 0, "".join(n[:6].ljust(7) for n in names).ljust(56))
                     lcd(bridge, u, 56, "".join(PAN_VALUE for _ in names).ljust(56))
         bridge.loop.call_later(2.0, back)
 
@@ -135,7 +144,7 @@ def track_inputs(bridge):
     assign_display(bridge, "CS")
     for unit in range(1 + EXTENDERS):
         g = unit * 8
-        lcd(bridge, unit, 0, "".join(n[:7].ljust(7) for n in TRACKS[g:g + 8]).ljust(56))
+        lcd(bridge, unit, 0, "".join(n[:6].ljust(7) for n in TRACKS[g:g + 8]).ljust(56))
         lcd(bridge, unit, 56, "".join(INPUTS.get(g + ch, "").ljust(7) for ch in range(8)))
     lcd(bridge, 0, 21, "Channel Strip parameter: -  ")
 
@@ -185,20 +194,30 @@ class DemoMenu(object):
 
 SIM = []   # the ChannelEq simulation, once the bridge exists
 
-# Channel EQ as Logic lays it out on 8 Mackie units in EQ mode (as seen with Logic 11):
-# gains and slopes, then frequencies, Qs, on/off. (short name, kind, value)
+# Channel EQ as Logic lays it out on 8 Mackie units in EQ mode, on a stereo track (as seen
+# with Logic 11 in December 2026): each band's frequency, gain or slope, Q and on/off, then
+# the analyzer and the other settings. (short name, kind, value). An earlier recording had
+# all the gains first, then the frequencies: the page finds the settings by name either way.
+# "choice" settings take their value from CHOICES; only "AsmStr" and "SidOnl" were seen.
 EQ_PARAMS = [
-    ("LoCutS", "s", 12), ("LoShGa", "g", 0.0), ("Pea1Ga", "g", 2.5), ("Pea2Ga", "g", -3.0),
-    ("Pea3Ga", "g", 0.0), ("Pea4Ga", "g", 4.0), ("HiShGa", "g", 2.0), ("HiCutS", "s", 24),
-    ("LoCutF", "f", 40.0), ("LoShF", "f", 75.0), ("Peak1F", "f", 100.0), ("Peak2F", "f", 250.0),
-    ("Peak3F", "f", 1040.0), ("Peak4F", "f", 2500.0), ("HiShF", "f", 7500.0), ("HiCutF", "f", 20000.0),
-    ("LoCutQ", "q", 0.71), ("LoShQ", "q", 1.0), ("Peak1Q", "q", 0.6), ("Peak2Q", "q", 1.2),
-    ("Peak3Q", "q", 0.41), ("Peak4Q", "q", 0.8), ("HiShQ", "q", 1.0), ("HiCutQ", "q", 0.71),
-    ("LCO/Of", "on", True), ("LSO/Of", "on", False), ("Pe1On/", "on", True), ("Pe2On/", "on", True),
-    ("Pe3On/", "on", True), ("Pe4On/", "on", True), ("HSO/Of", "on", True), ("HCO/Of", "on", False),
-    ("AnOn/O", "x", "On"), ("AnlrMd", "x", "Peak"), ("AnlzrD", "x", "10dB/s"), ("AnlPos", "x", "Post Q"),
-    ("AnlRes", "x", "Medium"), ("AnlTop", "x", "0 dB"), ("", "x", ""), ("Ga-QCo", "x", "On"),
+    ("LoCutF", "f", 40.0), ("LoCutS", "s", 12), ("LoCutQ", "q", 0.71), ("LCO/Of", "on", True),
+    ("LoShF", "f", 75.0), ("LoShGa", "g", 0.0), ("LoShQ", "q", 1.0), ("LSO/Of", "on", False),
+    ("Peak1F", "f", 100.0), ("Pea1Ga", "g", 2.5), ("Peak1Q", "q", 0.6), ("Pe1On/", "on", True),
+    ("Peak2F", "f", 250.0), ("Pea2Ga", "g", -3.0), ("Peak2Q", "q", 1.2), ("Pe2On/", "on", True),
+    ("Peak3F", "f", 1040.0), ("Pea3Ga", "g", 0.0), ("Peak3Q", "q", 0.41), ("Pe3On/", "on", True),
+    ("Peak4F", "f", 2500.0), ("Pea4Ga", "g", 4.0), ("Peak4Q", "q", 0.8), ("Pe4On/", "on", True),
+    ("HiShF", "f", 7500.0), ("HiShGa", "g", 2.0), ("HiShQ", "q", 1.0), ("HSO/Of", "on", True),
+    ("HiCutF", "f", 20000.0), ("HiCutS", "s", 24), ("HiCutQ", "q", 0.71), ("HCO/Of", "on", False),
+    ("AnOn/O", "x", "On"), ("AnlRes", "x", "Medium"), ("AnlTop", "x", "0 dB"), ("MasGai", "mg", 0.0),
+    ("", "x", ""), ("AnlPos", "x", "Post Q"), ("AnlrMd", "x", "Peak"), ("", "x", ""),
+    ("Ga-QCo", "on", True), ("G-QCou", "choice", "AsmStr"), ("", "x", ""), ("AnlzrD", "x", "10dB/s"),
+    ("CPrcss", "choice", "Stereo"), ("ViMaGa", "x", "On"), ("EQDBSM", "x", "Warped"), ("Ovrsmp", "on", True),
+    ("AnlRan", "x", "60 dB"), ("", "x", ""), ("EQScSh", "x", "0"),
 ]
+CHOICES = {"CPrcss": ["Stereo", "LftOnl", "RgtOnl", "MidOnl", "SidOnl"],
+           "G-QCou": ["Light", "Medium", "Strong", "AsmLgt", "AsmMed", "AsmStr"]}
+EXTRA_LONG = {"MasGai": "Master Gain", "CPrcss": "Processing", "Ga-QCo": "Gain-Q Couple",
+              "G-QCou": "Couple Strength", "Ovrsmp": "Oversampling"}
 LONG_NAMES = {"f": "Frequency", "g": "Gain", "q": "Q-Factor", "s": "Slope", "on": "On/Off"}
 SLOPES = [6, 12, 18, 24, 36, 48]
 
@@ -212,7 +231,7 @@ def eq_text(kind, v):
         if v < 10000:
             return "%dHz" % round(v)
         return "%d" % round(v)
-    if kind == "g":
+    if kind in ("g", "mg"):
         text = "%+.1f dB" % v if abs(v) >= 0.05 else "0.0 dB"
         return text if len(text) <= 7 else text.replace(" ", "")[:7]
     if kind == "q":
@@ -288,6 +307,7 @@ class ChannelEq(object):
         self.loading = False     # a plug-in is opening: the display stays as it was
         self.real_mutes = None   # the MUTE lights to put back (see flash_mutes)
         self.garbled = False
+        self.shifted = False     # Logic's shifted values (see from_page)
         self.values = [p[2] for p in EQ_PARAMS]
         self.drawn = list(self.values)    # what a full redraw last showed
         self.touched = None      # (index, until): Logic shows the long name while turning
@@ -331,6 +351,9 @@ class ChannelEq(object):
                     return
                 elif plugin == "Cha EQ":
                     self.mode = "eq"
+                    # As recorded: opened from the list with Name/Value on, every unit's values
+                    # are the first unit's moved along a cell more (until Name/Value is pressed).
+                    self.shifted = self.name_value
                 else:
                     return
             elif self.mode == "comp" and 0x20 <= note <= 0x27:
@@ -342,7 +365,7 @@ class ChannelEq(object):
                     COMP_PARAMS[i][1] = 0.0 if COMP_PARAMS[i][1] else 1.0
             elif note == 0x34:    # Name/Value
                 self.name_value = not self.name_value
-                self.garbled = False
+                self.garbled = self.shifted = False
             else:
                 return
             self.drawn = list(self.values)
@@ -420,6 +443,11 @@ class ChannelEq(object):
             v = SLOPES[min(len(SLOPES) - 1, max(0, SLOPES.index(v) + (1 if d > 0 else -1)))]
         elif kind == "on":
             v = d > 0
+        elif kind == "mg":
+            v = min(24.0, max(-24.0, round((v + 0.5 * d) * 10) / 10))
+        elif kind == "choice":
+            options = CHOICES[name]
+            v = options[min(len(options) - 1, max(0, options.index(v) + (1 if d > 0 else -1)))]
         else:
             return
         self.values[i] = v
@@ -443,6 +471,7 @@ class ChannelEq(object):
         if self.mode in ("p1", "pl", "comp"):
             self.draw_plugins()
             return
+        stream = [eq_text(p[1], v) for p, v in zip(EQ_PARAMS, self.drawn)] + [""] * 64
         for unit in range(1 + EXTENDERS):
             names, values = [], []
             for ch in range(8):
@@ -454,16 +483,19 @@ class ChannelEq(object):
                 else:
                     names.append("")
                     values.append("")
+            if self.shifted and self.mode == "eq":
+                values = stream[unit:unit + 8]
             if self.mode == "eq1":
                 g = unit * 8
-                line1 = "".join(n[:7].ljust(7) for n in TRACKS[g:g + 8]).ljust(56)
+                line1 = "".join(n[:6].ljust(7) for n in TRACKS[g:g + 8]).ljust(56)
                 line2 = "".join(("LoCutF" if g + ch < len(TRACKS) else "-").ljust(7) for ch in range(8))
             elif self.name_value:
                 line1 = "".join(n.ljust(7) for n in names)
                 line2 = "".join(v[:7].ljust(7) for v in values)
                 if self.touched and self.touched[0] // 8 == unit:
                     ch = self.touched[0] % 8
-                    long = ("%s %s" % (names[ch][:-2], LONG_NAMES[EQ_PARAMS[self.touched[0]][1]]))[:14]
+                    long = EXTRA_LONG.get(names[ch]) or "%s %s" % (names[ch][:-2], LONG_NAMES[EQ_PARAMS[self.touched[0]][1]])
+                    long = long[:14]
                     if ch == 7:
                         # Like Logic: on the last cell the long name ends the line and the
                         # value starts in the cell before ("     18" "400 Hz ").
@@ -499,7 +531,7 @@ def _draw_plugins(self):
         if self.mode == "p1":
             g = unit * 8
             names = TRACKS[g:g + 8]
-            line1 = "".join(n[:7].ljust(7) for n in names)
+            line1 = "".join(n[:6].ljust(7) for n in names)
             line2 = "".join((FIRST_INSERT[g + ch] if (g + ch) in FIRST_INSERT else
                              "--" if g + ch < len(TRACKS) else "-")[:7].ljust(7) for ch in range(8))
         elif self.mode == "pl":
@@ -572,6 +604,7 @@ def comp_turn(p, d):
     return round(v, 2)
 
 BRIDGE = []        # the running bridge, once it exists
+LAG = [0.0]        # seconds before Logic sees what the page sends (--lag)
 FADER_TOUCH = 0x68 # 0x68-0x6F strips, 0x70 master
 TOUCHED = {}       # unit -> touched channel (8 = master)
 
@@ -788,7 +821,7 @@ def restore_names(bridge, unit):
     if SEND_VIEW.get("one"):
         return
     names = TRACKS[unit * 8:unit * 8 + 8]
-    lcd(bridge, unit, 0, "".join(n[:7].ljust(7) for n in names).ljust(56))
+    lcd(bridge, unit, 0, "".join(n[:6].ljust(7) for n in names).ljust(56))
 
 
 def send_knob(bridge, unit, ch, steps):
@@ -810,7 +843,7 @@ def send_knob(bridge, unit, ch, steps):
     else:
         return
     names = TRACKS[unit * 8:unit * 8 + 8]
-    cells = [n[:7].ljust(7) for n in names] + [" " * 7] * (8 - len(names))
+    cells = [n[:6].ljust(7) for n in names] + [" " * 7] * (8 - len(names))
     label = ("Send %d  %s" % (slot, sends[slot][0] if slot in sends else "--")).ljust(21)[:21]
     line1 = "".join(cells)
     line1 = (line1[:ch * 7] + label + line1[ch * 7 + 21:])[:56]
@@ -871,7 +904,7 @@ def touch_from_page(bridge, unit, msg):
         ch = msg[0] & 0x0F
         cell = min(ch, 7)
         names = TRACKS[unit * 8:unit * 8 + 8]
-        cells1 = [n[:7].ljust(7) for n in names] + [" " * 7] * (8 - len(names))
+        cells1 = [n[:6].ljust(7) for n in names] + [" " * 7] * (8 - len(names))
         cells2 = [PAN_VALUE for _ in names] + [" " * 7] * (8 - len(names))
         cells1[cell] = "Volume "
         cells2[cell] = " " * 7
@@ -891,7 +924,7 @@ def unit_display(bridge, unit):
     if unit in TOUCHED:
         return
     names = TRACKS[unit * 8:unit * 8 + 8]
-    lcd(bridge, unit, 0, "".join(n[:7].ljust(7) for n in names).ljust(56))
+    lcd(bridge, unit, 0, "".join(n[:6].ljust(7) for n in names).ljust(56))
     lcd(bridge, unit, 56, "".join(PAN_VALUE for _ in names).ljust(56) if names else "   -   " * 8)
     for ch in range(8):
         g = unit * 8 + ch
@@ -914,7 +947,7 @@ def note(bridge, unit, number, on=True):
 def setup(bridge):
     for unit in range(1 + EXTENDERS):
         names = TRACKS[unit * 8:unit * 8 + 8]
-        line1 = "".join(n[:7].ljust(7) for n in names).ljust(56)
+        line1 = "".join(n[:6].ljust(7) for n in names).ljust(56)
         if TRACKS:
             line2 = "".join(PAN_VALUE for _ in names).ljust(56)
         else:
@@ -976,6 +1009,8 @@ async def main():
                         help="ask devices for a pairing code (paired devices are forgotten on exit)")
     parser.add_argument("--multiple-tempos", action="store_true",
                         help="a project with tempo changes, whose tempo can't be set")
+    parser.add_argument("--lag", type=float, default=0.0, metavar="SECONDS",
+                        help="delay what the page sends, like a slow network")
     parser.add_argument("--theme", default="grey", help="the pages' colors: grey or dark")
     parser.add_argument("--eq", action="store_true",
                         help="start in the simulated Channel EQ of the selected track")
@@ -984,6 +1019,7 @@ async def main():
     parser.add_argument("--reverb", type=float, metavar="SECONDS",
                         help="add a plug-in that takes this long to open")
     args = parser.parse_args()
+    LAG[0] = max(0.0, args.lag)
     if args.reverb is not None:
         INSERTS[2], INSERTS_ON[2], SLOW["delay"] = "SpacD", True, args.reverb
     if args.no_tracks:
