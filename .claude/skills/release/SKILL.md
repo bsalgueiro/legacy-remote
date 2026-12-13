@@ -6,14 +6,17 @@ description: Build and publish a new Legacy Remote version (version bump, docs, 
 # Release a new version
 
 Releases are about weekly, with everything collected. Only start when the user asks to
-release, and confirm which branches go in. The download URL never changes:
+release. The download URL never changes:
 https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip
 
 ## Steps
 
-1. **What's in it.** `git log --oneline $(git describe --tags --abbrev=0)..` on each branch to
-   include. Merge feature branches and `fixes-and-improvements` into `main` (as the user asked),
-   never `next` itself: it may hold features that aren't going out yet.
+1. **What's in it.** A release is `next`. `git fetch origin`, then
+   `git log --oneline --no-merges main..origin/next`, and check with the user that everything in
+   it should go out; anything that shouldn't is reverted on its own branch, merged into `next`
+   first. Make sure the beta isn't in it: `git merge-base --is-ancestor beta-builds origin/next`
+   must fail (no output, exit 1), and `git grep -n "LegacyRemoteBeta\|icon-beta" origin/next`
+   must find nothing. Then merge `origin/next` into `main` (as the user asked).
    Pick the version: a new feature raises the middle number (0.4.0), fixes only the last (0.4.1).
 2. **Docs.** This is when docs catch up: guide, README.md, docs/index.html, docs/protocol.md,
    web/README.md, macos/README.md. Keep the "Beta" stamp until 1.0 is on the App Store.
@@ -34,8 +37,9 @@ https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remo
    "Legacy Remote" (identifier io.github.bsalgueiro.legacy-remote, x86_64 and arm64):
    unzip it in the scratchpad and run `codesign -dv` and `lipo -archs` on the app.
 7. **Commit and tag** on `main`: commit "Version X.Y.Z: <what's new>", `git tag vX.Y.Z`,
-   push `main` and the tag, then bring `fixes-and-improvements` level with `main` and merge
-   `main` into `next`.
+   push `main` and the tag, then merge `main` into `next` and push `next`, so `next` has the
+   version bump. Delete the branches that went out (`git branch --merged main`), here and on
+   GitHub, but never `main`, `next` or `beta-builds`.
 8. **Notes.** Write them in the scratchpad, in the style of the last release
    (`gh release view --json body -q .body`): the download paragraph, then **New**, **Fixed**,
    **Updating** (quit the old version first; reload the page on each device), and the closing

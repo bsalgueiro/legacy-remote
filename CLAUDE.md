@@ -29,18 +29,23 @@ iOS 6, Android 4.4 or IE10.
   "Low Latency Mode and Tempo: Allowed", "Pause Devices".
 
 ### Branches and releases
-- Don't work or commit on `main`. Fixes, bugs and improvements go on `fixes-and-improvements`;
-  each new feature gets its own branch.
-- `main` is what's released (and the website). `next` is for testing everything together:
-  `fixes-and-improvements` and each feature branch are merged into `next` as they're ready, and
-  the demo and the app are tried from there. Don't commit work directly on `next`, and never merge
-  `next` into `main`: a release merges into `main` only the branches the user picks.
+- Every fix and every feature gets its own branch, made from `next` (or from `main` for a fix
+  that can't wait). Don't work or commit directly on `main` or `next`.
+- `main` is what's released (and the website). `next` is where new work comes together before a
+  release: each branch is merged into `next` when it's ready, and the demo and the app are tried
+  from there. A release merges `next` into `main`. Delete a branch once it's in `next` (or `main`).
+- Legacy Remote Beta Features, the testing app, is never in `next` or `main`. Everything that
+  makes it distinct (identifiers, port 8766, BETA icon and stamp, `tools/make_beta.sh`, the
+  `beta-release` skill) lives only on the `beta-builds` branch, which builds `next` with itself
+  merged in a temporary copy. Never merge `beta-builds` into `next` or `main`, and never
+  cherry-pick from it. Before merging `next` into `main`, check it doesn't contain `beta-builds`.
 - Releases are about weekly, with everything collected. Don't suggest a release after each fix.
 - Commit, push, merge to `main` and release only when the user asks; each yes covers that one
   action.
 - The website goes live on every push to `main`. Website-only changes (`docs/index.html`,
-  `docs/images/`) may go to `main` on their own when the user says "update site": use the
-  `update-site` skill. This is not a release.
+  `docs/images/`) go on their own branch from `main` and may go to `main` on their own when the
+  user says "update site" (then `main` is merged into `next`): use the `update-site` skill. This
+  is not a release.
 
 ### Docs and pictures
 - Don't update the guide, READMEs, protocol or pictures after each change; wait until the user

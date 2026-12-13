@@ -1,6 +1,6 @@
 ---
 name: update-site
-description: Put Legacy Remote website changes live. Use when the user says "update site", "push it to the website" or similar after changing docs/index.html, the guide or docs/images. Commits on fixes-and-improvements, fast-forwards main, pushes both and confirms the live page changed.
+description: Put Legacy Remote website changes live. Use when the user says "update site", "push it to the website" or similar after changing docs/index.html, the guide or docs/images. Commits on its own branch from main, fast-forwards main, pushes, merges main into next and confirms the live page changed.
 ---
 
 # Update the website
@@ -14,33 +14,33 @@ covers the changes made since the last one.
 
 ## Steps
 
+Website changes are made on their own branch from `main` (for example `website-tempo-picture`),
+in its own worktree, never on `main` or `next`.
+
 1. Check what will go out. Only website changes should be in it:
 
    ```bash
-   git branch --show-current   # should be fixes-and-improvements
-   git status -s
-   git diff --stat
+   git fetch origin
+   git status -s                                   # on the website branch, all committed
+   git diff --stat origin/main...HEAD              # only docs/index.html, docs/images, guide
+   git log --oneline origin/main..HEAD
    ```
 
-   If other code changes are uncommitted, or `fixes-and-improvements` has commits that aren't
-   on `main` yet and aren't website changes, stop and tell the user: a fast-forward would
-   publish them too (`git log --oneline main..fixes-and-improvements`).
+   If anything else is in it, stop and tell the user: it would go live and into `main` too.
+   If `origin/main` has moved on since the branch was made, `git rebase origin/main` first.
 
-2. Commit, fast-forward `main`, push both branches and come back:
+2. Commit, then move `main` forward to it and push (fast-forward only, so nothing else goes in):
 
    ```bash
-   git add <the changed docs files>
    git commit -q -m "Website: <what changed, in plain words>
 
    <co-author line>"
-   git checkout -q main && git merge -q --ff-only fixes-and-improvements \
-     && git push -q origin main fixes-and-improvements
-   git checkout -q fixes-and-improvements
-   git rev-parse main origin/main HEAD    # all three the same
+   git push -q origin HEAD:main                    # refused if it isn't a fast-forward
+   git fetch -q origin main:main 2>/dev/null || git fetch -q origin  # local main, if not checked out
    ```
 
-   Run `git checkout -q fixes-and-improvements` even if a step fails, so work never continues
-   on `main`.
+   Then merge `main` into `next` where `next` is checked out (`git worktree list`), push `next`,
+   and delete the website branch here and on GitHub.
 
 3. Wait until the live site has the change (usually under a minute). Check a phrase from the new
    text, or a picture's hash:
