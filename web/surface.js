@@ -20,6 +20,8 @@
   var SEND_INTERVAL = 30;   // ms between fader messages while dragging
   var VPOT_STEP_PX = 6;     // drag distance per V-Pot step
   var MAX_STRIP_W = 120;    // wider screens show more strips instead of wider ones
+  var SIDE_MAX_H = 420;     // strips shorter than this (a phone on its side): plug-ins beside them
+  var SIDE_STRIPS = 0.4;    // ...and the strips take about this much of the width
   var HIDE_DELAY = 1000;    // ms a strip must stay empty before it is hidden
 
   // Logic fader position (0-16383) -> dB, measured: the levels Logic showed on
@@ -1567,9 +1569,13 @@
     var SW = Math.min(W / 9, MAX_STRIP_W);
     place(ui.stripsBox, 0, topH, W, SH);
     view.stripW = SW;
-    view.viewW = W - SW;
+    // A phone on its side has little height under the strips for the plug-ins: there the
+    // strips (without the master) go on the left, the plug-ins beside them.
+    var side = pluginView.isShown() && W > H && SH < SIDE_MAX_H;
+    view.viewW = side ? Math.max(2, Math.floor(W * SIDE_STRIPS / SW)) * SW : W - SW;
     place(ui.viewport, 0, 0, view.viewW, SH);
     place(ui.masterBox, view.viewW, 0, SW, SH);
+    ui.masterBox.style.display = side ? 'none' : 'block';
 
     var d = { p: 4 };
     d.nameH = Math.round(clamp(SH * 0.045, 14, 22));
@@ -1577,7 +1583,7 @@
     d.tileFontPx = Math.min(d.fontPx, Math.max(7, Math.floor(SW / 4.3)));   // 7 characters must fit
     d.knob = Math.round(Math.min(SW * 0.5, SH * 0.11, 56));
     // The selected track's plug-ins or sends take the place of the faders.
-    d.panel = pluginView.isShown() || sendView.isShown();
+    d.panel = !side && (pluginView.isShown() || sendView.isShown());
     d.firstBtn = sendView.isShown() ? 2 : 0;
     // The track name, at the bottom: tall enough to swipe across, less so on short screens
     d.tileH = Math.round(clamp(SH * 0.08, 18, 56));
@@ -1610,6 +1616,10 @@
     d.capW = Math.round(Math.min(SW * 0.42, d.capH * 0.72, 42));
     d.meterW = Math.round(clamp(SW * 0.1, 5, 12));
     d.stripBottom = SH;
+    pluginView.root.className = 'plugins' + (side ? ' side' : '');
+    if (side) {
+      pluginView.layout(view.viewW, 0, W - view.viewW, SH);
+    }
     if (d.panel) {
       // Under the strips' names and buttons (SEL picks the track).
       var panelTop = d.knobTop + btnRows * d.btnH + (btnRows - 1) * d.p + 8 + d.tileH;
@@ -1635,7 +1645,17 @@
     place(ui.scrollbar, 0, 0, view.viewW, 4);
     var hintW = Math.min(view.viewW - 24, 360);
     place(ui.emptyHint, (view.viewW - hintW) / 2, d.faderTop + 20, hintW);
-    setOffset(Math.round(view.offset / SW) * SW);
+    var offset = Math.round(view.offset / SW) * SW;
+    if (side && !view.side) {
+      // Beside the plug-ins only a few strips show: the selected one among them.
+      for (i = 0; i < ui.strips.length; i++) {
+        if (state.leds[ledKey('select', i)] && (i * SW < -offset || (i + 1) * SW > view.viewW - offset)) {
+          offset = -i * SW;
+        }
+      }
+    }
+    view.side = side;
+    setOffset(offset);
     tempo.layout();
     renderAll();
   }
@@ -1737,7 +1757,7 @@
       trackName: selectedTrackName,
       meter: selectedMeter,
       shown: showPanels
-    }, ui.viewport);
+    }, ui.stripsBox);     // over the strips, or beside them (see layout)
     ui.eq = window.LR.createEqView({
       parent: pluginView.root, send: send, bindPointer: bindPointer,
       el: el, place: place, setText: setText, tap: tap

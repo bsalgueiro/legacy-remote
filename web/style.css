@@ -297,6 +297,7 @@ html.dark, .dark body { background: #262626; }
 .panel-view .master .zone,
 .panel-view .master .cap { display: block; }
 .plugins { position: absolute; background: #2d2d2d; border-top: 1px solid #1c1c1c; }
+.plugins.side { border-top: 0; border-left: 1px solid #1c1c1c; }
 .plugins-head, .plugins-body { position: absolute; }
 .plugins-back { font-size: 15px; }
 .plugins-back { padding-left: 18px; }
