@@ -32,16 +32,20 @@
   var AMBER = '#f0a030';
 
   // The settings the view knows, in the order their knobs come. re: Logic's
-  // short name (6 characters on a Mackie display), or the start of it.
+  // name for it. As seen with Logic 11 and the Compressor: with one Mackie unit
+  // Logic shows 8 settings with short names and units ("CirTyp" "VintgT",
+  // "Thrs" "-14.0", "Attack" "5.5 ms", "Rel" "150.0", "MakeUp" "8.5 dB");
+  // with extenders, 4 settings a unit, 14 characters each, with long names and
+  // no units ("Circuit Type" "Vintage FET", "Threshold" "-14.0", "Attack" "5.5",
+  // "Make Up" "8.5", "Mix" "100.0"). The side chain filter's "Gain" is not Make Up.
   var ROLES = [
     { id: 'thr', label: 'Threshold', re: /^thr/i, min: -60, max: 0 },
     { id: 'ratio', label: 'Ratio', re: /^rat/i, min: 1, max: 30, log: true },
     { id: 'att', label: 'Attack', re: /^att/i, min: 0.1, max: 200, log: true, time: true },
     { id: 'rel', label: 'Release', re: /^rel/i, min: 5, max: 5000, log: true, time: true },
-    { id: 'make', label: 'Make Up', re: /^(make?|mkup|makeup|mak\b|gain$)/i, min: -20, max: 40 },
+    { id: 'make', label: 'Make Up', re: /^make ?up/i, min: -30, max: 30 },
     { id: 'knee', label: 'Knee', re: /^knee/i, min: 0, max: 1 },
-    { id: 'mix', label: 'Mix', re: /^mix/i, min: 0, max: 100 },
-    { id: 'out', label: 'Output', re: /^(out|outlvl|output)/i, min: -30, max: 30 }
+    { id: 'mix', label: 'Mix', re: /^mix/i, min: 0, max: 100 }
   ];
 
   // Mackie meter levels (0-12) in dB, roughly as Logic sends them.
@@ -51,8 +55,26 @@
     return v < lo ? lo : (v > hi ? hi : v);
   }
 
+  // Logic's Compressor, by the name Logic gives it: "Comprs" in the list of
+  // inserts, "Compressor" over its settings.
   function isCompressor(name) {
-    return /^comp(r|re|res|ress|resso|ressor)?$/i.test(name || '');
+    return /^comp(r|rs|re|res|ress|resso|ressor)?$/i.test(name || '');
+  }
+
+  // Opened on the Mac, the page doesn't know the plug-in's name: its settings
+  // tell. Only the Compressor has a Circuit Type (the Expander has a threshold
+  // and ratio too, but another curve).
+  function looksLikeCompressor(items) {
+    var found = match(items || []), k;
+    if (!found.thr || !found.ratio) {
+      return false;
+    }
+    for (k = 0; k < found.others.length; k++) {
+      if (/^cir/i.test(found.others[k].label)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // "-20.0 dB", "-8,1 dB", "4.0:1", "15.0ms", "1.20 s", "100%", "0.5", "Inf:1"
@@ -137,7 +159,6 @@
     switch (role.id) {
       case 'thr':
       case 'make':
-      case 'out':
         return m[0] + ' dB';
       case 'ratio':
         return m[0] + ':1';
@@ -174,6 +195,7 @@
       found: { others: [] },
       sig: '',
       w: 0, h: 0,             // the canvas
+      outMax: 0,              // the top of the output scale (dB)
       plotW: 0,               // the curve's part of it (the meter is on the right)
       knobW: 0, knobH: 0, cols: 1, rows: 1,
       mini: false,            // knobs as label, value and bar (short screens)
@@ -208,7 +230,7 @@
         thr: value('thr', -20),
         ratio: value('ratio', 1),
         width: kneeWidth(value('knee', 0)),
-        make: value('make', 0) + value('out', 0),
+        make: value('make', 0),
         known: !!(view.found.thr && view.found.ratio)
       };
     }
@@ -471,8 +493,9 @@
       return (db - IN_MIN) / (IN_MAX - IN_MIN) * view.plotW;
     }
 
+    // Output: from IN_MIN up to 0 dB, or higher when Make Up lifts the curve over it.
     function yOf(db) {
-      return view.h - (db - IN_MIN) / (IN_MAX - IN_MIN) * view.h;
+      return view.h - (db - IN_MIN) / (view.outMax - IN_MIN) * view.h;
     }
 
     function drawGraph() {
@@ -483,6 +506,7 @@
       var dark = document.documentElement.className === 'dark';
       var back = dark ? '#101010' : '#1c1c1c', line = dark ? '#262626' : '#303030';
       var s = settings();
+      view.outMax = s.known ? clamp(Math.ceil((curve(IN_MAX, s.thr, s.ratio, s.width) + s.make) / 6) * 6, 0, 30) : 0;
       c.setTransform(view.ratio, 0, 0, view.ratio, 0, 0);
       c.fillStyle = back;
       c.fillRect(0, 0, view.w, view.h);
@@ -492,31 +516,36 @@
       c.font = '10px "Helvetica Neue", Helvetica, Arial, sans-serif';
       c.fillStyle = '#8c8c8c';
       var labelX = W / 6 < 26 ? 20 : 10, labelY = H / 6 < 18 ? 20 : 10;
+      c.textAlign = 'left';
       for (db = -50; db < 0; db += 10) {
         x = Math.round(xOf(db)) + 0.5;
-        y = Math.round(yOf(db)) + 0.5;
         c.strokeStyle = line;
         c.beginPath();
         c.moveTo(x, 0);
         c.lineTo(x, H);
-        c.moveTo(0, y);
-        c.lineTo(W, y);
         c.stroke();
-        c.textAlign = 'left';
         if (db % labelX === 0) {
           c.textBaseline = 'bottom';
           c.fillText(String(db), x + 2, H - 2);
         }
+      }
+      for (db = -50; db < view.outMax; db += 10) {
+        y = Math.round(yOf(db)) + 0.5;
+        c.strokeStyle = db === 0 ? '#505050' : line;
+        c.beginPath();
+        c.moveTo(0, y);
+        c.lineTo(W, y);
+        c.stroke();
         if (db % labelY === 0) {
           c.textBaseline = 'top';
-          c.fillText(String(db), 3, y + 2);
+          c.fillText(db > 0 ? '+' + db : String(db), 3, y + 2);
         }
       }
       // 1:1, faintly
       c.strokeStyle = '#4a4a4a';
       c.beginPath();
       c.moveTo(0, H);
-      c.lineTo(W, 0);
+      c.lineTo(W, yOf(IN_MAX));
       c.stroke();
 
       if (s.known) {
@@ -750,6 +779,7 @@
   var api = {
     createCompView: createCompView,
     isCompressor: isCompressor,
+    looksLikeCompressor: looksLikeCompressor,
     parseValue: parseValue,
     match: match,
     curve: curve,

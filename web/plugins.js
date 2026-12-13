@@ -451,7 +451,8 @@
       setVisible(back, !list && waiting !== 'list');
       var pages = Math.max(1, Math.ceil(items.length / perPage));
       page = Math.min(page, pages - 1);
-      var isComp = !!comp && !graph && kind === 'settings' && !waiting && window.LR.comp.isCompressor(plugin);
+      var isComp = !!comp && !graph && kind === 'settings' && !waiting && (plugin ?
+        window.LR.comp.isCompressor(plugin) : window.LR.comp.looksLikeCompressor(items));
       var curve = isComp && !tilesWanted && items.length > 0;
       if (comp) {
         comp.show(curve ? items : null);

@@ -225,21 +225,42 @@ def eq_text(kind, v):
 
 
 # Plug-ins: each track's first insert ("P1"), and the selected track's (Lead Vx) eight.
-FIRST_INSERT = {0: "Cha EQ", 1: "Comp", 3: "Cha EQ", 6: "Cha EQ"}
-INSERTS = ["Cha EQ", "Comp", "", "", "", "", "", ""]
+FIRST_INSERT = {0: "Cha EQ", 1: "Comprs", 3: "Cha EQ", 6: "Cha EQ"}
+INSERTS = ["Cha EQ", "Comprs", "", "", "", "", "", ""]
 INSERTS_ON = [True, True, False, False, False, False, False, False]   # Logic shows "*" before one that is off
-# The Compressor's settings: [short name, value, format, step, lowest, highest, long name].
-# A step below 1 is added per V-Pot step; "x1.06" multiplies (ratio and times, as Logic
-# turns them faster at the top). The short names are guesses: see comp.js ROLES.
-COMP_PARAMS = [["Thresh", -20.0, "%.1f dB", 0.5, -60, 0, "Threshold"],
-               ["Ratio", 4.0, "%.1f:1", "x1.06", 1, 30, "Ratio"],
-               ["Attack", 15.0, "%.1fms", "x1.08", 0.1, 200, "Attack"],
-               ["Releas", 50.0, "%.0fms", "x1.08", 5, 5000, "Release"],
-               ["Knee", 0.5, "%.1f", 0.1, 0, 1, "Knee"],
-               ["MakeUp", 0.0, "%.1f dB", 0.5, -20, 40, "Make Up"],
-               ["Mix", 100.0, "%.0f%%", 1, 0, 100, "Mix"],
-               ["Lookah", 0.0, "%.1fms", 0.5, 0, 20, "Lookahead"],
-               ["OutLvl", 0.0, "%.1f dB", 0.5, -30, 30, "Output Level"]]
+# A plug-in's settings: [short name, value, format, step, lowest, highest, long name, wide format].
+# A number step is added per V-Pot step; "x1.06" multiplies (as Logic turns frequencies,
+# ratios and times). A format that is a tuple names the choices, the value is the index.
+# The Compressor as seen with Logic 11 on a Mackie unit and 7 extenders: 20 settings, 4 a
+# unit, each with a long name and a value without units over two knobs ("wide"). With one
+# unit, or on every unit when opened with Name/Value on (Logic's quirk), it shows the first
+# 8 with short names and units ("Thrs" "-14.0", "Attack" "5.5 ms", "MakeUp" "8.5 dB").
+# Seen: Circuit Type to State, and their first 8 short names; the rest are guesses.
+COMPRESSOR = [
+    ["CirTyp", 5, ("Platin", "StdVCA", "StdFET", "ClsVCA", "VntVCA", "VintgT", "VntOpt"), 1, 0, 6,
+     "Circuit Type", ("Platinum Digital", "Studio VCA", "Studio FET", "Classic VCA", "Vintage VCA",
+                      "Vintage FET", "Vintage Opto")],
+    ["Thrs", -14.0, "%.1f", 0.5, -60, 0, "Threshold", "%.1f"],
+    ["Ratio", 2.2, "%.1f:1", "x1.06", 1, 30, "Ratio", "%.1f:1"],
+    ["Attack", 5.5, "%.1f ms", "x1.08", 0.1, 200, "Attack", "%.1f"],
+    ["Rel", 150.0, "%.1f", "x1.08", 5, 5000, "Release", "%.1f"],
+    ["AutRel", 0, ("Off", "On"), 1, 0, 1, "Auto Release", ("Off", "On")],
+    ["MakeUp", 8.5, "%.1f dB", 0.5, -30, 30, "Make Up", "%.1f"],
+    ["AutGai", 0, ("Off", "0 dB", "-12 dB"), 1, 0, 2, "Auto Gain", ("Off", "0 dB", "-12 dB")],
+    ["Knee", 0.5, "%.1f", 0.1, 0, 1, "Knee", "%.1f"],
+    ["PkRMS", 0, ("Peak", "RMS"), 1, 0, 1, "Peak/RMS", ("Peak", "RMS")],
+    ["LimOn", 1, ("Off", "On"), 1, 0, 1, "Limiter On", ("Off", "On")],
+    ["LimThr", -0.4, "%.1f", 0.1, -30, 0, "Limiter Thrs", "%.1f"],
+    ["Distor", 1, ("Off", "Soft", "Hard", "Clip"), 1, 0, 3, "Distortion", ("Off", "Soft", "Hard", "Clip")],
+    ["Mix", 100.0, "%.0f%%", 1, 0, 100, "Mix", "%.1f"],
+    ["SCDet", 0, ("Max", "Sum", "Left", "Right"), 1, 0, 3, "SidChinDetcto", ("Max", "Sum", "Left", "Right")],
+    ["State", 0, ("Off", "On"), 1, 0, 1, "State", ("Off", "On")],
+    ["Mode", 0, ("LP", "BP", "HP", "ParEQ", "HShelf"), 1, 0, 4, "Mode", ("LP", "BP", "HP", "ParEQ", "HShelf")],
+    ["Freq", 7040.0, "%.0f", "x1.06", 20, 20000, "Frequency", "%.1f"],
+    ["Q", 1.0, "%.2f", 0.05, 0.1, 100, "Q", "%.2f"],
+    ["Gain", 0.0, "%.1f dB", 0.5, -20, 20, "Gain", "%.1f"],
+]
+COMP_PARAMS = [list(p) for p in COMPRESSOR]   # the open plug-in's settings
 
 
 # --reverb adds a plug-in that is slow to open and has "--" as the value of some settings.
@@ -248,6 +269,7 @@ REVERB_PARAMS = [["Dry", 0.0, "%.1f dB", 0.5], ["Wet", -6.0, "%.1f dB", 0.5],
                  ["Size", 1.0, "%.1f", 0.1], ["LoShel", 0.0, "--", 0], ["HiShel", 0.0, "--", 0],
                  ["FltOff", 0.0, "--", 0], ["Density", 50.0, "%.0f%%", 1]]
 COMP_ONLY = list(COMP_PARAMS)
+WIDE = 4   # settings a unit in the wide layout
 SLOW = {"delay": 0.1}
 
 
@@ -296,9 +318,9 @@ class ChannelEq(object):
                     return
             elif self.mode == "pl" and unit == 0 and 0x20 <= note <= 0x27:
                 plugin = INSERTS[note - 0x20]   # a knob pressed: open that slot's plug-in
-                if plugin in ("Comp", "SpacD"):
-                    COMP_PARAMS[:] = COMP_ONLY if plugin == "Comp" else REVERB_PARAMS
-                    SLOW["name"] = "Compressor" if plugin == "Comp" else "Space Designer"
+                if plugin in ("Comprs", "SpacD"):
+                    COMP_PARAMS[:] = COMP_ONLY if plugin == "Comprs" else REVERB_PARAMS
+                    SLOW["name"] = "Compressor" if plugin == "Comprs" else "Space Designer"
                     self.mode = "comp"
                     self.slot = note - 0x1F
                     self.garbled = self.name_value
@@ -312,8 +334,11 @@ class ChannelEq(object):
                 else:
                     return
             elif self.mode == "comp" and 0x20 <= note <= 0x27:
-                i = unit * 8 + note - 0x20      # a setting's knob pressed: here, 0 or back to 1
-                if i < len(COMP_PARAMS):
+                i = self.comp_index(unit, note - 0x20)   # a setting's knob pressed
+                if i < len(COMP_PARAMS) and isinstance(COMP_PARAMS[i][2], tuple):
+                    p = COMP_PARAMS[i]                   # a choice: the next one
+                    p[1] = (p[1] + 1) % len(p[2])
+                elif i < len(COMP_PARAMS):               # here, 0 or back to 1
                     COMP_PARAMS[i][1] = 0.0 if COMP_PARAMS[i][1] else 1.0
             elif note == 0x34:    # Name/Value
                 self.name_value = not self.name_value
@@ -329,10 +354,20 @@ class ChannelEq(object):
             i = unit * 8 + msg[1] - 0x10
             if self.mode == "eq":
                 self.turn(i, d)
-            elif i < len(COMP_PARAMS):
+                return
+            i = self.comp_index(unit, msg[1] - 0x10)
+            if i < len(COMP_PARAMS):
                 COMP_PARAMS[i][1] = comp_turn(COMP_PARAMS[i], d)
                 self.touched = (i, self.bridge.loop.time() + 1.0)
                 self.draw()
+
+    def comp_wide(self):
+        """The Compressor with extenders: 4 settings a unit, long names (see COMPRESSOR)."""
+        return SLOW.get("name", "Compressor") == "Compressor" and EXTENDERS > 0 and not self.garbled
+
+    def comp_index(self, unit, ch):
+        """The setting under a knob of the open plug-in."""
+        return unit * WIDE + ch // 2 if self.comp_wide() else unit * 8 + ch
 
     def flash_mutes(self):
         """As recorded: the MUTE lights show the bypassed inserts ("PM"), then all
@@ -477,11 +512,21 @@ def _draw_plugins(self):
             # the first unit's values on every unit; after a turn the value from before
             # comes back with the short name, until the next full redraw.
             live = self.touched[0] if self.touched else None
+            if self.name_value and self.comp_wide():
+                params = COMP_PARAMS[unit * WIDE:unit * WIDE + WIDE]
+                line1 = "".join(p[6][:14].ljust(14) for p in params).ljust(56)
+                line2 = "".join(comp_text(p, p[1] if live == COMP_PARAMS.index(p) else
+                                          self.comp_drawn[COMP_PARAMS.index(p)], True)[:14].ljust(14)
+                                for p in params)
+                line1 = (line1[:len(params) * 14] + "-".ljust(14) * (WIDE - len(params)))
+                lcd(self.bridge, unit, 0, line1.ljust(56)[:56])
+                lcd(self.bridge, unit, 56, line2.ljust(56)[:56])
+                continue
             first = unit * 8
             params = COMP_PARAMS[first:first + 8]
             names = [p[0] for p in params] + ["-"] * (8 - len(params))
             shown = COMP_PARAMS[:8] if self.garbled else params
-            values = [p[2] if "%" not in p[2] else p[2] % (p[1] if live == COMP_PARAMS.index(p) else self.comp_drawn[COMP_PARAMS.index(p)])
+            values = [comp_text(p, p[1] if live == COMP_PARAMS.index(p) else self.comp_drawn[COMP_PARAMS.index(p)])
                       for p in shown] + ["-"] * (8 - len(shown))
             if self.name_value:
                 line1 = "".join(n.ljust(7) for n in names)
@@ -505,9 +550,19 @@ def _draw_plugins(self):
 ChannelEq.draw_plugins = _draw_plugins
 
 
+def comp_text(p, v, wide=False):
+    """A plug-in setting's value as Logic shows it (see COMPRESSOR)."""
+    fmt = p[7] if wide and len(p) > 7 else p[2]
+    if isinstance(fmt, tuple):
+        return fmt[int(v)]
+    return fmt % v if "%" in fmt else fmt
+
+
 def comp_turn(p, d):
     """A plug-in setting after d V-Pot steps, kept between its ends."""
     v, step = p[1], p[3]
+    if isinstance(p[2], tuple):
+        return min(len(p[2]) - 1, max(0, int(v) + (1 if d > 0 else -1)))
     if isinstance(step, str):
         v = v * float(step[1:]) ** d
     else:

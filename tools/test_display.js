@@ -296,28 +296,61 @@ test("an alert isn't track names", function () {
   assert.ok(!display.isAlert([NAMES1, zeros]));
 });
 
-// The Compressor view (comp.js): Logic's settings as the demo draws them, 7 characters a cell.
-var COMP1 = 'Thresh Ratio  Attack Releas Knee   MakeUp Mix    Lookah ';
-var COMP2 = '-20.0 d4.0:1  15.0ms 50ms   0.5    0.0 dB 100%   0.0ms  ';
+// The Compressor view (comp.js), with frames recorded from Logic 11. With extenders: 4
+// settings a unit, long names, values without units. With one unit (or on every unit
+// after opening it with Name/Value on): the first 8, short names, some units.
+var COMP_WIDE = [
+  ['Circuit Type  Threshold     Ratio         Attack        ',
+   'Vintage FET   -14.0         2.2:1         5.5           '],
+  ['Release       Auto Release  Make Up       Auto Gain     ',
+   '150.0         Off           8.5           Off           '],
+  ['Knee          Peak/RMS      Limiter On    Limiter Thrs  ',
+   '0.5           Peak          On            -0.4          '],
+  ['Distortion    Mix           SidChinDetcto State         ',
+   'Soft          100.0         Max           Off           '],
+  ['Mode          Frequency     Q             Gain          ',
+   'LP            7040.0        1.00          0.0           '],
+  ['-             -             -             -             ',
+   '                                                        ']
+];
+var COMP_SHORT = ['CirTyp Thrs   Ratio  Attack Rel    AutRel MakeUp AutGai ',
+                  'VintgT -14.0  2.2:1  5.5 ms 150.0  Off    8.5 dB Off    '];
 
 test('the Compressor is found by its name, in the list or the header', function () {
-  assert.ok(comp.isCompressor('Comp'));
+  assert.ok(comp.isCompressor('Comprs'));
   assert.ok(comp.isCompressor('Compressor'));
-  assert.ok(!comp.isCompressor('Cha EQ'));
+  assert.ok(!comp.isCompressor('Ch EQ'));
   assert.ok(!comp.isCompressor('Compander'));
 });
 
-test('the Compressor\u2019s settings are matched by their short names', function () {
-  var items = display.readPlugin([[COMP1, COMP2]], 'P2', '', false).items;
+test('the Compressor\u2019s settings are matched by their long names', function () {
+  var items = display.readPlugin(COMP_WIDE, 'P2', '', false).items;
   var found = comp.match(items);
-  assert.strictEqual(found.thr.value, '-20.0 d');
-  assert.strictEqual(found.ratio.value, '4.0:1');
-  assert.strictEqual(found.att.label, 'Attack');
-  assert.strictEqual(found.rel.label, 'Releas');
+  assert.strictEqual(found.thr.value, '-14.0');
+  assert.strictEqual(found.thr.ch, 2);
+  assert.strictEqual(found.ratio.value, '2.2:1');
+  assert.strictEqual(found.att.value, '5.5');
+  assert.strictEqual(found.rel.value, '150.0');
+  assert.strictEqual(found.make.label, 'Make Up');
+  assert.strictEqual(found.make.u, 1);
   assert.strictEqual(found.knee.value, '0.5');
-  assert.strictEqual(found.make.label, 'MakeUp');
-  assert.strictEqual(found.mix.value, '100%');
-  assert.deepStrictEqual(found.others.map(function (it) { return it.label; }), ['Lookah']);
+  assert.strictEqual(found.mix.value, '100.0');
+  // Not Make Up: the side chain filter's gain. Not the threshold: the limiter's.
+  assert.ok(found.others.some(function (it) { return it.label === 'Gain'; }));
+  assert.ok(found.others.some(function (it) { return it.label === 'Limiter Thrs'; }));
+  assert.ok(comp.looksLikeCompressor(items));
+});
+
+test('the Compressor\u2019s settings are matched by their short names', function () {
+  var items = display.readPlugin([COMP_SHORT], 'P2', '', false).items;
+  var found = comp.match(items);
+  assert.strictEqual(found.thr.label, 'Thrs');
+  assert.strictEqual(found.rel.label, 'Rel');
+  assert.strictEqual(found.make.value, '8.5 dB');
+  assert.ok(comp.looksLikeCompressor(items));
+  // The Channel EQ's settings are not a Compressor's.
+  assert.ok(!comp.looksLikeCompressor(display.readPlugin([['LoCutF LoShF  Peak1F ', '20.0Hz 75.0Hz 100Hz  ']],
+                                                         'P1', '', false).items));
 });
 
 test('Compressor values are read and tidied', function () {
@@ -331,6 +364,9 @@ test('Compressor values are read and tidied', function () {
   assert.strictEqual(comp.parseValue(R.att, '15.0ms'), 15);
   assert.strictEqual(comp.parseValue(R.mix, '--'), null);
   assert.strictEqual(comp.tidy(R.thr, '-20.0 d'), '-20.0 dB');
+  assert.strictEqual(comp.tidy(R.thr, '-14.0'), '-14.0 dB');
+  assert.strictEqual(comp.tidy(R.rel, '150.0'), '150.0 ms');
+  assert.strictEqual(comp.tidy(R.mix, '100.0'), '100.0%');
   assert.strictEqual(comp.tidy(R.att, '120.0 m'), '120.0 ms');
   assert.strictEqual(comp.tidy(R.rel, '1.20 s'), '1.20 s');
   assert.strictEqual(comp.tidy(R.ratio, 'Inf:1'), '\u221e:1');
