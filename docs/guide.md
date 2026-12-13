@@ -92,7 +92,8 @@ menu bar. To stop it, choose **Quit Legacy Remote** there or press **Cmd+Q**.
   ([why it asks](#low-latency-mode-and-the-tempo-need-your-permission)). Everything else works without
   it. **Allow…** gives the permission, and **Remove in Settings…** opens the place to take it back.
 - **The version** is at the bottom. Once a day the app asks GitHub whether there's a newer one and, if
-  so, shows a link to the download page beside it. It never installs anything by itself. Turn this off
+  so, shows a link beside it: **Download** gets the new app, and **What's New** shows what changed. It
+  never installs anything by itself. Turn this off
   with **Legacy Remote → Check Automatically**, or look right away with **Help → Check for Updates…**.
 - **Edit → Appearance** switches the app's own window between light, dark and the same as your Mac.
 - **Window → Log** shows what the app is doing, useful if something goes wrong.
@@ -124,7 +125,7 @@ Remote** folder. macOS blocks it
 the first time in the same way. A Terminal window shows the same addresses and pairing code:
 
 ```
-Legacy Remote 0.5.0
+Legacy Remote 0.5.1
 MIDI ports: Legacy Remote, Legacy Remote XT 1, … Legacy Remote XT 7 (64 strips)
 
 Open one of these addresses on your iPad, tablet or PC:
