@@ -46,9 +46,11 @@ Contents:
 
 ## 1. Get Legacy Remote
 
-On the Mac, **[download Legacy Remote](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip)** (a ZIP of about 1.5 MB).
-Double-click it to unzip, open the **Legacy Remote** folder and drag the **Legacy Remote** app to
-your **Applications** folder.
+On the Mac, **[download Legacy Remote](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip)** (a ZIP with just the app).
+Double-click it to unzip, and drag the **Legacy Remote** app to your **Applications** folder.
+
+There's also a **[full download](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote-Full.zip)**, with the app, the version that runs in Terminal
+([without the app](#without-the-app)), this guide and the license.
 
 Older versions are on the [releases page](https://github.com/bsalgueiro/legacy-remote/releases).
 If you use git, you can also clone the project instead:
@@ -116,8 +118,9 @@ After that it opens with a normal double-click.
 
 ### Without the app
 
-The download also has the version that runs in Terminal, for a macOS older than 11 or if you prefer
-it. Double-click **`Start Legacy Remote.command`** in the **Legacy Remote** folder. macOS blocks it
+The [full download](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote-Full.zip) also has the version that runs in Terminal, for a macOS older than
+11 or if you prefer it. Unzip it and double-click **`Start Legacy Remote.command`** in the **Legacy
+Remote** folder. macOS blocks it
 the first time in the same way. A Terminal window shows the same addresses and pairing code:
 
 ```

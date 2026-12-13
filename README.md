@@ -14,7 +14,7 @@ Apple's Logic Remote needs a current version of iPadOS, so older iPads (like the
 
 ## ⬇ Download
 
-**[Download Legacy Remote for Mac](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip)** (ZIP, about 1.5 MB) · [all releases](https://github.com/bsalgueiro/legacy-remote/releases) · [setup guide](docs/guide.md)
+**[Download Legacy Remote for Mac](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip)** (just the app) · [full download](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote-Full.zip) (with the Terminal version and the guide) · [all releases](https://github.com/bsalgueiro/legacy-remote/releases) · [setup guide](docs/guide.md)
 
 Unzip it, open the **Legacy Remote** app, and scan its QR code with your device, or type the address it shows.
 
