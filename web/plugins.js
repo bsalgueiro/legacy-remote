@@ -48,6 +48,7 @@
   var SWITCH_W = 54;        // the On/Off switch at the left of a plug-in slot
   var SLOT_H = 40;          // the list of plug-ins: one under the other, as in Logic's strip
   var SLOT_W = 190;         // ...at most this wide
+  var SLOT_PAD = 24;        // ...and this far in from the panel's sides (half that at the top)
   var SLOT_SWITCH_W = 32;   // a slot's power switch, at its left
   var SLOTS = 8;            // a track's insert slots
   var STEP_WAIT = 500;      // ms for Logic to show the next slot (Up, Down)...
@@ -160,11 +161,20 @@
       }
     }
 
-    // The graph view for the open plug-in, if it has one.
+    // The graph view for the open plug-in, if it has one. The settings shown tell
+    // first: the name may be one the views don't know (a bypassed plug-in's is
+    // shorter: "*DeEs2") or still the plug-in's before, while Logic redraws.
     function graphFor(plugin, items) {
-      for (var k = 0; k < graphs.length; k++) {
-        var g = graphs[k];
-        if (plugin ? g.lib[g.isIt](plugin) : g.lib[g.looksLike](items)) {
+      var k, g;
+      for (k = 0; k < graphs.length; k++) {
+        g = graphs[k];
+        if (g.lib[g.looksLike](items)) {
+          return g.view;
+        }
+      }
+      for (k = 0; plugin && k < graphs.length; k++) {
+        g = graphs[k];
+        if (g.lib[g.isIt](plugin)) {
           return g.view;
         }
       }
@@ -871,7 +881,7 @@
               // the list: one under the other, as in Logic's channel strip
               // (on a short screen, the column goes on beside it)
               var col = Math.floor(i / slot.rows), row = i % slot.rows;
-              host.place(tile.root, GAP + col * (slot.w + GAP), GAP + row * (slot.h + GAP / 2), slot.w, slot.h);
+              host.place(tile.root, SLOT_PAD + col * (slot.w + GAP), SLOT_PAD / 2 + row * (slot.h + GAP / 2), slot.w, slot.h);
               tile.value.style.lineHeight = tile.label.style.lineHeight = (slot.h - 2) + 'px';
             } else {
               tile.value.style.lineHeight = tile.label.style.lineHeight = '';   // a tile again
@@ -1065,9 +1075,9 @@
         perPage = cols * rows;
         // the list: one column, or (a short screen) more side by side
         slot.h = size.h < 200 ? 30 : SLOT_H;
-        slot.rows = Math.max(1, Math.floor((size.h - GAP) / (slot.h + GAP / 2)));
-        var slotCols = slot.rows < 4 ? Math.max(1, Math.floor((size.w - GAP) / (200 + GAP))) : 1;
-        slot.w = Math.min(SLOT_W, Math.floor((size.w - GAP) / slotCols) - GAP);
+        slot.rows = Math.max(1, Math.floor((size.h - SLOT_PAD) / (slot.h + GAP / 2)));
+        var slotCols = slot.rows < 4 ? Math.max(1, Math.floor((size.w - 2 * SLOT_PAD + GAP) / (200 + GAP))) : 1;
+        slot.w = Math.min(SLOT_W, Math.floor((size.w - 2 * SLOT_PAD + GAP) / slotCols) - GAP);
         slotsPerPage = slot.rows * slotCols;
         if (eq) {
           eq.layout(w, h - HEAD_H, HEAD_H);   // the graph covers the tiles
