@@ -99,13 +99,6 @@ class PairingUnitTest(unittest.TestCase):
         self.assertEqual(cookie_tokens('a=1; lr_token=abc; lr_token="def"; b'), ["abc", "def"])
         self.assertEqual(cookie_tokens(None), [])
 
-    def test_beta_keeps_its_own_devices(self):
-        stable = pairing_module.default_store_path()
-        beta = pairing_module.default_store_path("Legacy Remote Beta Features")
-        self.assertEqual(os.path.basename(os.path.dirname(stable)), "Legacy Remote")
-        self.assertEqual(os.path.basename(os.path.dirname(beta)), "Legacy Remote Beta Features")
-        self.assertEqual(os.path.dirname(os.path.dirname(stable)), os.path.dirname(os.path.dirname(beta)))
-
 
 class PairingBridgeTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):

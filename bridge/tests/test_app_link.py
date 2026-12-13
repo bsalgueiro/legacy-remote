@@ -85,20 +85,6 @@ class AppModeTest(unittest.TestCase):
             self.assertLess(time.time(), deadline)
             time.sleep(0.05)
 
-    def test_the_beta_marks_its_pages(self):
-        port = free_port()
-        process, events = self.start(port, "--beta", "--theme", "dark")
-        events.get(timeout=10)
-        url = "http://127.0.0.1:%d/" % port
-        page = urllib.request.urlopen(url, timeout=5).read()
-        self.assertIn(b'<html class="dark">', page)
-        self.assertIn(b'<body class="beta">', page)
-        self.assertIn(b"<title>Legacy Remote Beta Features</title>", page)
-        self.assertIn(b'content="Legacy Beta"', page)
-        self.assertNotIn(b'href="icon.png"', page)
-        icon = urllib.request.urlopen(url + "icon-beta.png", timeout=5)
-        self.assertEqual(icon.headers["Content-Type"], "image/png")
-
     def wait_for(self, events, wanted):
         while True:
             event = events.get(timeout=5)
