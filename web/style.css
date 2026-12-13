@@ -43,7 +43,7 @@ html.dark, .dark body { background: #262626; }
 .dark .master-box { background: #262626; }
 .dark .strip.selected { background: #404040; }
 .dark .name { background: #171717; }
-.dark .value, .dark .meter { background: #171717; }
+.dark .meter { background: #171717; }
 .dark .vpot, .dark .send-knob .vpot { background: #171717; border-color: #4f4f4f; }
 .dark .track { background: #080808; border-color: #404040; }
 .dark .grip { background-color: #262626; }
@@ -244,7 +244,7 @@ html.dark, .dark body { background: #262626; }
   box-sizing: border-box;
 }
 .strip.selected { background: #6c6c6c; }
-.name, .value {
+.name {
   position: absolute;
   left: 2px;
   right: 2px;
@@ -254,7 +254,6 @@ html.dark, .dark body { background: #262626; }
   font-family: Menlo, Monaco, "Courier New", monospace;
 }
 .name { color: #fff; background: #393939; font-weight: bold; }
-.value { color: #4bd963; background: #2a2a2a; border-radius: 3px; }
 .strip.selected .name { color: #111; background: #e8e8e8; }
 
 .vpot {
@@ -282,12 +281,31 @@ html.dark, .dark body { background: #262626; }
 /* centred: the line becomes a small vertical stripe at the top of the rim */
 .vpot.center .pointer { top: -2px; height: 20%; min-height: 7px; }
 .vpot.pressed { background: #565656; }
+/* the held knob's value (the pan), above it where a finger doesn't cover it */
+.vpot .tip {
+  display: none;
+  position: absolute;
+  bottom: 100%;
+  left: -10px;
+  right: -10px;
+  z-index: 6;
+  margin-bottom: 4px;
+  padding: 3px 0;
+  background: #f0f0f0;
+  color: #1c1c1c;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 14px;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
 
 /* short screens (see d.compact in surface.js) */
-.compact .strip .grip, .compact .strip .value { display: none; }
+.compact .strip .grip { display: none; }
 /* the Plug-ins and Sends views: the strips keep their names and buttons, the panel
    below shows the selected track's plug-ins, a plug-in's settings or its sends */
-.panel-view .strip .value,
 .panel-view .strip .vpot,
 .panel-view .strip .track,
 .panel-view .strip .ruler,
@@ -442,6 +460,7 @@ html.dark, .dark body { background: #262626; }
   white-space: nowrap;
   pointer-events: none;
 }
+.vpot .tip.below { bottom: auto; top: 100%; margin: 4px 0 0; }
 .cap.unknown { opacity: 0.35; }
 
 .scale {
@@ -457,7 +476,7 @@ html.dark, .dark body { background: #262626; }
 
 /* strips without a track (see updateEmpty in surface.js) */
 .strip.empty .name { color: #a0a0a0; font-weight: normal; }
-.strip.empty .value, .strip.empty .vpot, .strip.empty .btn, .strip.empty .meter,
+.strip.empty .vpot, .strip.empty .btn, .strip.empty .meter,
 .strip.empty .track, .strip.empty .ruler, .strip.empty .cap { opacity: 0.3; }
 .empty-hint {
   position: absolute;
