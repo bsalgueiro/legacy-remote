@@ -485,7 +485,7 @@ html.dark, .dark body { background: #262626; }
 
 /* ---------- Channel EQ graph (eq.js) ---------- */
 .eq { position: absolute; z-index: 6; background: #2d2d2d; }
-.eq-head { position: absolute; border-bottom: 1px solid #1c1c1c; }
+.eq-head { position: absolute; z-index: 2; background: #2d2d2d; border-bottom: 1px solid #1c1c1c; }
 .eq-title { position: absolute; font-size: 14px; font-weight: bold; color: #f0f0f0; white-space: nowrap; }
 .eq-graph { position: absolute; border-radius: 4px; }
 .eq-info { position: absolute; }
@@ -500,6 +500,14 @@ html.dark, .dark body { background: #262626; }
 }
 .eq-hint { position: absolute; text-align: center; font-size: 14px; color: #b0b0b0; pointer-events: none; }
 .eq .btn { font-size: 12px; }
+.eq-master { position: absolute; border-radius: 4px; }
+.eq-pick { text-align: center; }
+.eq-pick-label { color: #b0b0b0; font-size: 9px; font-weight: normal; line-height: 12px; margin-top: 2px; overflow: hidden; }
+.eq-pick-value { color: #f0f0f0; font-size: 12px; line-height: 16px; overflow: hidden; }
+.eq-pick.on .eq-pick-label, .eq-pick.on .eq-pick-value { color: #111; }
+.eq-menu { position: absolute; z-index: 7; background: #2d2d2d; border: 1px solid #1a1a1a; border-radius: 6px; }
+.dark .eq-menu { background: #1e1e1e; border-color: #000; }
+.dark .eq-head { background: #1e1e1e; }
 
 /* ---------- pairing screen (pair.js) ---------- */
 .ports-warning {
