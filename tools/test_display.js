@@ -337,6 +337,26 @@ test('the Circuit Type is read whole, even where it breaks at the cells\u2019 ed
   assert.strictEqual(comp.circuitIndex('Off'), -1);
 });
 
+// Recorded from Logic 11: selecting a track shows "Select" over its long name for two
+// seconds, over the list or a blank display. Not a plug-in's settings.
+test('Logic\u2019s "Select" message is waited out, not read as settings', function () {
+  var blankLine = '-      -      -      -      -      -      -      -       ';
+  var frames = [
+    ['Select -      -      -      -      -      -      -       ', 'Dave Matthews Band - Rapunzel                           '],
+    ['-      -      Select -      -      -      -      -       ', '              Master                                    '],
+    ['Ins1Pl Select Ins3Pl Ins4Pl Ins5Pl Ins6Pl Ins7Pl Ins8Pl ', '--     Stereo Out    --     --     --     --     --     '],
+    ['Ins1Pl Select Solo          Ins5Pl Ins6Pl Ins7Pl Ins8Pl ', '--     Stereo Soloed        --     --     --     --     '],
+    ['Select Ins2Pl Ins3Pl Ins4Pl Ins5Pl Ins6Pl Ins7Pl Ins8Pl ', 'Dave Matthews Band - Rapunzel      --     --     --     ']
+  ];
+  frames.forEach(function (f) {
+    assert.strictEqual(display.readPlugin([f, [blankLine, '']], 'PL', '', true).kind, 'wait');
+  });
+  // a plug-in's settings may still have a "Select" in a longer name
+  assert.notStrictEqual(display.readPlugin(HCOMP, 'P1', lcdAcross[0][0], false).kind, 'wait');
+  // the short Circuit Type with one unit, as recorded
+  assert.strictEqual(comp.circuitIndex('PltDig'), 0);
+});
+
 test('the Compressor is found by its name, in the list or the header', function () {
   assert.ok(comp.isCompressor('Comprs'));
   assert.ok(comp.isCompressor('Compressor'));

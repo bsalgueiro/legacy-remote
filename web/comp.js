@@ -196,14 +196,14 @@
     { name: 'Vintage Opto', tiny: 'Vnt Opto', cls: 'c-vopto', hide: {}, ring: '#b8862a', face: '#e8d8aa', ink: '#4a3c1c' }
   ];
 
-  // Which circuit Logic's value names: long ("Vintage FET") or short ("Platin", "StdVCA",
-  // "ClsVCA", "VntOpt", "VintgT"); -1 if none.
+  // Which circuit Logic's value names: long ("Vintage FET") or short ("PltDig" and "VintgT"
+  // as seen with Logic 11; "StdVCA", "ClsVCA", "VntOpt" guessed); -1 if none.
   function circuitIndex(text) {
     var t = (text || '').toLowerCase().replace(/[^a-z]/g, '');
     if (!t) {
       return -1;
     }
-    if (/plat/.test(t)) {
+    if (/^pl/.test(t)) {             // "Platinum Digital", "Platin", "PltDig"
       return 0;
     }
     if (/opt/.test(t)) {

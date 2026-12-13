@@ -225,6 +225,21 @@
     return list.length === PER_UNIT ? list : null;
   }
 
+  // "Ins1Pl Select Ins3Pl ...", "-      -      Select -      ...": Logic's message on
+  // selecting a track, in the cell over it, the rest the list or "-".
+  function selectMessage(line) {
+    var seen = false, ch, c;
+    for (ch = 0; ch < PER_UNIT; ch++) {
+      c = cell(line, ch);
+      if (c === 'Select') {
+        seen = true;
+      } else if (c && c !== '-' && c !== 'Solo' && !/^Ins\d+Pl$/.test(c)) {
+        return false;
+      }
+    }
+    return seen;
+  }
+
   function blank(line) {
     return !trim((line || '').replace(/-/g, ' '));
   }
@@ -298,6 +313,11 @@
     }
     // Part of the list under a message ("Insert 1 Instantiate Ins4Pl Ins5Pl ...").
     if (/Ins\dPl Ins\dPl/.test(lcd[0][0])) {
+      return { kind: 'wait', items: [] };
+    }
+    // Logic's message on selecting a track, over the list or a blank display, for two
+    // seconds: "Select" (and "Solo") over the track's long name. Not a plug-in's settings.
+    if (selectMessage(lcd[0][0])) {
       return { kind: 'wait', items: [] };
     }
     var repeated = !header && repeatsValues(lcd);
