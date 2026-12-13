@@ -1682,13 +1682,15 @@
     var btnRows;
     function placeRows() {
       d.gripTop = d.p + 2;
-      d.knobTop = d.compact ? d.p + 2 : d.gripTop + d.gripH + 6;
+      // Room to breathe above and below the knob in the Volume view; tight where space is short
+      var gap = d.compact || d.panel ? 6 : Math.round(clamp(SH * 0.02, 8, 16));
+      d.knobTop = d.compact ? d.p + 2 : d.gripTop + d.gripH + gap;
       // Strip buttons: a 2 x 2 block, or one column on narrow strips (phones held
       // upright), where side by side they'd be too small to hit. The fader gets shorter.
       d.btnCols = (SW - 3 * d.p) / 2 < (d.compact ? 16 : 30) ? 1 : 2;
       btnRows = (STRIP_BUTTONS.length - d.firstBtn) / d.btnCols;
       d.btnH = d.btnCols === 1 ? Math.round(clamp(SH * 0.05, 28, 36)) : Math.round(clamp(SH * 0.06, 22, 40));
-      d.btnTop = d.knobTop + d.knob + 6;
+      d.btnTop = d.knobTop + d.knob + gap;
       d.faderTop = d.btnTop + btnRows * d.btnH + (btnRows - 1) * d.p + 6;
     }
     d.compact = false;
