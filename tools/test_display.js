@@ -341,7 +341,12 @@ test('the Compressor\u2019s settings are matched by their long names', function 
   assert.strictEqual(found.mix.value, '100.0');
   // Not Make Up: the side chain filter's gain. Not the threshold: the limiter's.
   assert.ok(found.others.some(function (it) { return it.label === 'Gain'; }));
-  assert.ok(found.others.some(function (it) { return it.label === 'Limiter Thrs'; }));
+  assert.strictEqual(found.limThr.value, '-0.4');
+  assert.ok(found.circuit);
+  assert.strictEqual(found.autoRel.u, 1);
+  assert.strictEqual(found.autoGain.u, 1);
+  assert.strictEqual(found.limOn.value, 'On');
+  assert.strictEqual(found.dist.value, 'Soft');
   assert.ok(comp.looksLikeCompressor(items));
 });
 

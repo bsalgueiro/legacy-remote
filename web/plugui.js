@@ -57,6 +57,21 @@
     return clamp((v - lo) / (hi - lo), 0, 1);
   }
 
+  // The Compressor's meter: gain reduction (dB) to where the needle sits, 1 at 0 dB
+  // (the right) down to 0 at 50 dB, spread as on Logic's face.
+  var VU_MARKS = [50, 30, 20, 10, 5, 0];
+  var VU_AT = [[0, 1], [5, 0.74], [10, 0.5], [20, 0.3], [30, 0.16], [50, 0]];
+  function vuFraction(gr) {
+    gr = clamp(gr || 0, 0, 50);
+    for (var i = 1; i < VU_AT.length; i++) {
+      if (gr <= VU_AT[i][0]) {
+        var a = VU_AT[i - 1], b = VU_AT[i];
+        return a[1] + (b[1] - a[1]) * (gr - a[0]) / (b[0] - a[0]);
+      }
+    }
+    return 0;
+  }
+
   function create(opts) {
     var el = opts.el, place = opts.place, setText = opts.setText;
     var ratio = window.devicePixelRatio || 1;
@@ -246,6 +261,174 @@
       return k;
     }
 
+    // ----- the Compressor's display, as in Logic: a tap switches Meter and Graph -----
+    // Meter: a needle over a light face. Graph: the curve (output for input, -40 to
+    // 0 dB) and the gain reduction over the last seconds.
+    // set(gr, curve): the gain reduction in dB (0 or more) or null; curve(input dB) ->
+    // output dB, or null.
+    var HISTORY = 60;               // gain reductions kept for the graph (one a tick)
+    function vu(parent, o) {
+      var m = { gr: null, curve: null, graph: false, history: [] };
+      m.root = el('div', 'pu-vu', parent);
+      m.cv = canvasFor(m.root, 'pu-canvas');
+      opts.bindPointer(m.root, function () {
+        return {
+          start: function () {},
+          move: function () {},
+          end: function () {
+            m.graph = !m.graph;
+            m.draw();
+          }
+        };
+      });
+      m.set = function (gr, curve) {
+        m.gr = gr;
+        m.curve = curve || null;
+        m.history.push(gr === null ? 0 : gr);
+        if (m.history.length > HISTORY) {
+          m.history.shift();
+        }
+        m.draw();
+      };
+      m.show = function (on) {
+        m.root.style.display = on ? 'block' : 'none';
+      };
+      m.layout = function (x, y, w, h) {
+        var fw = Math.min(w, Math.round(h * 3.2));
+        place(m.root, x + Math.round((w - fw) / 2), y, fw, h);
+        size(m.cv, 0, 0, fw, h);
+        m.draw();
+      };
+      // Meter | Graph, at the top of the face
+      function tabs(c, W, top) {
+        var tw = Math.min(150, W - 40), tx = Math.round((W - tw) / 2), th = 18;
+        c.fillStyle = '#9ea3a8';
+        c.fillRect(tx, top, tw, th);
+        c.fillStyle = '#3a3e43';
+        c.fillRect(m.graph ? tx + tw / 2 : tx, top, tw / 2, th);
+        c.font = '12px ' + FONT;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillStyle = m.graph ? '#2b2e31' : '#eef0f2';
+        c.fillText('Meter', tx + tw / 4, top + th / 2 + 1);
+        c.fillStyle = m.graph ? '#eef0f2' : '#2b2e31';
+        c.fillText('Graph', tx + tw * 3 / 4, top + th / 2 + 1);
+        return top + th;
+      }
+      function drawMeter(c, W, H, top) {
+        var i, a;
+        var px = W / 2, py = H - 8, R = Math.min(W * 0.42, (H - top - 8) * 0.95);
+        var A = 0.8;                         // the scale's half angle
+        c.strokeStyle = '#2b2e31';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.arc(px, py, R * 0.78, -Math.PI / 2 - A, -Math.PI / 2 + A, false);
+        c.stroke();
+        c.font = Math.max(9, Math.round(R / 7)) + 'px ' + FONT;
+        c.fillStyle = '#2b2e31';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        for (i = 0; i < VU_MARKS.length; i++) {
+          a = -Math.PI / 2 - A + 2 * A * vuFraction(VU_MARKS[i]);
+          c.beginPath();
+          c.moveTo(px + Math.cos(a) * R * 0.78, py + Math.sin(a) * R * 0.78);
+          c.lineTo(px + Math.cos(a) * R * 0.88, py + Math.sin(a) * R * 0.88);
+          c.stroke();
+          c.fillText(VU_MARKS[i] ? '-' + VU_MARKS[i] : '0', px + Math.cos(a) * R, py + Math.sin(a) * R);
+        }
+        c.font = '10px ' + FONT;
+        c.fillText(o.title || '', px, py - R * 0.35);
+        a = -Math.PI / 2 - A + 2 * A * vuFraction(m.gr === null ? 0 : m.gr);
+        c.strokeStyle = '#111';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(px, py);
+        c.lineTo(px + Math.cos(a) * R * 0.92, py + Math.sin(a) * R * 0.92);
+        c.stroke();
+      }
+      function drawGraph(c, W, H, top) {
+        var i, v, gx = 30, gy = top + 8, gh = H - gy - 22, gw = Math.min(gh, Math.round((W - 60) * 0.35));
+        if (gh < 20) {
+          return;
+        }
+        c.font = '9px ' + FONT;
+        c.fillStyle = '#4a4e53';
+        c.strokeStyle = 'rgba(60, 64, 70, 0.35)';
+        c.lineWidth = 1;
+        c.textBaseline = 'middle';
+        // the curve: -40..0 dB both ways
+        for (v = -40; v <= 0; v += 10) {
+          var gyv = Math.round(gy + gh * (-v / 40)) + 0.5, gxv = Math.round(gx + gw * (1 + v / 40)) + 0.5;
+          c.beginPath();
+          c.moveTo(gx, gyv);
+          c.lineTo(gx + gw, gyv);
+          c.moveTo(gxv, gy);
+          c.lineTo(gxv, gy + gh);
+          c.stroke();
+          c.textAlign = 'right';
+          c.fillText(String(v), gx - 3, gyv);
+          c.textAlign = 'center';
+          c.fillText(String(v), gxv, gy + gh + 9);
+        }
+        if (m.curve) {
+          c.fillStyle = 'rgba(40, 44, 50, 0.55)';
+          c.beginPath();
+          c.moveTo(gx, gy + gh);
+          for (i = 0; i <= 40; i++) {
+            var inp = -40 + i, out = clamp(m.curve(inp), -40, 0);
+            c.lineTo(gx + gw * i / 40, gy + gh * (-out / 40));
+          }
+          c.lineTo(gx + gw, gy + gh);
+          c.closePath();
+          c.fill();
+          c.strokeStyle = '#25282c';
+          c.lineWidth = 1.5;
+          c.stroke();
+        }
+        // the gain reduction over time, newest on the right, 0 at the top
+        var hx = gx + gw + 14, hw = W - hx - 30;
+        if (hw < 30) {
+          return;
+        }
+        c.strokeStyle = 'rgba(60, 64, 70, 0.35)';
+        c.lineWidth = 1;
+        c.fillStyle = '#4a4e53';
+        c.textAlign = 'left';
+        for (v = 0; v <= 40; v += 10) {
+          var hy = Math.round(gy + gh * v / 40) + 0.5;
+          c.beginPath();
+          c.moveTo(hx, hy);
+          c.lineTo(hx + hw, hy);
+          c.stroke();
+          c.fillText(v ? '-' + v : 'dB', hx + hw + 3, hy);
+        }
+        c.fillStyle = 'rgba(40, 44, 50, 0.55)';
+        var n = m.history.length, step = hw / (HISTORY - 1);
+        for (i = 0; i < n; i++) {
+          var hgt = gh * clamp(m.history[i], 0, 40) / 40;
+          c.fillRect(hx + hw - (n - 1 - i) * step - step, gy, Math.ceil(step), hgt);
+        }
+      }
+      m.draw = function () {
+        var c = begin(m.cv);
+        if (!c) {
+          return;
+        }
+        var W = m.cv.w, H = m.cv.h;
+        c.fillStyle = '#16191d';
+        c.fillRect(0, 0, W, H);
+        c.fillStyle = '#c9cdd0';
+        c.fillRect(6, 6, W - 12, H - 12);
+        var top = tabs(c, W, 10);
+        if (m.graph) {
+          drawGraph(c, W, H, top);
+        } else {
+          drawMeter(c, W, H, top);
+        }
+      };
+      return m;
+    }
+
     // ----- a small OFF/ON button under its name; a tap presses it -----
     // o: { label, onTap() }
     function toggle(parent, o) {
@@ -267,7 +450,7 @@
       t.layout = function (x, y, w, h) {
         place(t.root, x, y, w, h);
         var lh = o.label ? 15 : 0, bh = Math.min(26, Math.max(18, h - lh - 4));
-        var bw = Math.min(w, Math.max(48, o.wide ? w : 64));
+        var bw = Math.min(w, Math.max(48, o.wide ? Math.min(w, 170) : 64));
         if (lh && h < 40) {
           // short: the name, and the button beside it
           var half = Math.floor(w * 0.5);
@@ -473,7 +656,7 @@
       return m;
     }
 
-    return { knob: knob, toggle: toggle, choice: choice, slider: slider, meter: meter };
+    return { knob: knob, toggle: toggle, choice: choice, slider: slider, meter: meter, vu: vu };
   }
 
   // ---------- a whole plug-in, laid out like Logic's window ----------
@@ -621,13 +804,17 @@
         };
         w = c.type === 'knob' ? ui.knob(parent, o) : ui.slider(parent, o);
       } else if (c.type === 'toggle') {
-        w = ui.toggle(parent, { label: c.label, onTap: function () {
+        w = ui.toggle(parent, { label: c.label, wide: c.wide, onTap: function () {
           press(c.id);
-        } });
+        }, onTurn: c.turns ? function (n) {
+          turn(c.id, n);              // a setting with several values: a drag goes through them
+        } : null });
       } else if (c.type === 'choice') {
         w = ui.choice(parent, { label: c.label, choices: c.choices, onPick: function () {
           press(c.id);                  // a press moves a switch on to its next choice
         } });
+      } else if (c.type === 'vu') {
+        w = ui.vu(parent, { title: c.title });
       } else if (c.type === 'meter') {
         w = ui.meter(parent, { title: c.title, marks: marks(c.lo, c.hi, c.every, c.fromTop), fromTop: c.fromTop,
                                color: c.color });
@@ -668,6 +855,11 @@
     function drawMeters() {
       for (var i = 0; i < all.length; i++) {
         var e = all[i], c = e.c;
+        if (c.type === 'vu') {
+          var gr = c.level ? c.level(num, inDb()) : null;
+          e.w.set(gr === null || gr === undefined ? null : gr, c.curve ? c.curve(num) : null);
+          continue;
+        }
         if (c.type !== 'meter') {
           continue;
         }
@@ -683,14 +875,14 @@
         var e = all[i], c = e.c, it = c.id ? item(c.id) : null, text = it ? it.value : '';
         if (c.type === 'knob') {
           var v = num(c.id);
-          e.w.set({ text: it ? spec.text(c.id, text) : '–', f: fraction(c, v),
+          e.w.set({ text: it ? spec.text(c.id, text) : '–', f: c.f ? (it ? c.f(text) : null) : fraction(c, v),
                     from: c.from === undefined ? 0 : fraction(c, c.from), lo: c.lo, hi: c.hi });
         } else if (c.type === 'slider') {
           var sv = num(c.id);
           e.w.set(it ? spec.text(c.id, text) : '–', fraction(c, sv),
                   c.from === undefined ? 0 : fraction(c, c.from));
         } else if (c.type === 'toggle') {
-          var on = it ? spec.on(c.id, text) : null;
+          var on = it && c.lit !== false ? spec.on(c.id, text) : null;
           e.w.set(!it ? '–' : c.show ? c.show(text, on) : (on ? 'ON' : 'OFF'), !!on);
         } else if (c.type === 'choice') {
           e.w.set(it ? c.index(text) : -1);
@@ -703,15 +895,16 @@
     function tick() {
       var lv = opts.meter ? opts.meter() : -1;
       var db = meterDb(lv);
-      if (db !== view.level) {
+      if (db !== view.level || hasVu) {      // the graph's history moves on regardless
         view.level = db;
         drawMeters();
       }
     }
 
-    var hasMeters = false;
+    var hasMeters = false, hasVu = false;
     for (k = 0; k < all.length; k++) {
-      hasMeters = hasMeters || all[k].c.type === 'meter';
+      hasVu = hasVu || all[k].c.type === 'vu';
+      hasMeters = hasMeters || all[k].c.type === 'meter' || all[k].c.type === 'vu';
     }
 
     // ----- life cycle -----
@@ -816,7 +1009,7 @@
         }
         for (i = 0; i < all.length; i++) {
           var t = all[i].c.type;
-          if (t === 'meter' || t === 'gap') {
+          if (t === 'meter' || t === 'gap' || t === 'vu') {
             all[i].w.show(false);
           } else {
             list.push(all[i]);
