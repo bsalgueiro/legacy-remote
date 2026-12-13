@@ -305,6 +305,12 @@ html.dark, .dark body { background: #262626; }
   -webkit-transform: rotate(45deg); -ms-transform: rotate(45deg); transform: rotate(45deg); }
 .plugins-title { position: absolute; color: #f0f0f0; font-size: 17px; font-weight: bold; white-space: nowrap; overflow: hidden; }
 .plugins-note { position: absolute; color: #b0b0b0; font-size: 13px; text-align: center; }
+/* Loading or opening: a ring turning over the note. */
+.plugins-spinner { position: absolute; display: none; box-sizing: border-box; -webkit-box-sizing: border-box;
+  border: 3px solid rgba(150, 150, 150, 0.3); border-top-color: #1663c7; border-radius: 50%;
+  -webkit-animation: plugins-spin 0.8s linear infinite; animation: plugins-spin 0.8s linear infinite; }
+@-webkit-keyframes plugins-spin { from { -webkit-transform: rotate(0deg); } to { -webkit-transform: rotate(360deg); } }
+@keyframes plugins-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .plugin-tile { text-align: left; padding: 0 10px; }
 .plugin-tile .tile-label { color: #b0b0b0; font-size: 11px; line-height: 14px; margin-top: 9px; white-space: nowrap; overflow: hidden; }
 .plugin-tile .tile-value { color: #4bd963; font-size: 16px; font-weight: bold; line-height: 22px; white-space: nowrap; overflow: hidden; }

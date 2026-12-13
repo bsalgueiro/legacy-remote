@@ -74,6 +74,7 @@
     host.setText(modeBtn, 'Tiles');
     var body = host.el('div', 'plugins-body', root);
     var note = host.el('div', 'plugins-note', body);
+    var spinner = host.el('div', 'plugins-spinner', body);   // while Logic gets there
     var tiles = [];
     var shown = false;
     var view = null;          // 'plugin', 'eq' or 'instrument'
@@ -190,11 +191,11 @@
     }
 
     // Something was asked for: forget what was there.
-    function ask(what) {
+    function ask(what, keep) {
       mine = true;
       listTrack = null;
       stopWalk();
-      if (what === 'list') {
+      if (what === 'list' && !keep) {
         read = false;         // read them again: they may have changed on the Mac
       }
       waiting = what;
@@ -397,7 +398,7 @@
         }
         if (walk || (waiting === 'settings' && !late)) {
           problem = '';                           // stepping, or the plug-in still opening
-        } else if (mine && (waiting === 'list' || !read)) {
+        } else if (mine && !read) {             // (asked for: read again, see ask)
           readSlots();
         } else {
           showList();
@@ -696,8 +697,10 @@
       setVisible(modeBtn, drawn);
       host.setText(modeBtn, curve ? 'Tiles' : 'Graph');
       placeHead(drawn, pages > 1 && !graph && !curve, withBack);
+      var busy = !graph && !curve && !problem && (!!waiting || !kind);
       host.setText(note, graph || curve ? '' : problem ? problem : waiting === 'settings' ? 'Opening…' : waiting || !kind ? 'Loading…' :
         items.length ? '' : list ? 'No plug-ins on this track. Tap SEL on another track.' : 'Nothing to show');
+      setVisible(spinner, busy);
       var first = page * per;
       for (var i = 0; i < per || i < tiles.length; i++) {
         var item = items[first + i];
@@ -869,8 +872,9 @@
             showList();                       // every track's were read already
             render();
           } else {
-            // A plug-in of the track before: Plug-in, as ‹ Plug-ins does, for this one's.
-            ask('list');
+            // A plug-in of the track before: Plug-in, as ‹ Plug-ins does, for this one's
+            // (from what was read, if every track's slots were: they show at once).
+            ask('list', true);
             if (!acrossSlot()) {
               host.tap('plugin');
             }
@@ -907,6 +911,7 @@
         size.h = h - HEAD_H;
         host.place(body, 0, HEAD_H, w, size.h);
         host.place(note, 0, size.h / 2 - 20, w, 40);
+        host.place(spinner, Math.round(w / 2 - 14), Math.round(size.h / 2 - 60), 28, 28);
         note.style.lineHeight = '40px';
         var cols = Math.max(1, Math.floor((size.w + GAP) / (TILE_W + GAP)));
         var rows = Math.max(1, Math.floor((size.h - GAP) / (TILE_H + GAP)));
