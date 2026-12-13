@@ -2,7 +2,7 @@
  * The Plug-ins view: the selected track's plug-ins as tiles, and a plug-in's
  * settings as tiles you drag sideways. The Channel EQ opens as a graph
  * (eq.js), the Compressor as a curve and knobs (comp.js; "Tiles" shows its
- * settings as tiles).
+ * settings as tiles), the Adaptive Limiter as a level diagram and knobs (limit.js).
  *
  * Logic shows all this on the Mackie displays; display.js readPlugin() says
  * what they hold. Logic redraws them piece by piece, so the view waits until
@@ -95,6 +95,27 @@
     var headKey = '';         // how the head's buttons were last placed
 
     var comp = window.LR.createCompView ? window.LR.createCompView({
+      parent: body, el: host.el, place: host.place, setText: host.setText,
+      bindPointer: host.bindPointer,
+      turn: function (item, steps) {
+        turn(item);
+        host.send({ t: 'vpot', u: item.u, ch: item.ch, d: Math.max(-15, Math.min(15, steps)) });
+      },
+      press: function (item) {
+        turn(item);
+        knob(item, true);
+        knob(item, false);
+      },
+      dragging: function (on) {
+        dragging = on;
+      },
+      meter: function () {
+        return host.meter ? host.meter() : -1;
+      }
+    }) : null;
+
+    // The Adaptive Limiter's diagram: the same hooks as the Compressor's.
+    var limit = window.LR.createLimitView ? window.LR.createLimitView({
       parent: body, el: host.el, place: host.place, setText: host.setText,
       bindPointer: host.bindPointer,
       turn: function (item, steps) {
@@ -453,9 +474,16 @@
       page = Math.min(page, pages - 1);
       var isComp = !!comp && !graph && kind === 'settings' && !waiting && (plugin ?
         window.LR.comp.isCompressor(plugin) : window.LR.comp.looksLikeCompressor(items));
+      var isLimit = !!limit && !graph && kind === 'settings' && !waiting && (plugin ?
+        window.LR.limit.isLimiter(plugin) : window.LR.limit.looksLikeLimiter(items));
+      var limiting = isLimit && !tilesWanted && items.length > 0;
+      if (limit) {
+        limit.show(limiting ? items : null);
+      }
+      isComp = isComp || isLimit;
       var curve = isComp && !tilesWanted && items.length > 0;
       if (comp) {
-        comp.show(curve ? items : null);
+        comp.show(curve && !limiting ? items : null);
       }
       setVisible(prev, pages > 1 && !graph && !curve);
       setVisible(next, pages > 1 && !graph && !curve);
@@ -532,6 +560,9 @@
         if (comp) {
           comp.show(null);
         }
+        if (limit) {
+          limit.show(null);
+        }
         mine = false;
         waiting = null;
         clearTimeout(settleTimer);
@@ -558,6 +589,9 @@
       redraw: function () {
         if (comp) {
           comp.redraw();
+        }
+        if (limit) {
+          limit.redraw();
         }
       },
 
@@ -632,6 +666,9 @@
         }
         if (comp) {
           comp.layout(w, size.h, 0);          // ...and so does the Compressor's
+        }
+        if (limit) {
+          limit.layout(w, size.h, 0);         // ...and the Adaptive Limiter's
         }
         render();
       }

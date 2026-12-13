@@ -12,7 +12,8 @@ page sends is ignored.
 Press EQ twice on the page for a simulated Channel EQ (Name/Value shows its
 values, V-Pots change them roughly the way Logic does), and Pan to go back.
 --eq starts there. Open the Compressor in the Plug-ins view (Lead Vx, insert 2) for a
-simulated Compressor; --comp starts there.
+simulated Compressor; --comp starts there. Insert 8 is an Adaptive Limiter; --limit
+starts there.
 """
 
 import argparse
@@ -226,8 +227,8 @@ def eq_text(kind, v):
 
 # Plug-ins: each track's first insert ("P1"), and the selected track's (Lead Vx) eight.
 FIRST_INSERT = {0: "Cha EQ", 1: "Comprs", 3: "Cha EQ", 6: "Cha EQ"}
-INSERTS = ["Cha EQ", "Comprs", "", "", "", "", "", ""]
-INSERTS_ON = [True, True, False, False, False, False, False, False]   # Logic shows "*" before one that is off
+INSERTS = ["Cha EQ", "Comprs", "", "", "", "", "", "AdLimt"]
+INSERTS_ON = [True, True, False, False, False, False, False, True]   # Logic shows "*" before one that is off
 # A plug-in's settings: [short name, value, format, step, lowest, highest, long name, wide format].
 # A number step is added per V-Pot step; "x1.06" multiplies (as Logic turns frequencies,
 # ratios and times). A format that is a tuple names the choices, the value is the index.
@@ -261,6 +262,19 @@ COMPRESSOR = [
     ["Gain", 0.0, "%.1f dB", 0.5, -20, 20, "Gain", "%.1f"],
 ]
 COMP_PARAMS = [list(p) for p in COMPRESSOR]   # the open plug-in's settings
+
+# The Adaptive Limiter, as recorded from Logic 11 with extenders (wide layout): Input Scale,
+# Gain, Out Ceiling, a blank setting, then Lookahead and Remove DC. Values without units.
+# The short names (one unit), ranges and steps are guesses.
+LIMITER = [
+    ["InScal", 0.0, "%.1f dB", 0.5, -30, 12, "Input Scale", "%.1f"],
+    ["Gain", 3.0, "%.1f dB", 0.5, 0, 30, "Gain", "%.1f"],
+    ["OutCei", 0.0, "%.1f dB", 0.1, -20, 0, "Out Ceiling", "%.1f"],
+    ["", 0, "", 0, 0, 0, "", ""],   # Logic shows nothing here
+    ["LookAh", 50, "%.0f ms", 1, 0, 100, "Lookahead", "%.0f"],
+    ["RemDC", 1, ("Off", "On"), 1, 0, 1, "Remove DC", ("Off", "On")],
+]
+LIMIT_PARAMS = [list(p) for p in LIMITER]
 
 
 # --reverb adds a plug-in that is slow to open and has "--" as the value of some settings.
@@ -318,9 +332,11 @@ class ChannelEq(object):
                     return
             elif self.mode == "pl" and unit == 0 and 0x20 <= note <= 0x27:
                 plugin = INSERTS[note - 0x20]   # a knob pressed: open that slot's plug-in
-                if plugin in ("Comprs", "SpacD"):
+                if plugin in ("Comprs", "SpacD", "AdLimt"):
                     COMP_PARAMS[:] = COMP_ONLY if plugin == "Comprs" else REVERB_PARAMS
                     SLOW["name"] = "Compressor" if plugin == "Comprs" else "Space Designer"
+                    if plugin == "AdLimt":
+                        COMP_PARAMS[:], SLOW["name"] = LIMIT_PARAMS, "Adaptive Limiter"
                     self.mode = "comp"
                     self.slot = note - 0x1F
                     self.garbled = self.name_value
@@ -363,7 +379,8 @@ class ChannelEq(object):
 
     def comp_wide(self):
         """The Compressor with extenders: 4 settings a unit, long names (see COMPRESSOR)."""
-        return SLOW.get("name", "Compressor") == "Compressor" and EXTENDERS > 0 and not self.garbled
+        return (SLOW.get("name", "Compressor") in ("Compressor", "Adaptive Limiter") and EXTENDERS > 0
+                and not self.garbled)
 
     def comp_index(self, unit, ch):
         """The setting under a knob of the open plug-in."""
@@ -981,6 +998,8 @@ async def main():
                         help="start in the simulated Channel EQ of the selected track")
     parser.add_argument("--comp", action="store_true",
                         help="start in the simulated Compressor of the selected track")
+    parser.add_argument("--limit", action="store_true",
+                        help="start in the simulated Adaptive Limiter of the selected track")
     parser.add_argument("--reverb", type=float, metavar="SECONDS",
                         help="add a plug-in that takes this long to open")
     args = parser.parse_args()
@@ -1007,8 +1026,10 @@ async def main():
     if args.eq:
         SIM[0].mode = "eq"
         SIM[0].draw()
-    if args.comp:
-        SIM[0].mode, SIM[0].slot, SIM[0].name_value = "comp", 2, True
+    if args.limit:
+        COMP_PARAMS[:], SLOW["name"] = LIMIT_PARAMS, "Adaptive Limiter"
+    if args.comp or args.limit:
+        SIM[0].mode, SIM[0].slot, SIM[0].name_value = "comp", 8 if args.limit else 2, True
         SIM[0].comp_drawn = [p[1] for p in COMP_PARAMS]
         SIM[0].draw()
     print("Demo running: open http://localhost:%d  (Ctrl+C to stop)" % args.port)
