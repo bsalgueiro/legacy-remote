@@ -9,6 +9,7 @@ page sends is ignored.
     python3 tools/demo_logic.py --no-tracks   # strips past the last track, as Logic shows them
     python3 tools/demo_logic.py --pairing     # ask for a pairing code, as the real bridge does
     python3 tools/demo_logic.py --dark-centre # centred pans' rings not sent at the start
+    python3 tools/demo_logic.py --name-value  # start with Name/Value on (slot labels in "P1")
 
 Press EQ twice on the page for a simulated Channel EQ (Name/Value shows its
 values, V-Pots change them roughly the way Logic does), and Pan to go back.
@@ -649,6 +650,9 @@ def _draw_plugins(self):
                 if g + ch >= len(TRACKS):
                     cells.append("-")
                     continue
+                if self.name_value:
+                    cells.append("Ins%dPl" % self.across)   # like Logic: the slot's label
+                    continue
                 names, on = track_inserts(g + ch)
                 name = names[self.across - 1]
                 cells.append((("" if on[self.across - 1] else "*") + name)[:6] if name else "--")
@@ -1144,6 +1148,8 @@ async def main():
                         help="show strips without tracks, as when the page points past the last track")
     parser.add_argument("--full", action="store_true",
                         help="a track on every strip, as in a project with more tracks than strips")
+    parser.add_argument("--name-value", action="store_true",
+                        help="start with Name/Value on: every track's plug-ins show the slot's label")
     parser.add_argument("--dark-centre", action="store_true",
                         help="don't send centred pans' rings at the start, as Logic may not")
     parser.add_argument("--pairing", action="store_true",
@@ -1194,6 +1200,8 @@ async def main():
     setup(bridge)
     BRIDGE.append(bridge)
     SIM.append(ChannelEq(bridge))
+    if args.name_value:
+        SIM[0].name_value = True
     if args.eq:
         SIM[0].mode = "eq"
         SIM[0].draw()

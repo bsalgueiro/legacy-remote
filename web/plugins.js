@@ -666,7 +666,7 @@
     // Note every track's plug-in in the slot shown: over its name, "*" before one that's off.
     function noteSlots() {
       var at = acrossSlot(), lcd = host.lcd(), u, ch, name, rec;
-      if (!at) {
+      if (!at || labelsShown()) {
         return;
       }
       acrossLine = lcd[0][0];
@@ -685,6 +685,18 @@
 
     function trim(text) {
       return text.replace(/^\s+|\s+$/g, '');
+    }
+
+    // With Name/Value the other way, Logic shows the slot's label ("Ins3Pl") for every
+    // track instead of its plug-in: not names to keep.
+    function labelsShown() {
+      var lcd = host.lcd(), count = 0, ch;
+      for (ch = 0; lcd && lcd[0] && ch < 8; ch++) {
+        if (/^Ins\dPl$/.test(trim((lcd[0][1] || '').substr(ch * display.CELL, display.CELL)))) {
+          count++;
+        }
+      }
+      return count >= 2;
     }
 
     // The selected track's list, from what was read.
@@ -740,7 +752,7 @@
     // first and the last one, the press does nothing.
     function walkTo(to, done) {
       stopWalk();
-      walk = { to: to, up: !to, done: done, steps: 0, from: 0, timer: null };
+      walk = { to: to, up: !to, done: done, steps: 0, from: 0, timer: null, labels: 0 };
       stepWalk();
     }
 
@@ -765,6 +777,18 @@
       var at = acrossSlot(), down;
       if (!at || !mine || walk.steps >= STEP_MAX) {
         endWalk(false);
+        return;
+      }
+      if (labelsShown()) {
+        // Labels, not plug-ins: Name/Value the other way, then this slot again.
+        if (walk.labels >= 2) {
+          endWalk(false);
+          return;
+        }
+        walk.labels++;
+        waitingSince = time();
+        host.tap('name_value');
+        walk.timer = setTimeout(stepWalk, STEP_WAIT);
         return;
       }
       noteSlots();
