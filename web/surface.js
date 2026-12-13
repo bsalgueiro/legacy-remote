@@ -412,9 +412,40 @@
     b.className = cls;
   }
 
+  // While the Plug-ins view switches a plug-in on or off, Logic goes through other views
+  // and lights (and every Mute, for a moment): the strips and the two-letter display stay
+  // as they were, and catch up at the end. Logic's displays are still read meanwhile.
+  var still = false;
+
+  function holdStill(on) {
+    if (on === still) {
+      return;
+    }
+    still = on;
+    if (on) {
+      return;
+    }
+    for (var key in ui.buttons) {
+      if (ui.buttons.hasOwnProperty(key)) {
+        for (var i = 0; i < ui.buttons[key].length; i++) {
+          applyLedClass(ui.buttons[key][i], state.leds[key] || 0);
+        }
+      }
+    }
+    for (var g = 0; g < ui.strips.length; g++) {
+      var root = ui.strips[g].root;
+      root.className = root.className.replace(/ selected/g, '') + (state.leds[ledKey('select', g)] ? ' selected' : '');
+    }
+    setText(ui.assign, state.shownAssign || '');
+    renderAll();
+  }
+
   function setLed(name, strip, value) {
     var key = ledKey(name, strip);
     state.leds[key] = value;
+    if (still) {
+      return;
+    }
     var list = ui.buttons[key];
     if (list) {
       for (var i = 0; i < list.length; i++) {
@@ -995,6 +1026,9 @@
   }
 
   function renderVpot(s) {
+    if (still) {
+      return;
+    }
     var v = s.state.vpot;
     var pos = v & 0x0F;
     s.pointer.style.display = pos ? 'block' : 'none';
@@ -1014,6 +1048,12 @@
   function renderLcd(unit) {
     var lines = state.lcd[unit];
     if (!lines) {
+      return;
+    }
+    if (still) {
+      if (pluginView) {
+        pluginView.update();      // it reads Logic's displays to switch the plug-in
+      }
       return;
     }
     for (var ch = 0; ch < PER_UNIT; ch++) {
@@ -1376,7 +1416,9 @@
         tempo.refused(ev.reason);
         break;
       case 'assign':
-        setText(ui.assign, ev.text);
+        if (!still) {
+          setText(ui.assign, ev.text);
+        }
         state.shownAssign = ev.text;
         renderEmptyHint();
         if (display.held(ev.text)) {
@@ -1915,7 +1957,8 @@
       },
       trackName: selectedTrackName,
       meter: selectedMeter,
-      shown: showPanels
+      shown: showPanels,
+      hold: holdStill
     }, ui.stripsBox);     // over the strips, or beside them (see layout)
     ui.eq = window.LR.createEqView({
       parent: pluginView.root, send: send, bindPointer: bindPointer,
