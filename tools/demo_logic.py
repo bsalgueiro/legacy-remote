@@ -64,6 +64,7 @@ class NoMidi(object):
                 held_display(BRIDGE[0], self.index, msg)
                 track_view(BRIDGE[0], self.index, msg)
                 mute_solo(BRIDGE[0], self.index, msg)
+                transport(BRIDGE[0], self.index, msg)
 
 
 # Like Logic: while a view button is held its display shows "P_" (for Pan as well as
@@ -72,6 +73,28 @@ HELD_LETTER = {0x29: "S", 0x2A: "P", 0x2B: "P", 0x2C: "E", 0x2D: "I"}
 MUTED, SOLOED, OPTION = {11}, {1}, [False]
 FLASH = [0]
 SOLO_TEXT = [0]
+
+
+TRANSPORT_ON = {0x5E}     # Play, as set up at the start
+
+
+def transport(bridge, unit, msg):
+    """Like Logic, light the transport: Cycle and Click switch on and off, Play stays lit
+    until Stop, and Record goes on and off (Stop ends it too)."""
+    if msg[0] != 0x90 or not msg[2] or unit != 0:
+        return
+    button = msg[1]
+    if button in (0x56, 0x59, 0x5F):        # Cycle, Click, Record
+        changed = {button: button not in TRANSPORT_ON}
+    elif button == 0x5E:                     # Play
+        changed = {0x5E: True}
+    elif button == 0x5D:                     # Stop
+        changed = {0x5E: False, 0x5F: False}
+    else:
+        return
+    for number, on in changed.items():
+        (TRANSPORT_ON.add if on else TRANSPORT_ON.discard)(number)
+        note(bridge, 0, number, on)
 
 
 def mute_solo(bridge, unit, msg):

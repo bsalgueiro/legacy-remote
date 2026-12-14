@@ -27,6 +27,8 @@ html, body {
    button has a rule of the same weight below, and has to win. */
 html.dark, .dark body { background: #262626; }
 .dark .bar, .dark #top { background: #101010; border-color: #000; }
+.dark .seg { background: #000; border-color: #2a2a2a; }
+.dark #transport .btn.pressed { background: #2e2e2e; }
 .dark .btn { background: #373737; border-color: #1a1a1a; }
 .dark .b-undo, .dark .b-save, .dark .b-marker,
 .dark .btn.b-undo.on, .dark .btn.b-save.on, .dark .btn.b-marker.on,
@@ -56,7 +58,10 @@ html.dark, .dark body { background: #262626; }
 .dark .send-popup { border-color: #4f4f4f; }
 .dark .plugins, .dark .eq-head { border-color: #000; }
 .dark .send-bus { background: #373737; }
-.dark .tempo-panel, .dark .tempo-notice { background: #1e1e1e; border-color: #4f4f4f; }
+.dark .tempo-panel, .dark .tempo-notice { background: #101010; border-color: #000; }
+.dark .tempo-panel .btn { background: #262626; border-color: #262626; }
+.dark .tempo-panel .btn.pressed { background: #444; border-color: #444; }
+.dark .tempo-value { background: #000; border-color: #2a2a2a; }
 .dark .empty-hint { background: rgba(30, 30, 30, 0.96); }
 .dark .paused-box { background: #1e1e1e; border-color: #4f4f4f; }
 .dark .pair { background: #1e1e1e; }
@@ -68,7 +73,7 @@ html.dark, .dark body { background: #262626; }
   background: #2d2d2d;
   overflow: hidden;
 }
-#top { top: 0; background: #14140f; border-bottom: 1px solid #1c1c1c; }
+#top { top: 0; background: #2a2a2a; border-bottom: 1px solid #1c1c1c; }
 #bottom { bottom: 0; border-top: 1px solid #1c1c1c; }
 
 /* ---------- status ---------- */
@@ -79,6 +84,8 @@ html.dark, .dark body { background: #262626; }
   font-size: 12px;
   color: #b0b0b0;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #status-dot {
   display: inline-block;
@@ -92,7 +99,7 @@ html.dark, .dark body { background: #262626; }
 #status.bridge #status-dot { background: #e2a72e; }
 #status.logic #status-dot { background: #4bd963; }
 
-/* ---------- 7-segment style displays ---------- */
+/* ---------- the displays: the tempo and the position, each in a dark rounded box ---------- */
 #displays {
   position: absolute;
   top: 0;
@@ -101,16 +108,15 @@ html.dark, .dark body { background: #262626; }
 .seg {
   display: inline-block;
   font-family: Menlo, Monaco, "Courier New", monospace;
-  color: #ff9a2e;
-  background: #000;
-  border: 1px solid #333;
-  border-radius: 3px;
-  padding: 0 8px;
+  color: #e6e6e6;
+  background: #161616;
+  border: 1px solid #111;
+  border-radius: 6px;
+  padding: 0 10px;
   white-space: pre;
-  vertical-align: middle;
+  vertical-align: top;
 }
-#assign { margin-right: 8px; color: #67c1ff; }
-#tempo { margin-left: 8px; color: #7ddb9c; border-color: #4a4a4a; }
+#tempo { margin-right: 6px; }
 
 /* ---------- tempo keypad (tempo.js) ---------- */
 .tempo-shade { position: absolute; z-index: 20; display: none; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.35); }
@@ -118,33 +124,44 @@ html.dark, .dark body { background: #262626; }
   position: absolute;
   z-index: 21;
   display: none;
-  background: #2d2d2d;
-  border: 1px solid #5a5a5a;
-  border-radius: 8px;
+  background: #2a2a2a;
+  border: 1px solid #1c1c1c;
+  border-radius: 12px;
+  -webkit-box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
   -webkit-box-sizing: border-box;
   -moz-box-sizing: border-box;
   box-sizing: border-box;
 }
-.tempo-panel .btn { font-size: 18px; }
-.tempo-panel .step { background: #2b4a66; border-color: #4a7ba6; color: #fff; font-size: 32px; }
-.tempo-panel .clear { background: #4a2626; border-color: #8a4040; color: #ffb3b3; }
-.tempo-panel .set { background: #1f4a30; border-color: #35764e; color: #9fd9b4; }
-.tempo-panel .tap { background: #4a3c1f; border-color: #8a6d35; color: #ffd68a; }
-.tempo-panel .step.pressed { background: #4a7ba6; }
-.tempo-panel .clear.pressed { background: #8a4040; }
-.tempo-panel .tap.pressed { background: #8a6d35; color: #fff; }
-.tempo-panel .set.on { background: #4bd963; border-color: #4bd963; color: #06210f; }
+/* the keys: flat, as the play bar's buttons; colour only as a dark tint, as when lit there */
+.tempo-panel .btn { background: #3a3a3a; border-color: #3a3a3a; border-radius: 8px; color: #e6e6e6; font-size: 20px; font-weight: normal; }
+.tempo-panel .btn.pressed { background: #555; border-color: #555; }
+.tempo-panel .btn.step { font-size: 30px; }
+.tempo-panel .btn.clear { background: #57211f; border-color: #57211f; color: #ff6a60; font-size: 17px; }
+.tempo-panel .btn.tap { background: #4d4016; border-color: #4d4016; color: #f5c842; font-size: 17px; }
+.tempo-panel .btn.set { color: #8a8a8a; font-size: 17px; }
+.tempo-panel .btn.set.on { background: #24472b; border-color: #24472b; color: #4bd963; }
+.tempo-panel .btn.clear.pressed { background: #7a2e2b; border-color: #7a2e2b; }
+.tempo-panel .btn.tap.pressed { background: #6d5a1f; border-color: #6d5a1f; }
+.tempo-panel .btn.set.on.pressed { background: #2f6b3a; border-color: #2f6b3a; }
+/* the value: a dark rounded box, as the tempo's in the bar */
 .tempo-value {
   position: absolute;
   left: 10px;
   right: 10px;
-  top: 8px;
+  top: 10px;
   height: 34px;
-  line-height: 34px;
+  line-height: 32px;
   font-family: Menlo, Monaco, "Courier New", monospace;
   font-size: 20px;
   text-align: center;
-  color: #7ddb9c;
+  color: #e6e6e6;
+  background: #161616;
+  border: 1px solid #111;
+  border-radius: 6px;
+  -webkit-box-sizing: border-box;
+  -moz-box-sizing: border-box;
+  box-sizing: border-box;
 }
 .tempo-value.typing { color: #fff; }
 .tempo-notice {
@@ -156,9 +173,11 @@ html.dark, .dark body { background: #262626; }
   width: 280px;
   margin-left: -140px;
   padding: 18px 16px 16px;
-  background: #2d2d2d;
-  border: 1px solid #5a5a5a;
-  border-radius: 8px;
+  background: #2a2a2a;
+  border: 1px solid #1c1c1c;
+  border-radius: 12px;
+  -webkit-box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
   color: #d0d0d0;
   font-size: 15px;
   line-height: 21px;
@@ -168,7 +187,8 @@ html.dark, .dark body { background: #262626; }
   box-sizing: border-box;
 }
 .tempo-notice b { display: block; margin-bottom: 6px; color: #fff; font-size: 16px; }
-.tempo-notice .btn { position: static; margin-top: 14px; height: 40px; line-height: 38px; font-size: 15px; }
+.tempo-notice .btn { position: static; margin-top: 14px; height: 40px; line-height: 38px; font-size: 15px; font-weight: normal; background: #3a3a3a; border-color: #3a3a3a; border-radius: 8px; }
+.tempo-notice .btn.pressed { background: #555; border-color: #555; }
 
 /* ---------- buttons ---------- */
 .btn {
@@ -236,6 +256,24 @@ html.dark, .dark body { background: #262626; }
 .i-ff, .i-rew { width: 0; height: 0; border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
 .i-ff { border-left: 10px solid currentColor; }
 .i-rew { border-right: 10px solid currentColor; }
+
+/* the play bar: plain icons with no frame, lit on a dark tint, as in Logic Remote */
+#transport .btn { background: transparent; border-color: transparent; border-radius: 8px; color: #c8c8c8; }
+#transport .btn.pressed { background: #444; }
+#transport .btn.on, #transport .btn.blink { background: #4a4a4a; border-color: #4a4a4a; color: #fff; }
+#transport .b-stop { color: #a8a8a8; }
+#transport .icon { margin: 0 1px; }
+#transport .i-play { border-top-width: 10px; border-bottom-width: 10px; border-left-width: 16px; }
+#transport .i-stop { width: 15px; height: 15px; border-radius: 2px; }
+#transport .i-rec { width: 18px; height: 18px; border-radius: 9px; }
+#transport .svg-icon { display: inline-block; vertical-align: middle; }
+#transport .btn.b-play.on { background: #24472b; border-color: #24472b; color: #4bd963; }
+#transport .btn.b-record.on, #transport .btn.b-record.blink { background: #57211f; border-color: #57211f; }
+#transport .btn.b-record.on .i-rec, #transport .btn.b-record.blink .i-rec { background: #ff4a40; }
+/* lit: the button in a dark tint of its colour, the icon in the colour itself */
+#transport .btn.b-cycle.on, #transport .btn.b-cycle.blink { background: #4d4016; border-color: #4d4016; color: #f5c842; }
+#transport .btn.b-click.on, #transport .btn.b-click.blink { background: #3b2a5e; border-color: #3b2a5e; color: #b98cff; }
+#transport .btn.b-low_latency.on, #transport .btn.b-low_latency.blink { background: #5a3214; border-color: #5a3214; color: #ff9a3c; }
 
 /* ---------- channel strips ---------- */
 #strips { position: absolute; left: 0; right: 0; }
