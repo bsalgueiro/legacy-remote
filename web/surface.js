@@ -72,12 +72,57 @@
     { name: 'stop', icon: 'i-stop' },
     { name: 'play', icon: 'i-play' },
     { name: 'record', icon: 'i-rec' },
-    { name: 'cycle', label: 'Cycle' },
-    { name: 'click', label: 'Click' },
+    { name: 'cycle', label: 'Cycle', svg: 'cycle' },
+    { name: 'click', label: 'Click', svg: 'click' },
     // Not a Mackie Control button: the bridge toggles it in Logic's Record menu, so
     // it's shown only while macOS lets it (state.menu); the others take its place otherwise.
-    { name: 'low_latency', label: 'Low Lat', wrap: true, menu: true }
+    { name: 'low_latency', label: 'Low Latency Mode', svg: 'lowlat', menu: true }
   ];
+
+  // Icons drawn in SVG on a 24-pixel grid, in the button's text colour (inline SVG works from
+  // iOS 5, Android 3 and IE9): lines, and shapes filled. Cycle's loop, the metronome (an
+  // equal-sided triangle with rounded corners and its arm) and Low Latency Mode's gauge.
+  var SVG_ICONS = {
+    cycle: { lines: ['M4.5 12.5V10a3.5 3.5 0 0 1 3.5-3.5h11', 'M16.5 4l2.5 2.5-2.5 2.5',
+      'M19.5 11.5V14a3.5 3.5 0 0 1-3.5 3.5H5', 'M7.5 20l-2.5-2.5 2.5-2.5'] },
+    click: { lines: ['M10.9 6.4Q12 4.5 13.1 6.4L19.9 18.2Q21 20.1 18.8 20.1H5.2Q3 20.1 4.1 18.2Z', 'M6.6 15.5h10.8', 'M12 15.5L18.5 5.5'] },
+    lowlat: {
+      lines: ['M12 13.5L16 8.5'],
+      fills: ['M12 3a10 10 0 0 0-7.8 16.3l1.6-1.3A8 8 0 1 1 18.2 18l1.6 1.3A10 10 0 0 0 12 3Z',
+        'M12 13.5m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0']
+    }
+  };
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function svgIcon(parent, name) {
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'svg-icon');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '28');
+    svg.setAttribute('height', '28');
+    var icon = SVG_ICONS[name];
+    var lines = icon.lines || [];
+    var fills = icon.fills || [];
+    var n, path;
+    for (n = 0; n < lines.length; n++) {
+      path = document.createElementNS(SVG_NS, 'path');
+      path.setAttribute('d', lines[n]);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', 'currentColor');
+      path.setAttribute('stroke-width', '1.7');
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+      svg.appendChild(path);
+    }
+    for (n = 0; n < fills.length; n++) {
+      path = document.createElementNS(SVG_NS, 'path');
+      path.setAttribute('d', fills[n]);
+      path.setAttribute('fill', 'currentColor');
+      svg.appendChild(path);
+    }
+    parent.appendChild(svg);
+  }
+
 
   // null = a gap between groups
   var BOTTOM = [
@@ -154,7 +199,6 @@
     statusText: byId('status-text'),
     displays: byId('displays'),
     timecode: byId('timecode'),
-    assign: byId('assign'),
     tempoText: byId('tempo'),
     transport: byId('transport'),
     bottomButtons: [],
@@ -346,7 +390,10 @@
   // address: undefined for global buttons, or { u, ch, g } for strip buttons
   function makeButton(parent, def, address) {
     var b = el('div', 'btn b-' + def.name, parent);
-    if (def.icons) {
+    if (def.svg) {
+      svgIcon(b, def.svg);
+      b.title = def.label;
+    } else if (def.icons) {
       for (var n = 0; n < def.icons.length; n++) {
         el('span', 'icon ' + def.icons[n], b);
       }
@@ -442,7 +489,6 @@
       root.className = root.className.replace(/ selected/g, '') + (state.leds[ledKey('select', g)] ? ' selected' : '');
       renderMini(ui.strips[g]);
     }
-    setText(ui.assign, state.shownAssign || '');
     renderAll();
   }
 
@@ -1624,7 +1670,6 @@
     }
     state.logic = !!ev.logic;
     setText(ui.timecode, ev.tc || '');
-    setText(ui.assign, ev.assign || '');
     state.shownAssign = ev.assign;
     tempo.set(ev.tempo);
     state.inputs = ev.inputs || {};
@@ -1771,9 +1816,6 @@
         tempo.refused(ev.reason);
         break;
       case 'assign':
-        if (!still) {
-          setText(ui.assign, ev.text);
-        }
         state.shownAssign = ev.text;
         renderEmptyHint();
         if (display.held(ev.text)) {
@@ -1994,58 +2036,73 @@
     var barH = Math.round(clamp(H * 0.075, 40, 60));
     var i;
 
-    // top bar: status, displays and transport in one row; on narrow screens
-    // (phones) the transport gets a row of its own below the displays
-    var segFont = Math.round(barH * 0.42);
-    var segs = [ui.timecode, ui.assign, ui.tempoText];
+    // top bar: the status on the left, then, as in Logic's control bar, the transport with Cycle,
+    // the displays (the tempo and the position, each in its own box), and Click and Low Latency
+    // Mode after them, all in one row; on narrow screens (phones) the buttons get a row of their
+    // own below the displays.
+    var boxH = Math.round(barH * 0.66);
+    var segFont = Math.round(barH * 0.34);
+    var segs = [ui.timecode, ui.tempoText];
     function setSegFont(px) {
       for (var n = 0; n < segs.length; n++) {
         segs[n].style.fontSize = px + 'px';
-        segs[n].style.lineHeight = (barH - 14) + 'px';
+        segs[n].style.lineHeight = (boxH - 2) + 'px';
       }
     }
     setSegFont(segFont);
-    // Measure the displays at their widest (the timecode may still be empty)
+    // Measure the display at its widest (the timecode may still be empty)
     var tcText = ui.timecode.firstChild ? ui.timecode.firstChild.nodeValue : '';
     var tempoText = ui.tempoText.firstChild ? ui.tempoText.firstChild.nodeValue : '';
     setText(ui.timecode, '888. 8. 8.888');
     setText(ui.tempoText, '888.88');
     ui.displays.style.width = 'auto';
-    var displaysW = ui.displays.offsetWidth + 16;
+    var gap = 8;
+    var displaysW = ui.displays.offsetWidth;
     var statusW = Math.min(170, W * 0.2);
     var tb = ui.transport.childNodes;
     var n = 0;     // the buttons shown (Low Lat only while macOS lets it)
+    var nLeft = 0; // ...of which before the display: up to Cycle
+    var pastCycle = false;
     for (i = 0; i < TRANSPORT.length; i++) {
-      n += shown(TRANSPORT[i]) ? 1 : 0;
+      if (shown(TRANSPORT[i])) {
+        n++;
+        nLeft += pastCycle ? 0 : 1;
+      }
+      pastCycle = pastCycle || TRANSPORT[i].name === 'cycle';
     }
-    var tw = Math.min(W * 0.5, n * 66);
-    // With the tempo the displays are wider: smaller digits rather than a second row, and
+    var tw = Math.min(W * 0.5, n * 60);
+    // With the tempo the display is wider: smaller digits rather than a second row, and
     // in the second row, small enough for the screen.
     function shrinkTo(width, smallest) {
       for (var px = segFont; px > smallest && displaysW > width;) {
         setSegFont(--px);
-        displaysW = ui.displays.offsetWidth + 16;
+        displaysW = ui.displays.offsetWidth;
       }
       return displaysW <= width;
     }
-    var twoRows = tw / n < 40 || !shrinkTo(W - tw - statusW, tempo.isKnown() ? segFont * 0.75 : segFont);
+    var twoRows = tw / n < 40 ||
+      !shrinkTo(W - tw - statusW - 2 * gap - 6, tempo.isKnown() ? segFont * 0.75 : segFont);
     if (twoRows) {
       setSegFont(segFont);
-      displaysW = ui.displays.offsetWidth + 16;
-      shrinkTo(W - statusW, 10);
+      displaysW = ui.displays.offsetWidth;
+      shrinkTo(W - statusW - 12, 10);
     }
     setText(ui.timecode, tcText);
     setText(ui.tempoText, tempoText);
     var topH = twoRows ? 2 * barH : barH;
-    var bw, tx, ty;
+    var bw, tx, ty, dx;
     if (twoRows) {
       bw = Math.min((W - 8) / n, 90);
       tx = (W - bw * n) / 2;
       ty = barH;
+      dx = Math.min(Math.max(statusW, (W - displaysW) / 2), W - displaysW - 6);
     } else {
       bw = tw / n;
-      tx = W - tw;
+      // the whole group centred on the screen if it can be, else just clear of the status
+      var groupW = tw + displaysW + 2 * gap;
+      tx = Math.min(Math.max(statusW, (W - groupW) / 2), W - groupW - 4);
       ty = 0;
+      dx = tx + nLeft * bw + gap;
     }
     var at = 0;
     for (i = 0; i < tb.length; i++) {
@@ -2053,29 +2110,17 @@
       if (!shown(TRANSPORT[i])) {
         continue;
       }
-      place(tb[i], tx + at * bw + 2, ty + 5, bw - 4, barH - 10);
+      // in one row, the buttons after Cycle go to the right of the display
+      var bx = tx + at * bw + (!twoRows && at >= nLeft ? displaysW + 2 * gap : 0);
+      place(tb[i], bx + 2, ty + 5, bw - 4, barH - 10);
       at++;
-      // A long label goes on two lines when it doesn't fit on one (phones): split it
-      // at the space ourselves, so it's always exactly two lines, centred.
-      var wrap = false;
-      if (TRANSPORT[i].wrap) {
-        setText(tb[i], TRANSPORT[i].label);
-        wrap = tb[i].scrollWidth > tb[i].clientWidth;
-        if (wrap) {
-          var words = TRANSPORT[i].label.split(' ');
-          setText(tb[i], words[0]);
-          tb[i].appendChild(document.createElement('br'));
-          tb[i].appendChild(document.createTextNode(words.slice(1).join(' ')));
-        }
-      }
-      tb[i].style.lineHeight = (wrap ? (barH - 12) / 2 : barH - 12) + 'px';
+      tb[i].style.lineHeight = (barH - 12) + 'px';
     }
     ui.top.style.height = topH + 'px';
     ui.status.style.lineHeight = barH + 'px';
-    ui.displays.style.left = statusW + 'px';
-    ui.displays.style.width = (twoRows ? W - statusW - 10 : W - tw - statusW) + 'px';
-    ui.displays.style.textAlign = twoRows ? 'right' : 'center';
-    ui.displays.style.lineHeight = barH + 'px';
+    place(ui.displays, dx, (barH - boxH) / 2, displaysW, boxH);
+    ui.status.style.width = Math.max(0, (twoRows ? dx : tx) - 14) + 'px';
+    ui.displays.style.lineHeight = (boxH - 2) + 'px';
 
     // bottom bar: the buttons come in groups (split by null in BOTTOM). On narrow
     // screens they take two rows: edit on top, the views below.
