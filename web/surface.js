@@ -2457,6 +2457,11 @@
         return !!state.leds[ledKey('select', g)];
       },
       select: selectStrip,
+      // The bridge can close Logic's alert about Write mode (setMenu lays out again, which
+      // tells the pop-up).
+      menuOk: function () {
+        return state.menu;
+      },
       trackName: function (g) {
         return trim(namesLine(Math.floor(g / PER_UNIT)).substr((g % PER_UNIT) * LCD_CELL, LCD_CELL));
       }

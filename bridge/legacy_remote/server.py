@@ -344,6 +344,9 @@ class Bridge(object):
         if await self._menu_call(self.menu.create_marker) is not True and not self._menu_refused:
             self._warn("marker", "Could not add a marker: Create Marker wasn't found in Logic's menus.")
 
+    async def _close_write_alert(self):
+        await self._menu_call(self.menu.close_write_alert)
+
     def _set_low_latency(self, state):
         if state is None or state == self.low_latency or not self.menu_allowed:
             return
@@ -1038,6 +1041,11 @@ class Bridge(object):
             if event.get("down") and self.menu and self.menu_allowed:
                 self.loop.create_task(self._create_marker())
             return
+        if (kind == "btn" and event.get("name") == "write" and event.get("down")
+                and self.menu_ok()):
+            # The page asked first. Logic then warns about Write mode in an alert, and doesn't
+            # answer the surface until its OK is pressed: press it. The press itself goes on.
+            self.loop.create_task(self._close_write_alert())
         if kind == "btn" and event.get("name") in ("unmute_all", "solo_any"):
             if event.get("down"):
                 self.loop.create_task(self._mute_solo(event["name"]))

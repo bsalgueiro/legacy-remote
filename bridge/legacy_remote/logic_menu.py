@@ -24,6 +24,10 @@ MAX_STEPS = 250              # more than the longest way, 5 to 990
 STEP_WAIT = 0.3              # seconds Logic gets to show a step (it takes about 2 ms)
 ALERT_WAIT = 0.25            # ...and to object to it: the new tempo can show before the alert does
 MULTIPLE_TEMPOS = "multiple tempo events"      # in Logic's alert, whatever the capitals
+# Logic's warning on choosing Write mode: "“Write” mode erases multiple parameters in one go
+# without touching anything!" Until its OK is pressed, Logic doesn't answer the surface.
+WRITE_MODE = "mode erases multiple parameters"
+WRITE_ALERT_WAIT = 2.0       # seconds Logic gets to show it after the Write press
 MAX_DEPTH = 8
 CREATE_MARKER = "Create Marker"
 
@@ -40,11 +44,14 @@ def _find(element, matches, depth=MAX_DEPTH):
     return None
 
 
-def _mentions_multiple_tempos(element):
-    if element.get("AXRole") != "AXStaticText":
-        return False
-    texts = (element.get("AXValue"), element.get("AXTitle"), element.get("AXDescription"))
-    return any(isinstance(t, str) and MULTIPLE_TEMPOS in t.lower() for t in texts)
+def _mentions(words):
+    """A test for a text that contains the words, whatever the capitals."""
+    def test(element):
+        if element.get("AXRole") != "AXStaticText":
+            return False
+        texts = (element.get("AXValue"), element.get("AXTitle"), element.get("AXDescription"))
+        return any(isinstance(t, str) and words in t.lower() for t in texts)
+    return test
 
 
 class LogicMenu(object):
@@ -225,8 +232,22 @@ class LogicMenu(object):
                 raise MultipleTempos(self.tempo())
             time.sleep(0.03)
 
+    def close_write_alert(self):
+        """After the page pressed Write (the page asked first): presses OK in Logic's warning
+        about Write mode, so that Logic answers the surface again. True if it was there."""
+        deadline = time.monotonic() + WRITE_ALERT_WAIT
+        while time.monotonic() < deadline:
+            if self._close_alert(_mentions(WRITE_MODE)):
+                return True
+            time.sleep(0.05)
+        return False
+
     def _close_tempo_alert(self):
-        """True if Logic's alert about multiple tempos was there. Never touches another one."""
+        """True if Logic's alert about multiple tempos was there."""
+        return self._close_alert(_mentions(MULTIPLE_TEMPOS))
+
+    def _close_alert(self, says):
+        """Presses OK in the alert whose text passes the test. Never touches another one."""
         with self._lock:
             try:
                 logic = self._logic()
@@ -234,7 +255,7 @@ class LogicMenu(object):
                     alerts = [window] if window.get("AXSubrole") != "AXStandardWindow" else [
                         part for part in window.children() if part.get("AXRole") == "AXSheet"]
                     for alert in alerts:
-                        if _find(alert, _mentions_multiple_tempos, 3):
+                        if _find(alert, says, 3):
                             button = alert.get("AXDefaultButton") or _find(
                                 alert, lambda e: e.get("AXRole") == "AXButton"
                                 and e.get("AXTitle") == "OK", 3)

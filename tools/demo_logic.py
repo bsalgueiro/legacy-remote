@@ -240,6 +240,10 @@ class DemoMenu(object):
         print("Demo: marker %d created" % self.markers)
         return True
 
+    def close_write_alert(self):
+        print("Demo: Logic's alert about Write mode closed")
+        return True
+
     def screen_off(self):
         return False
 

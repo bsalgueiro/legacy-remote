@@ -473,6 +473,9 @@ html.dark, .dark body { background: #262626; }
 .btn.auto-row.here.m-latch { background: #b48cf0; border-color: #b48cf0; color: #1e1030; }
 .btn.auto-row.here.m-write { background: #e5413b; border-color: #e5413b; color: #fff; }
 .btn.auto-row.pressed { background: #6c6c6c; border-color: #6c6c6c; }
+.auto-warning { position: absolute; color: #e0e0e0; font-size: 13px; line-height: 17px; text-align: center; padding-bottom: 4px; }
+.btn.auto-row.auto-write { background: #e5413b; border-color: #e5413b; color: #fff; }
+.btn.auto-row.auto-write.pressed { background: #6c6c6c; border-color: #6c6c6c; }
 
 /* the pop-up to pick a send's bus (sendpicker.js) */
 .send-picker { position: absolute; z-index: 5; overflow: hidden; }
