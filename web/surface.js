@@ -212,7 +212,7 @@
 
   // Scrolling of the rail. visible = strips shown: the empty ones at the end
   // (no track in Logic) are hidden.
-  var view = { stripW: 100, viewW: 0, ovH: 30, offset: 0, visible: 0, compact: false, hideTimer: null, emptyTimer: null };
+  var view = { stripW: 100, viewW: 0, ovH: 30, switched: 0, growTimer: null, offset: 0, visible: 0, compact: false, hideTimer: null, emptyTimer: null };
 
   // ---------- helpers ----------
 
@@ -720,10 +720,27 @@
     }());
   }
 
+  // Just after a change of view, Logic's displays still show the old view for a moment (the
+  // sends' values, under every strip): more strips then wait as long as fewer do, so that the
+  // overview doesn't flash all of them.
+  function viewChanged() {
+    view.switched = now();
+  }
+
   function updateVisible() {
     var used = usedCount();
     // Before Logic sends any names, show the first unit so the page isn't blank.
     var wanted = used || Math.min(PER_UNIT, state.strips.length);
+    var settling = now() - view.switched < HIDE_DELAY;
+    if (wanted > view.visible && settling) {
+      if (!view.growTimer) {
+        view.growTimer = setTimeout(function () {
+          view.growTimer = null;
+          updateVisible();
+        }, HIDE_DELAY - (now() - view.switched) + 20);
+      }
+      return;
+    }
     if (wanted >= view.visible) {
       if (view.hideTimer) {
         clearTimeout(view.hideTimer);
@@ -1623,6 +1640,7 @@
 
   // The Plug-ins or Sends view opened or closed.
   function showPanels() {
+    viewChanged();
     // Logic lights EQ, not Plug-in, while the EQ graph is open: the page has no such button.
     var b = ui.buttons.plugin[0];
     b.className = b.className.replace(/ here/g, '') + (pluginView.isShown() ? ' here' : '');
@@ -1841,6 +1859,9 @@
           break;   // a button is held: wait for the view it leads to
         }
         var wasOneTrack = aboutOneTrack();
+        if (state.assign !== ev.text) {
+          viewChanged();
+        }
         state.assign = ev.text;
         renderVpots();
         sendView.assign(ev.text);
