@@ -1292,12 +1292,15 @@
       stripUsed(s.address.u * PER_UNIT + s.address.ch);
   }
 
-  // The meters glide to Logic's level instead of jumping a whole step (1/12 of
-  // the height) at a time: they rise almost at once, so a hit still shows, and
-  // fall at a steady rate, like a meter's ballistics. One animation loop moves
-  // all of them and stops when they have settled, so an idle page costs nothing.
+  // The meters behave like a weight under gravity. Each level from Logic pushes
+  // the bar up to it (almost at once, so a hit still shows, and never past it);
+  // a push holds the bar up for a moment, and when nothing holds it up any more
+  // the bar falls, slowly at first and faster as it goes, until it lands on the
+  // level Logic now sends (or the bottom). One animation loop moves all of them
+  // and stops when they have settled, so an idle page costs nothing.
   var METER_RISE_MS = 30;    // time constant of the rise
-  var METER_FALL = 8;        // steps per second on the way down
+  var METER_HOLD_MS = 150;   // how long a push from Logic holds the bar up
+  var METER_GRAVITY = 40;    // steps per second per second (top to bottom in about 0.8 s)
   var meterLoop = false;
   var meterLast = 0;
 
@@ -1335,17 +1338,29 @@
       if (!s.level) {
         continue;
       }
-      var target = s.state.meter;
+      var st = s.state;
+      // What holds the bar up: Logic's last level, while it is fresh.
+      var floor = t - (st.meterInTime || 0) < METER_HOLD_MS ? (st.meterIn || 0) : 0;
       var shown = s.meterShown || 0;
-      if (shown < target) {
-        shown += (target - shown) * (1 - Math.exp(-dt / METER_RISE_MS));
-        if (target - shown < 0.02) {
-          shown = target;
+      var v = s.meterV || 0;
+      if (shown < floor) {
+        shown += (floor - shown) * (1 - Math.exp(-dt / METER_RISE_MS));
+        if (floor - shown < 0.02) {
+          shown = floor;
         }
-      } else if (shown > target) {
-        shown = Math.max(target, shown - METER_FALL * dt / 1000);
+        v = 0;
+      } else if (shown > floor) {
+        v += METER_GRAVITY * dt / 1000;
+        shown -= v * dt / 1000;
+        if (shown <= floor) {
+          shown = floor;
+          v = 0;
+        }
+      } else {
+        v = 0;
       }
-      if (shown !== target) {
+      s.meterV = v;
+      if (shown > 0 || floor > 0) {
         moving = true;
       }
       if (shown !== s.meterShown) {
@@ -1638,6 +1653,8 @@
         }
         st.vpot = unit.vpots[ch] || 0;
         st.meter = unit.meters[ch] || 0;
+        st.meterIn = st.meter;
+        st.meterInTime = now();
         for (var b = 0; b < STRIP_BUTTONS.length; b++) {
           var name = STRIP_BUTTONS[b].name;
           setLed(name, g, unit.leds[name + ch] || 0);
@@ -1722,6 +1739,8 @@
         if (s) {
           s.state.meter = ev.v;
           s.state.meterTime = now();
+          s.state.meterIn = ev.v;
+          s.state.meterInTime = s.state.meterTime;
           renderMeter(s);
         }
         break;
