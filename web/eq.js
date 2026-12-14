@@ -867,11 +867,58 @@
       return shown(b.p.on) !== false;
     }
 
+    // Two fingers on the graph: a pinch sets the selected band's Q, like spreading the band
+    // in Logic (fingers apart: wider, a lower Q). The band stops following either finger
+    // until both are lifted. The Q buttons stay, for mice and old devices without multitouch.
+    var fingers = [];
+    var pinch = null;       // { band, q, spread }
+
+    function spread() {
+      return Math.max(24, Math.abs(fingers[0].x - fingers[1].x));
+    }
+
+    function startPinch() {
+      var band = view.selected;
+      for (var i = 0; i < fingers.length; i++) {
+        fingers[i].stopped = true;
+      }
+      var q = band && band.p.q ? shown(band.p.q) : null;
+      if (q === null) {
+        return;
+      }
+      pinch = { band: band, q: q, spread: spread() };
+      dragging[band.id] = true;
+    }
+
+    function movePinch() {
+      if (pinch && fingers.length >= 2) {
+        setTarget(pinch.band.p.q, pinch.q * pinch.spread / spread());
+      }
+    }
+
+    function endPinch() {
+      if (pinch && fingers.length < 2) {
+        delete dragging[pinch.band.id];
+        pinch = null;
+      }
+    }
+
     opts.bindPointer(canvas, function () {
       var band = null, dx = 0, dy = 0, rect;
+      var me = { x: 0, y: 0, stopped: false };
       return {
         start: function (x, y) {
           closeMenu();
+          me.x = x;
+          me.y = y;
+          fingers.push(me);
+          if (fingers.length === 2) {
+            startPinch();
+          }
+          if (me.stopped || fingers.length > 2) {
+            me.stopped = true;
+            return;
+          }
           rect = canvas.getBoundingClientRect();
           x -= rect.left;
           y -= rect.top;
@@ -911,6 +958,12 @@
           view.dirty = true;
         },
         move: function (x, y) {
+          me.x = x;
+          me.y = y;
+          if (me.stopped) {
+            movePinch();
+            return;
+          }
           if (!band) {
             return;
           }
@@ -925,6 +978,13 @@
           }
         },
         end: function () {
+          for (var i = 0; i < fingers.length; i++) {
+            if (fingers[i] === me) {
+              fingers.splice(i, 1);
+              break;
+            }
+          }
+          endPinch();
           if (band) {
             delete dragging[band.id];
           }
