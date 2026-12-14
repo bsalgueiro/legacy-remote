@@ -105,6 +105,8 @@
     null,
     { name: 'undo', label: 'Undo' },
     { name: 'save', label: 'Save' },
+    // Not a Mackie Control button: the bridge clicks Create Marker in Logic's menu. Shown
+    // only while macOS lets it (state.marker); Undo and Save take its place otherwise.
     { name: 'marker', label: 'Marker' }
   ];
 
@@ -128,6 +130,7 @@
   var state = {
     bridge: false,
     paused: false,
+    marker: false,  // the bridge can add markers in Logic (macOS allows it)
     logic: false,
     latency: null,
     units: 0,
@@ -1395,9 +1398,21 @@
     renderStatus();
   }
 
+  function bottomShown(button) {
+    return button.name !== 'marker' || state.marker;
+  }
+
+  function setMarker(on) {
+    if (!!on !== state.marker) {
+      state.marker = !!on;
+      layout();
+    }
+  }
+
   function applyState(ev) {
     setTheme(ev.theme);
     setPaused(ev.paused);
+    setMarker(ev.marker);
     var units = ev.units || [];
     if (units.length !== state.units) {
       buildStrips(units.length);
@@ -1537,6 +1552,9 @@
         break;
       case 'paused':
         setPaused(ev.v);
+        break;
+      case 'marker':
+        setMarker(ev.v);
         break;
       case 'tempo':
         tempo.set(ev.v);
@@ -1856,9 +1874,19 @@
       var x = 4;
       for (gi = 0; gi < rows[r].length; gi++) {
         var group = groups[rows[r][gi]];
+        // A hidden button's room goes to the others in its group (Marker's to Undo and Save)
+        var shown = 0;
         for (var j = 0; j < group.length; j++) {
+          shown += bottomShown(BOTTOM[group[j]]) ? 1 : 0;
+        }
+        var gw = shown ? group.length * bbw / shown : bbw;
+        for (j = 0; j < group.length; j++) {
           var b = buttonOf[group[j]];
-          place(b, x + 2, r * barH + 5, bbw - 4, barH - 10);
+          b.style.display = bottomShown(BOTTOM[group[j]]) ? 'block' : 'none';
+          if (b.style.display === 'none') {
+            continue;
+          }
+          place(b, x + 2, r * barH + 5, gw - 4, barH - 10);
           b.style.lineHeight = (barH - 12) + 'px';
           // The views are bigger, with an icon where there's room.
           var isView = !!BOTTOM[group[j]].view;
@@ -1866,7 +1894,7 @@
           if (isView) {
             b.firstChild.style.display = bbw < 96 ? 'none' : 'inline-block';
           }
-          x += bbw;
+          x += gw;
         }
         if (BOTTOM[group[0]].view) {
           place(ui.viewTray, x - group.length * bbw - 1, r * barH + 2, group.length * bbw + 2, barH - 4);

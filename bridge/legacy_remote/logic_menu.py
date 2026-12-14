@@ -1,7 +1,8 @@
-"""What Mackie Control can't reach in Logic: Low Latency Monitoring Mode and the tempo.
+"""What Mackie Control can't reach in Logic: Low Latency Monitoring Mode, the tempo and markers.
 
-Low Latency Monitoring Mode is an item with a check mark in Logic's Record menu, and the tempo
-a slider in its control bar. The bridge uses both through macOS Accessibility, in the
+Low Latency Monitoring Mode is an item with a check mark in Logic's Record menu, the tempo
+a slider in its control bar, and Create Marker an item in its Navigate menu (in a submenu).
+(Mackie Control's own Marker button only switches what Rewind and Forward do.) The bridge uses both through macOS Accessibility, in the
 background: Logic doesn't come to the front and the mouse isn't touched.
 
 They are found by their English names, so this works with Logic in English. The tempo has to be
@@ -24,6 +25,7 @@ STEP_WAIT = 0.3              # seconds Logic gets to show a step (it takes about
 ALERT_WAIT = 0.25            # ...and to object to it: the new tempo can show before the alert does
 MULTIPLE_TEMPOS = "multiple tempo events"      # in Logic's alert, whatever the capitals
 MAX_DEPTH = 8
+CREATE_MARKER = "Create Marker"
 
 __all__ = ["LogicMenu", "NoPermission", "TEMPO_MIN", "TEMPO_MAX"]
 
@@ -76,6 +78,19 @@ class LogicMenu(object):
         for menu in bar.children() if bar else []:
             if menu.get("AXTitle") == "Record":
                 return _find(menu, lambda e: (e.get("AXTitle") or "").startswith("Low Latency"), 2)
+        return None
+
+    def _find_create_marker(self, logic):
+        """Create Marker, in the Navigate menu first (where Logic has it), else in any menu."""
+        bar = logic.get("AXMenuBar")
+        menus = bar.children() if bar else []
+        menus = ([m for m in menus if m.get("AXTitle") == "Navigate"] +
+                 [m for m in menus if m.get("AXTitle") != "Navigate"])
+        for menu in menus:
+            item = _find(menu, lambda e: e.get("AXRole") == "AXMenuItem"
+                         and e.get("AXTitle") == CREATE_MARKER, 4)
+            if item:
+                return item
         return None
 
     def _find_tempo(self, logic):
@@ -132,6 +147,19 @@ class LogicMenu(object):
                     raise
             return True
         return self._use("low_latency", self._find_low_latency, press) is True
+
+    # ----- markers -----
+
+    def create_marker(self):
+        """Click Create Marker (at the playhead); True if the click was sent."""
+        def press(item):
+            try:
+                item.perform("AXPress")
+            except AccessibilityError as exc:
+                if exc.code != CANNOT_COMPLETE:
+                    raise
+            return True
+        return self._use("create_marker", self._find_create_marker, press) is True
 
     # ----- tempo -----
 
