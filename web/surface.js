@@ -1981,7 +1981,7 @@
       }
       // Tall and narrow, but short enough to leave the fader room to move
       g.capH = Math.round(clamp(Math.min(SH * 0.09, (g.bottomEdge - g.faderTop) * 0.3), 20, 60));
-      g.capW = Math.round(Math.min(SW * 0.42, g.capH * 0.72, 42));
+      g.capW = Math.round(Math.min(SW * 0.42, g.capH * 0.72, 36));   // slimmer on big screens
     }
     // The master is laid out as in the Volume view in every view, so its fader keeps its size.
     var dm = {};
