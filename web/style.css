@@ -49,7 +49,8 @@ html.dark, .dark body { background: #262626; }
 .dark .grip { background-color: #262626; }
 .dark .more { background: #373737; }
 .dark .scrollbar { background: #101010; }
-.dark .plugins, .dark .eq, .dark .send-picker { background: #1e1e1e; }
+.dark .plugins, .dark .eq, .dark .send-popup { background: #1e1e1e; }
+.dark .send-popup { border-color: #4f4f4f; }
 .dark .plugins, .dark .eq-head { border-color: #000; }
 .dark .send-bus { background: #373737; }
 .dark .tempo-panel, .dark .tempo-notice { background: #1e1e1e; border-color: #4f4f4f; }
@@ -372,30 +373,40 @@ html.dark, .dark body { background: #262626; }
   width: 10px; height: 10px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; }
 .plugin-tile.slot .tile-switch:after { content: ''; position: absolute; left: 14px; top: 50%; margin-top: -9px;
   width: 2px; height: 8px; background: currentColor; }
-/* Sends: a knob for each send of the selected track (sendknobs.js) */
+/* Sends: a knob for each send of the selected track, its bus under it (sendknobs.js) */
 .send-bus:after {
-  content: ''; display: inline-block; margin-left: 5px; vertical-align: middle;
-  border: 4px solid transparent; border-top-color: #b0b0b0; border-bottom-width: 0;
+  content: ''; display: inline-block; margin-left: 4px; vertical-align: middle;
+  border: 3px solid transparent; border-top-color: #b0b0b0; border-bottom-width: 0;
 }
-.send-add .vpot { border-style: dashed; color: #b0b0b0; font-size: 30px; text-align: center; }
+.send-add .vpot { border-style: dashed; color: #b0b0b0; text-align: center; }
 .send-add .send-level { color: #b0b0b0; }
 .send-knob.walking .vpot, .send-knob.walking .send-level { opacity: 0.35; }
-.send-picker { position: absolute; background: #2d2d2d; overflow: hidden; }
-.send-picker .btn { position: absolute; font-size: 12px; }
-.send-picker .btn div { overflow: hidden; white-space: nowrap; }
-.send-sub { font-size: 10px; font-weight: normal; color: #b0b0b0; }
-.send-picker .here .send-sub { color: #0c1f10; }
-.send-picker .btn.here { background: #4bd963; border-color: #4bd963; color: #0c1f10; }
 .send-knobs { overflow: hidden; }
 .send-knob { position: absolute; text-align: center; }
-.send-bus, .send-level { position: absolute; line-height: 18px; white-space: nowrap; overflow: hidden; font-weight: bold; }
-.send-bus { color: #f0f0f0; font-size: 13px; line-height: 26px; background: #454545; border-radius: 4px; }
-.send-level { color: #4bd963; font-size: 14px; }
+.send-bus, .send-level { position: absolute; white-space: nowrap; overflow: hidden; font-weight: bold; }
+.send-bus { color: #f0f0f0; font-size: 12px; background: #454545; border-radius: 11px; cursor: pointer; }
+.send-level { color: #4bd963; font-size: 12px; }
 .send-knob .vpot { background: #1f1f1f; border-color: #4a4a4a; }
 .send-knob .vpot.pressed { background: #454545; }
-.send-knob .pointer { width: 4px; margin-left: -2px; }
+.send-knob .pointer { width: 3px; margin-left: -1px; }
 .send-knob.off .send-bus, .send-knob.off .send-level { color: #8c8c8c; }
 .send-knob.off .pointer { background: #8c8c8c; }
+/* the pop-up to pick a send's bus (sendpicker.js) */
+.send-picker { position: absolute; z-index: 5; overflow: hidden; }
+.send-shade { position: absolute; background: rgba(0, 0, 0, 0.4); }
+.send-popup {
+  position: absolute; overflow: hidden; background: #2d2d2d;
+  border: 1px solid #555; border-radius: 16px;
+  -webkit-box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+}
+.send-popup .plugins-title { font-size: 13px; }
+.send-list { position: absolute; overflow: hidden; }
+.send-list > div { position: absolute; left: 0; top: 0; }
+.send-picker .btn { position: absolute; font-size: 12px; border-radius: 10px; }
+.send-picker .btn div { overflow: hidden; white-space: nowrap; }
+.send-sub { font-size: 9px; font-weight: normal; color: #b0b0b0; }
+.send-picker .here .send-sub { color: #0c1f10; }
+.send-picker .btn.here { background: #4bd963; border-color: #4bd963; color: #0c1f10; }
 
 .track {      /* a thin slot, so it doesn't look like a meter */
   position: absolute;

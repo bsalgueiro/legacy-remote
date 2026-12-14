@@ -1,7 +1,8 @@
 /*
- * The Sends view's panel: a knob for each send of the selected
- * track, with its bus and level. Tapping the bus opens a list to pick another
- * (sendpicker.js), and so does "Add send".
+ * The Sends view's panel: a knob for each send of the selected track, with its
+ * level and, under it, its bus. Tapping the bus opens a pop-up to pick another
+ * (sendpicker.js), and so does "Add Send". On big screens the knobs go down in
+ * columns, on small ones across in rows.
  *
  * Logic's "All Sends" layout (it shows "DL") puts the sends' buses on the
  * displays, and their levels on the faders of the first eight strips. So a knob
@@ -18,8 +19,11 @@
   var SEND_INTERVAL = 30;   // ms between messages while dragging
   var EXACT_WAIT = 1000;    // ms after letting go in which Logic's own reading still counts
   var HEAD_H = 28;
-  var NAME_H = 26;
-  var BIGGEST = 116;        // px, a knob
+  var BUS_H = 22;           // the bus's dropdown, under the knob
+  var LEVEL_H = 16;
+  var KNOB_BIG = 46;        // px, a knob on a big screen
+  var KNOB_SMALL = 38;      // on a small one, at most
+  var BIG_W = 600;          // px of panel from which a screen counts as big
 
   /*
    * host: el, place, setText, bindPointer, send, setTransform as in sends.js;
@@ -119,7 +123,12 @@
     function pick(i) {
       if (!walk.busy()) {
         walkText = '';
-        picker.open(i, knobs[i].bus, host.trackName());
+        // The pop-up drops down from the bus (or from Add Send)
+        var k = knobs[i].bus ? knobs[i] : add;
+        var r = k.root, e = k.bus === undefined ? k.vpot : k.name;
+        picker.open(i, knobs[i].bus, {
+          x: r.offsetLeft + e.offsetLeft, y: r.offsetTop + e.offsetTop, w: e.offsetWidth, h: e.offsetHeight
+        });
       }
     }
 
@@ -129,11 +138,11 @@
 
     // "Add send": the first free one.
     var add = { root: host.el('div', 'send-knob send-add', root) };
-    add.name = host.el('div', 'send-add-space', add.root);
     add.vpot = host.el('div', 'vpot', add.root);
     add.value = host.el('div', 'send-level', add.root);
+    add.name = host.el('div', 'send-add-space', add.root);
     host.setText(add.vpot, '+');
-    host.setText(add.value, 'Add send');
+    host.setText(add.value, 'Add Send');
     host.bindPointer(add.root, tap(function () {
       var i = freeSend();
       if (i >= 0) {
@@ -210,27 +219,39 @@
       }
       var top = size.h > 150 ? HEAD_H : 0;
       title.style.display = top ? 'block' : 'none';
-      var h = size.h - top, cols = 1, best = 0, c;
-      for (c = 1; c <= used.length; c++) {        // the columns that leave the biggest knobs
-        var fits = Math.min(BIGGEST, size.w / c - 12, h / Math.ceil(used.length / c) - NAME_H - 28);
-        if (fits > best - 16) {                   // or about as big, in fewer rows
-          best = fits;
-          cols = c;
-        }
+      var h = size.h - top - 4, w = size.w - 8, n = used.length;
+      var big = size.w >= BIG_W;
+      var knob = big ? KNOB_BIG : KNOB_SMALL;
+      var extra = 4 + LEVEL_H + 4 + BUS_H + 8;          // under the knob: level, then bus
+      var cellW = big ? 104 : Math.max(64, Math.min(92, w / Math.min(n, 4)));
+      var cols, rows;
+      if (big) {
+        // Down a column, then the next column
+        rows = Math.max(1, Math.floor(h / (knob + extra)));
+        cols = Math.ceil(n / rows);
+      } else {
+        // Across a row, then the next row; smaller knobs where the rows don't fit
+        cols = Math.max(1, Math.floor(w / cellW));
+        rows = Math.ceil(n / cols);
+        knob = Math.max(24, Math.min(knob, Math.floor(h / rows) - extra));
+        cellW = w / cols;
       }
-      var knob = Math.max(24, best);
-      var cellW = Math.min(size.w / cols, knob + 56);
-      var cellH = Math.min(h / Math.ceil(used.length / cols), knob + 80);
-      for (i = 0; i < used.length; i++) {
+      var cellH = knob + extra;
+      cellW = Math.min(cellW, 104);
+      for (i = 0; i < n; i++) {
         var k = used[i];
-        host.place(k.root, (i % cols) * cellW + 2, top + Math.floor(i / cols) * cellH, cellW - 4, cellH);
-        var y = (cellH - knob - NAME_H - 24) / 2;
-        var nameW = Math.min(cellW - 6, 96);
-        k.name.style.fontSize = k.value.style.fontSize = cellW < 72 ? '11px' : '';
-        host.place(k.name, (cellW - 4 - nameW) / 2, y, nameW, NAME_H);
-        host.place(k.vpot, (cellW - 4 - knob) / 2, y + NAME_H + 4, knob, knob);
+        var col = big ? Math.floor(i / rows) : i % cols;
+        var row = big ? i % rows : Math.floor(i / cols);
+        host.place(k.root, 4 + col * cellW, top + 4 + row * cellH, cellW, cellH);
+        host.place(k.vpot, (cellW - knob) / 2, 0, knob, knob);
         k.vpot.style.lineHeight = (knob - 4) + 'px';
-        host.place(k.value, 0, y + NAME_H + 6 + knob, cellW - 4, 18);
+        k.vpot.style.fontSize = Math.round(knob * 0.55) + 'px';
+        host.place(k.value, 0, knob + 4, cellW, LEVEL_H);
+        k.value.style.lineHeight = LEVEL_H + 'px';
+        var busW = cellW - 8;
+        host.place(k.name, 4, knob + 4 + LEVEL_H + 4, busW, BUS_H);
+        k.name.style.lineHeight = BUS_H + 'px';
+        k.value.style.fontSize = k.name.style.fontSize = cellW < 80 ? '11px' : '';
       }
     }
 
