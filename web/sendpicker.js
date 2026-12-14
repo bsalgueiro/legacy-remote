@@ -1,8 +1,10 @@
 /*
  * Choosing where a send goes, in the Sends view:
  *
- * - createSendPicker: the buses that go to a track, and behind "Other…" the
- *   rest. In pages (old browsers can't scroll part of a page well).
+ * - createSendPicker: a pop-up over the sends with the buses in a list that
+ *   scrolls: first those that go to a track, and behind "Other…" the rest. The
+ *   list scrolls in script, as the strips do: the page stops the browser's own
+ *   scrolling, and old browsers (iOS 6) can't scroll part of a page well.
  * - createSendWalk: gets Logic to the bus. A Mackie Control can't name one: its
  *   knob walks through them all ("--", Output 1, 2..., Bus 1, 2...), and pressing
  *   it takes the one shown. So this turns the knob, reads where Logic got to,
@@ -13,7 +15,9 @@
 
   var BUSES = 256;
   var HEAD_H = 40;
-  var SWITCH = 0;      // in the list of buses: the button for the other ones
+  var SWITCH = 0;      // in the list of buses: the row for the other ones
+  var MOVED = 8;       // px a finger moves before a tap becomes a scroll
+  var MOST_W = 250;    // px, the pop-up's widest
 
   /*
    * host: as in sendknobs.js; label('Bus 12'): the track it goes to, or the same text;
@@ -21,16 +25,21 @@
    */
   function createSendPicker(host, parent, label, onPick) {
     var root = host.el('div', 'send-picker', parent);
-    var title = host.el('div', 'plugins-title', root);
+    var shade = host.el('div', 'send-shade', root);       // dims the sends behind
+    var box = host.el('div', 'send-popup', root);
+    var title = host.el('div', 'plugins-title', box);
+    var clip = host.el('div', 'send-list', box);
+    var items = host.el('div', null, clip);
     var size = { w: 0, h: 0 };
-    var buttons = [];
-    var perPage = 1, page = 0;
+    var rows = [];
+    var rowH = 40, listW = 0, clipH = 0, offset = 0;
     var send = null, current = '';
+    var anchor = null;     // { x, y, w, h }: the bus tapped, which the pop-up drops down from
     var order = [];        // bus numbers and SWITCH
     var others = false;    // showing the buses without a track
 
-    function button(text, onTap) {
-      var b = host.el('div', 'btn', root);
+    function button(parentEl, text, onTap) {
+      var b = host.el('div', 'btn', parentEl);
       if (text) {
         host.setText(b, text);
       }
@@ -55,100 +64,182 @@
       onPick(i, bus);
     }
 
-    var none = button('No send', function () { choose('--'); });
-    var back = button('‹', function () { turn(-1); });
-    var next = button('›', function () { turn(1); });
-    back.style.fontSize = next.style.fontSize = '18px';
-    var cancel = button('Cancel', function () { close(); });
+    var none = button(box, 'No Send', function () { choose('--'); });
+    var cancel = button(box, 'Cancel', function () { close(); });
 
-    function turn(by) {
-      page = Math.max(0, Math.min(Math.ceil(order.length / perPage) - 1, page + by));
-      render();
-    }
+    // Tapping beside the pop-up closes it.
+    host.bindPointer(shade, function () {
+      return { start: function () {}, move: function () {}, end: function () { close(); } };
+    });
 
-    function busButton(i) {
-      var b = button('', function () {
-        var n = order[page * perPage + i];
-        if (n === SWITCH) {
-          list(!others);
-        } else {
-          choose('Bus ' + n);
+    // The list: a drag scrolls it, a tap picks the row under the finger.
+    host.bindPointer(clip, function () {
+      var startY, lastY, startOffset, top, moved = false, row = null;
+      var speed = 0, lastT = 0;     // px/ms, for a flick
+      return {
+        start: function (x, y) {
+          stopGlide();
+          startY = lastY = y;
+          lastT = new Date().getTime();
+          startOffset = offset;
+          top = clip.getBoundingClientRect().top;
+          var i = Math.floor((y - top - offset) / rowH);
+          row = rows[i] && i < order.length ? rows[i] : null;
+          if (row) {
+            row.button.className += ' pressed';
+          }
+        },
+        move: function (x, y) {
+          var t = new Date().getTime();
+          if (t > lastT) {
+            speed = 0.6 * (y - lastY) / (t - lastT) + 0.4 * speed;
+            lastT = t;
+          }
+          lastY = y;
+          if (!moved && Math.abs(y - startY) > MOVED) {
+            moved = true;
+            unpress();
+          }
+          if (moved) {
+            scrollTo(startOffset + y - startY);
+          }
+        },
+        end: function () {
+          unpress();
+          if (moved && new Date().getTime() - lastT < 80 && Math.abs(speed) > 0.3) {
+            glide(speed);
+          }
+          if (!moved && send !== null) {
+            var i = Math.floor((lastY - top - offset) / rowH);
+            if (i >= 0 && i < order.length) {
+              tapRow(order[i]);
+            }
+          }
         }
-      });
-      var lines = { button: b, name: host.el('div', null, b), bus: host.el('div', 'send-sub', b) };
-      return lines;
+      };
+      function unpress() {
+        if (row) {
+          row.button.className = row.button.className.replace(/ pressed/g, '');
+          row = null;
+        }
+      }
+    });
+
+    function tapRow(n) {
+      if (n === SWITCH) {
+        list(!others);
+      } else {
+        choose('Bus ' + n);
+      }
     }
 
-    function put(b, x, y, w, h) {
-      host.place(b, x, y, w, h);
-      b.style.lineHeight = (h - 2) + 'px';
+    function scrollTo(y) {
+      offset = Math.round(Math.max(Math.min(0, clipH - order.length * rowH), Math.min(0, y)));
+      host.setTransform(items, 'translate3d(0,' + offset + 'px,0)');
+    }
+
+    // A flick carries on and slows down. Frames from script, with a setTimeout fallback
+    // for browsers without requestAnimationFrame (iOS 6, IE9).
+    var glideTimer = null;
+    var frame = window.requestAnimationFrame || window.webkitRequestAnimationFrame ||
+      function (f) { return setTimeout(f, 16); };
+    var cancelFrame = window.cancelAnimationFrame || window.webkitCancelAnimationFrame || clearTimeout;
+
+    function glide(speed) {
+      var last = new Date().getTime();
+      function step() {
+        var t = new Date().getTime(), dt = Math.min(50, t - last);
+        last = t;
+        var before = offset;
+        scrollTo(offset + speed * dt);
+        speed *= Math.pow(0.996, dt);
+        glideTimer = Math.abs(speed) > 0.02 && offset !== before ? frame(step) : null;
+      }
+      glideTimer = frame(step);
+    }
+
+    function stopGlide() {
+      if (glideTimer !== null) {
+        cancelFrame(glideTimer);
+        glideTimer = null;
+      }
+    }
+
+    function makeRow() {
+      var b = host.el('div', 'btn', items);
+      return { button: b, name: host.el('div', null, b), bus: host.el('div', 'send-sub', b) };
     }
 
     function render() {
       if (send === null) {
         return;
       }
-      var x = size.w - 4, gap = 4;
-      var parts = [[cancel, 58]];
-      var pages = order.length > perPage;
-      back.style.display = next.style.display = pages ? 'block' : 'none';
-      if (pages) {
-        parts.push([next, 40], [back, 40]);
+      var gap = 5;
+      var w = Math.min(MOST_W, size.w - 16);
+      // As tall as the list needs, up to the panel's height
+      var listH = order.length * rowH;
+      var h = Math.min(size.h - 16, HEAD_H + listH + gap);
+      var bx = (size.w - w) / 2, by = (size.h - h) / 2;
+      if (anchor) {
+        // Under the bus tapped, or over it where there's no room below
+        bx = Math.max(8, Math.min(size.w - w - 8, anchor.x + anchor.w / 2 - w / 2));
+        by = anchor.y + anchor.h + 4;
+        if (by + h > size.h - 8) {
+          by = anchor.y - h - 4 >= 8 ? anchor.y - h - 4 : Math.max(8, size.h - h - 8);
+        }
       }
+      host.place(box, bx, by, w, h);
+      var x = w - gap;
+      var parts = [[cancel, 54]];
       if (current) {
-        parts.push([none, 64]);
+        parts.push([none, 62]);
       }
       none.style.display = current ? 'block' : 'none';
       for (var p = 0; p < parts.length; p++) {
         x -= parts[p][1];
-        put(parts[p][0], x, gap, parts[p][1], HEAD_H - 2 * gap);
+        host.place(parts[p][0], x, gap, parts[p][1], HEAD_H - 2 * gap);
+        parts[p][0].style.lineHeight = (HEAD_H - 2 * gap - 2) + 'px';
         x -= gap;
       }
-      host.place(title, 8, 0, Math.max(0, x - 8), HEAD_H);
+      host.place(title, 10, 0, Math.max(0, x - 10), HEAD_H);
       host.setText(title, 'Send ' + (send + 1) + (x > 84 ? ' to' : ''));
       title.style.lineHeight = HEAD_H + 'px';
-      var cols = Math.max(1, Math.floor((size.w - gap) / (small() ? 54 : 72)));
-      var rows = Math.max(1, Math.floor((size.h - HEAD_H - gap) / (small() ? 30 : 40)));
-      var w = (size.w - gap) / cols, h = Math.min(52, (size.h - HEAD_H - gap) / rows);
-      for (var i = 0; i < Math.max(cols * rows, buttons.length); i++) {
-        if (!buttons[i]) {
-          buttons[i] = busButton(i);
+      listW = w;
+      clipH = h - HEAD_H - gap;
+      host.place(clip, 0, HEAD_H, listW, clipH);
+      host.place(items, 0, 0, listW, listH);
+      for (var i = 0; i < Math.max(order.length, rows.length); i++) {
+        if (!rows[i]) {
+          rows[i] = makeRow();
         }
-        var b = buttons[i].button, n = order[page * perPage + i];
-        var used = i < cols * rows && n !== undefined;
-        b.style.display = used ? 'block' : 'none';
-        if (used) {
-          put(b, gap + (i % cols) * w, HEAD_H + Math.floor(i / cols) * h, w - gap, h - gap);
-          var bus = 'Bus ' + n, name = label(bus), named = name !== bus;
-          if (n === SWITCH) {
-            name = others ? 'Back' : 'Other…';
-            named = false;
-          }
-          host.setText(buttons[i].name, name);
-          host.setText(buttons[i].bus, named ? bus : '');
-          buttons[i].name.style.lineHeight = (named ? Math.ceil((h - gap) * 0.56) : h - gap - 2) + 'px';
-          buttons[i].bus.style.lineHeight = named ? Math.floor((h - gap) * 0.3) + 'px' : '0';
-          b.style.fontSize = small() ? '10px' : '12px';
-          b.className = 'btn' + (current === 'Bus ' + n ? ' here' : '');
+        var b = rows[i].button, n = order[i];
+        b.style.display = n === undefined ? 'none' : 'block';
+        if (n === undefined) {
+          continue;
         }
+        host.place(b, gap, i * rowH, listW - 2 * gap, rowH - gap);
+        var bus = 'Bus ' + n, name = label(bus), named = name !== bus;
+        if (n === SWITCH) {
+          name = others ? '‹ Back' : 'Other Buses…';
+          named = false;
+        }
+        host.setText(rows[i].name, name);
+        host.setText(rows[i].bus, named ? bus : '');
+        rows[i].name.style.lineHeight = (named ? Math.ceil((rowH - gap) * 0.56) : rowH - gap - 2) + 'px';
+        rows[i].bus.style.lineHeight = named ? Math.floor((rowH - gap) * 0.3) + 'px' : '0';
+        b.className = 'btn' + (current === bus ? ' here' : '');
       }
     }
 
-    // A small phone: smaller buttons, or a page would hold three.
-    function small() {
-      return size.h < 190;
-    }
-
-    function measure() {
-      var cols = Math.max(1, Math.floor((size.w - 4) / (small() ? 54 : 72)));
-      var rows = Math.max(1, Math.floor((size.h - HEAD_H - 4) / (small() ? 30 : 40)));
-      perPage = cols * rows;
-      page = 0;
+    // The row in use in sight, else the top.
+    function scrollToCurrent() {
+      var y = 0;
       for (var i = 0; i < order.length; i++) {
         if ('Bus ' + order[i] === current) {
-          page = Math.floor(i / perPage);
+          y = clipH / 2 - (i + 0.5) * rowH;
         }
       }
+      scrollTo(y);
     }
 
     // The buses with a track (and the one in use), or the others. Without any known, all of them.
@@ -169,14 +260,12 @@
         }
         order = named.concat(rest.length ? [SWITCH] : []);
       }
-      measure();
-      if (others) {
-        page = 0;
-      }
       render();
+      scrollToCurrent();
     }
 
     function close() {
+      stopGlide();
       send = null;
       root.style.display = 'none';
     }
@@ -184,9 +273,10 @@
     root.style.display = 'none';
 
     return {
-      open: function (i, bus) {
+      open: function (i, bus, from) {
         send = i;
         current = bus;
+        anchor = from || null;
         root.style.display = 'block';
         list(false);
       },
@@ -197,10 +287,12 @@
         var other = w !== size.w || h !== size.h;
         size.w = w;
         size.h = h;
+        rowH = h < 220 ? 34 : 40;     // smaller rows on a small phone
         host.place(root, 0, 0, w, h);
+        host.place(shade, 0, 0, w, h);
         if (other && send !== null) {
-          measure();
           render();
+          scrollToCurrent();
         }
       }
     };

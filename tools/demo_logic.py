@@ -8,6 +8,8 @@ page sends is ignored.
     python3 tools/demo_logic.py --port 9000
     python3 tools/demo_logic.py --no-tracks   # strips past the last track, as Logic shows them
     python3 tools/demo_logic.py --pairing     # ask for a pairing code, as the real bridge does
+    python3 tools/demo_logic.py --dark-centre # centred pans' rings not sent at the start
+    python3 tools/demo_logic.py --name-value  # start with Name/Value on (slot labels in "P1")
 
 Press EQ twice on the page for a simulated Channel EQ (Name/Value shows its
 values, V-Pots change them roughly the way Logic does), and Pan to go back.
@@ -39,6 +41,7 @@ FADERS = [11800, 11200, 10400, 12100, 10800, 9900, 12443, 10200,
 PANS = [6, 6, 6, 6, 4, 8, 6, 7, 2, 10, 6, 6, 6, 6]     # V-Pot ring position, 6 = centre
 MASTER = 12443                                         # 0 dB
 EXTENDERS = 7
+DARK_CENTRE = [False]   # like Logic after the app restarts: centred pans' rings aren't sent
 
 
 class NoMidi(object):
@@ -61,6 +64,7 @@ class NoMidi(object):
                 held_display(BRIDGE[0], self.index, msg)
                 track_view(BRIDGE[0], self.index, msg)
                 mute_solo(BRIDGE[0], self.index, msg)
+                transport(BRIDGE[0], self.index, msg)
 
 
 # Like Logic: while a view button is held its display shows "P_" (for Pan as well as
@@ -69,6 +73,28 @@ HELD_LETTER = {0x29: "S", 0x2A: "P", 0x2B: "P", 0x2C: "E", 0x2D: "I"}
 MUTED, SOLOED, OPTION = {11}, {1}, [False]
 FLASH = [0]
 SOLO_TEXT = [0]
+
+
+TRANSPORT_ON = {0x5E}     # Play, as set up at the start
+
+
+def transport(bridge, unit, msg):
+    """Like Logic, light the transport: Cycle and Click switch on and off, Play stays lit
+    until Stop, and Record goes on and off (Stop ends it too)."""
+    if msg[0] != 0x90 or not msg[2] or unit != 0:
+        return
+    button = msg[1]
+    if button in (0x56, 0x59, 0x5F):        # Cycle, Click, Record
+        changed = {button: button not in TRANSPORT_ON}
+    elif button == 0x5E:                     # Play
+        changed = {0x5E: True}
+    elif button == 0x5D:                     # Stop
+        changed = {0x5E: False, 0x5F: False}
+    else:
+        return
+    for number, on in changed.items():
+        (TRANSPORT_ON.add if on else TRANSPORT_ON.discard)(number)
+        note(bridge, 0, number, on)
 
 
 def mute_solo(bridge, unit, msg):
@@ -166,7 +192,7 @@ def held_display(bridge, unit, msg):
 
 
 class DemoMenu(object):
-    """Stands in for LogicMenu: Low Latency Monitoring Mode and the tempo."""
+    """Stands in for LogicMenu: Low Latency Monitoring Mode, the tempo and markers."""
 
     def __init__(self, multiple_tempos=False):
         self.on = False
@@ -178,6 +204,11 @@ class DemoMenu(object):
 
     def toggle_low_latency(self):
         self.on = not self.on
+        return True
+
+    def create_marker(self):
+        self.markers = getattr(self, "markers", 0) + 1
+        print("Demo: marker %d created" % self.markers)
         return True
 
     def screen_off(self):
@@ -308,6 +339,12 @@ GAIN = [
     ["MkMono", 0, ("Stereo", "Mono"), 1, 0, 1, "Make Mono", ("Stereo", "Mono")],
 ]
 GAIN_PARAMS = [list(p) for p in GAIN]
+# Gain on a mono track (--gain-mono): only Gain and one Phase Invert, as in Logic's window.
+# Not recorded: the names and values are guesses.
+GAIN_MONO = [
+    ["Gain", 0.0, "%.1f dB", 0.5, -50, 50, "Gain", "%.1f"],
+    ["Phase", 0, ("Norm", "Invert"), 1, 0, 1, "Phase Invert", ("Norm", "Invert")],
+]
 
 # The Adaptive Limiter, as recorded from Logic 11 with extenders (wide layout): Input Scale,
 # Gain, Out Ceiling, a blank setting, then Lookahead and Remove DC. Values without units.
@@ -640,6 +677,9 @@ def _draw_plugins(self):
             for ch in range(8):
                 if g + ch >= len(TRACKS):
                     cells.append("-")
+                    continue
+                if self.name_value:
+                    cells.append("Ins%dPl" % self.across)   # like Logic: the slot's label
                     continue
                 names, on = track_inserts(g + ch)
                 name = names[self.across - 1]
@@ -1089,7 +1129,7 @@ def setup(bridge):
             g = unit * 8 + ch
             value = FADERS[g] if g < len(TRACKS) else 0
             bridge.handle_midi([0xE0 | ch, value & 0x7F, value >> 7], unit)
-            if g < len(TRACKS):
+            if g < len(TRACKS) and not (DARK_CENTRE[0] and PANS[g] == 6):
                 pos = PANS[g]
                 bridge.handle_midi([0xB0, 0x30 + ch, 0x10 | pos | (0x40 if pos == 6 else 0)], unit)
     bridge.handle_midi([0xE8, MASTER & 0x7F, MASTER >> 7], 0)
@@ -1136,6 +1176,12 @@ async def main():
                         help="show strips without tracks, as when the page points past the last track")
     parser.add_argument("--full", action="store_true",
                         help="a track on every strip, as in a project with more tracks than strips")
+    parser.add_argument("--tracks", type=int, metavar="N",
+                        help="a project with N tracks (1 to %d)" % (8 * (1 + EXTENDERS)))
+    parser.add_argument("--name-value", action="store_true",
+                        help="start with Name/Value on: every track's plug-ins show the slot's label")
+    parser.add_argument("--dark-centre", action="store_true",
+                        help="don't send centred pans' rings at the start, as Logic may not")
     parser.add_argument("--pairing", action="store_true",
                         help="ask devices for a pairing code (paired devices are forgotten on exit)")
     parser.add_argument("--multiple-tempos", action="store_true",
@@ -1155,16 +1201,24 @@ async def main():
                         help="start in the simulated Adaptive Limiter of the selected track")
     parser.add_argument("--gain", action="store_true",
                         help="start in the simulated Gain plug-in of the selected track")
+    parser.add_argument("--gain-mono", action="store_true",
+                        help="the Gain plug-in is on a mono track (with --gain)")
     parser.add_argument("--reverb", type=float, metavar="SECONDS",
                         help="add a plug-in that takes this long to open")
     args = parser.parse_args()
+    if args.gain_mono:
+        GAIN_PARAMS[:] = [list(p) for p in GAIN_MONO]
     LAG[0] = max(0.0, args.lag)
     if args.reverb is not None:
         INSERTS[2], INSERTS_ON[2], SLOW["delay"] = "SpacD", True, args.reverb
     if args.no_tracks:
         del TRACKS[:]
-    if args.full:
+    DARK_CENTRE[0] = args.dark_centre
+    if args.full or args.tracks:
         n = 8 * (1 + EXTENDERS)
+        if args.tracks:
+            n = max(1, min(n, args.tracks))
+            del TRACKS[n:], FADERS[n:], PANS[n:]
         TRACKS.extend("Trk %d" % (i + 1) for i in range(len(TRACKS), n))
         FADERS.extend([10000] * (n - len(FADERS)))
         PANS.extend([6] * (n - len(PANS)))
@@ -1179,6 +1233,8 @@ async def main():
     setup(bridge)
     BRIDGE.append(bridge)
     SIM.append(ChannelEq(bridge))
+    if args.name_value:
+        SIM[0].name_value = True
     if args.eq:
         SIM[0].mode = "eq"
         SIM[0].draw()

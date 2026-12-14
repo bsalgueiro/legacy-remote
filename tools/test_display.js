@@ -764,6 +764,37 @@ test('Gain is found by its name, and by its settings', function () {
     ['Lookahead     Remove DC     -             -             ',
      '50            On                                        ']], 'P3', '', false).items));
   assert.ok(!comp.looksLikeCompressor(items));
+  // Recorded on a mono track, with the stereo settings: shown as stereo.
+  assert.ok(!gain.isMonoChannel(found));
+});
+
+test('Gain on a mono channel: only Gain and Phase Invert', function () {
+  var items = display.readPlugin([
+    ['Gain          Phase Invert  -             -             ',
+     '0.0           Norm                                      ']], 'P4', '', false).items;
+  var found = gain.match(items);
+  assert.strictEqual(found.ph.label, 'Phase Invert');
+  assert.ok(!found.phl && !found.phr);
+  assert.ok(gain.isMonoChannel(found));
+  assert.ok(gain.looksLikeGain(items));
+  // A lone "Gain" setting is not Gain.
+  assert.ok(!gain.looksLikeGain(display.readPlugin([
+    ['Gain          -             -             -             ',
+     '0.0                                                     ']], 'P4', '', false).items));
+});
+
+// plugins.js picks a plug-in's view by its settings first: each view must know its
+// own and no other's.
+test('each plug-in\u2019s settings are claimed by its own view only', function () {
+  var views = { comp: comp.looksLikeCompressor, gate: gate.looksLikeNoiseGate, deess: deess.looksLikeDeEsser,
+                limit: limit.looksLikeLimiter, gain: gain.looksLikeGain };
+  var frames = { comp: COMP_WIDE, gate: GATE_WIDE, deess: DEESS_WIDE, limit: LIMIT_WIDE, gain: GAIN_WIDE };
+  Object.keys(frames).forEach(function (f) {
+    var items = display.readPlugin(frames[f], 'P1', '', false).items;
+    Object.keys(views).forEach(function (v) {
+      assert.strictEqual(views[v](items), v === f, v + ' on ' + f);
+    });
+  });
 });
 
 test('Gain’s values are read and tidied', function () {
@@ -773,9 +804,9 @@ test('Gain’s values are read and tidied', function () {
   assert.strictEqual(gain.tidy('gain', '0.0'), '0.0 dB');
   assert.strictEqual(gain.tidy('gain', '6.5'), '+6.5 dB');
   assert.strictEqual(gain.tidy('gain', '-12.0 d'), '-12.0 dB');
-  assert.strictEqual(gain.tidy('bal', '0.0'), 'C');
-  assert.strictEqual(gain.tidy('bal', '-30.0'), 'L 30.0');
-  assert.strictEqual(gain.tidy('bal', '25.0'), 'R 25.0');
+  assert.strictEqual(gain.tidy('bal', '0.0'), '0.0 %');      // as in Logic's window
+  assert.strictEqual(gain.tidy('bal', '-30.0'), '-30.0 %');
+  assert.strictEqual(gain.tidy('bal', '25.0'), '25.0 %');
   // The switches: only "Norm", "Off" and "Stereo" were seen; anything else is on.
   assert.strictEqual(gain.isOn('Norm'), false);
   assert.strictEqual(gain.isOn('Invert'), true);

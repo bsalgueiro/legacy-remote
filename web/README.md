@@ -13,9 +13,15 @@ The control page shown on the device, served by the bridge.
 | `sends.js` | Opening Logic's view of the selected track's sends, and knowing when it's open |
 | `sendpicker.js` | The list of buses for a send (those that go to a track, the rest behind "Other…"), and getting Logic to the one picked |
 | `sendknobs.js` | The Sends view: a knob for each send of the selected track |
-| `plugins.js` | The Plug-ins view: the selected track's plug-ins and their settings as touch tiles |
+| `plugins.js` | The Plug-ins view: the selected track's plug-ins as Logic's channel strip, their settings as touch tiles, and which plug-ins open in a view of their own |
 | `eq.js` | Channel EQ graph: reads the EQ's values from Logic's displays, draws the curve, turns drags into V-Pot turns |
-| `tempo.js` | The tempo in the top bar and its keypad |
+| `plugui.js` | Controls that look like Logic's plug-in windows (knobs, buttons, sliders, meters), shared by the plug-in views below |
+| `comp.js` | The Compressor laid out like Logic's window: Circuit Type buttons, Meter and Graph, knobs |
+| `gate.js` | The Noise Gate laid out like Logic's window |
+| `deess.js` | DeEsser 2 laid out like Logic's window, with its meters |
+| `limit.js` | The Adaptive Limiter laid out like Logic's window, with its meters |
+| `gain.js` | The Gain plug-in laid out like Logic's window |
+| `tempo.js` | The tempo in the top bar, its keypad and tap tempo |
 | `icon.png` | Home-screen icon (drawn in `tools/icon.svg`, rebuilt by `tools/make_icon.sh`) |
 
 ## Controls
@@ -33,7 +39,8 @@ The control page shown on the device, served by the bridge.
   don't flicker when Logic briefly clears its display.
 - **Faders**: drag anywhere in the lower part of a strip. Movement is relative, so touching
   doesn't make the fader jump. Logic's own fader moves are ignored while your finger is on it.
-- **V-Pots** (round knobs): drag up/down to turn; tap to press (e.g. reset pan).
+- **V-Pots** (round knobs): drag up/down to turn; tap to press (e.g. reset pan). While one is held, its
+  value (the pan) shows on it, and stays a second after the finger lifts, for Logic's last value.
 - **Plug-ins view**: `readPlugin()` in `display.js` says what Logic's displays hold (every track's
   plug-ins, the selected track's, or a plug-in's settings), and `plugins.js` waits until they are still
   before it shows them or presses the next button. "P1" means every track's first insert, but also the
@@ -48,11 +55,12 @@ The control page shown on the device, served by the bridge.
   and Logic turns further when several steps are sent at once. `python3 tools/demo_logic.py --eq`
   simulates it.
 - **Tempo**: tap the number in the top bar for the keypad: + and − step by 1 BPM, or type a whole number.
-  The bridge reads and changes it in Logic's control bar (tested by `node tools/test_tempo.js`).
+  Tap sets it by tapping in time: from the second tap, the average of the last 4 gaps, in whole BPM; a
+  pause over 2 s or closing the keypad starts over. The bridge reads and changes it in Logic's control bar (tested by `node tools/test_tempo.js`).
 - **Sends view**: Logic's "All Sends" layout (`DL`): its first eight knobs are the sends' buses and its
   first eight faders their levels. A Mackie Control can't name a bus, so `sendpicker.js` turns the knob,
   reads where Logic got to, and presses it only once Logic shows the right one.
-- **MUTE and SOLO above the master** are for all the tracks. The bridge does the work (`mutesolo.py`).
+- **UNMUTE and SOLO above the master** are for all the tracks (UNMUTE is UN on phones). The bridge does the work (`mutesolo.py`).
   The strips' MUTE and SOLO aren't shown in Sends: Logic uses them for the sends there.
 - **Track names** come from the bridge (`names` in the protocol), because Logic writes messages over
   them and doesn't show them in Sends and Plug-ins.

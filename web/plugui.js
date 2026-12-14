@@ -15,6 +15,7 @@
 
   var STEP_PX = 8;          // drag distance per V-Pot step (as for the tiles)
   var DOUBLE_MS = 350;      // two taps this close are a double tap
+  var GAP = 8;              // px over a knob's name and under its numbers, clear of what's around
   var FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
 
   // Logic's plug-in colours.
@@ -155,7 +156,7 @@
     // ----- a knob: its name, its value, the knob and its two ends -----
     // o: { label, onTurn(steps), onTap(), onDoubleTap() }
     function knob(parent, o) {
-      var k = { o: o, text: '', f: null, from: 0, lo: '', hi: '', x: 0, y: 0, w: 0, h: 0 };
+      var k = { o: o, text: '', f: null, from: 0, lo: '', hi: '', mark: null, x: 0, y: 0, w: 0, h: 0 };
       k.root = el('div', 'pu-knob', parent);
       k.label = el('div', 'pu-label', k.root);
       k.value = el('div', 'pu-value', k.root);
@@ -163,13 +164,14 @@
       setText(k.label, o.label || '');
       dragger(k.root, o, k.root);
       // s: { text, f (0-1 or null), from (where the ring starts: 0, or 0.5 for both ways),
-      //      lo, hi (the ends' labels) }
+      //      lo, hi (the ends' labels), mark: { f, text } (a value marked beside the knob) }
       k.set = function (s) {
         k.text = s.text || '';
         k.f = s.f === undefined ? null : s.f;
         k.from = s.from || 0;
         k.lo = s.lo === undefined ? '' : String(s.lo);
         k.hi = s.hi === undefined ? '' : String(s.hi);
+        k.mark = s.mark || null;
         if (s.label !== undefined) {
           setText(k.label, s.label);
         }
@@ -186,7 +188,7 @@
         k.h = h;
         place(k.root, x, y, w, h);
         var small = h < 90;                 // the name and value in one line
-        var top = small ? 16 : 34;
+        var top = small ? 16 : 40;
         if (small) {
           place(k.label, 4, 0, Math.round(w * 0.5) - 4, 16);
           place(k.value, Math.round(w * 0.5), 0, w - Math.round(w * 0.5) - 4, 16);
@@ -195,15 +197,17 @@
           k.value.style.textAlign = 'right';
         } else {
           // the name and value just over the knob, the three together in the middle
-          var r = Math.max(6, Math.min(w / 2 - 4, (h - top - 14) / 2, 42));
-          top += Math.max(0, Math.floor((h - (top + 2 * r + 18)) / 2));
-          place(k.label, 0, top - 34, w, 15);
-          place(k.value, 0, top - 19, w, 19);
+          var r = Math.max(6, Math.min(w / 2 - 4, (h - top - 14 - 2 * GAP) / 2, 42));
+          top += GAP + Math.max(0, Math.floor((h - 2 * GAP - (top + 2 * r + 18)) / 2));
+          // name, value, then a little room before the knob
+          place(k.label, 0, top - 40, w, 15);
+          place(k.value, 0, top - 24, w, 18);
           k.label.style.lineHeight = '15px';
-          k.value.style.lineHeight = '19px';
+          k.value.style.lineHeight = '18px';
           k.label.style.textAlign = k.value.style.textAlign = 'center';
         }
-        size(k.cv, 0, top, w, Math.max(10, h - top));
+        // a gap under the knob's numbers, before what's below
+        size(k.cv, 0, top, w, Math.max(10, h - top - (small ? 0 : GAP)));
         k.draw();
       };
       k.draw = function () {
@@ -233,7 +237,10 @@
         c.beginPath();
         c.arc(cx, cy, r, 0, Math.PI * 2, false);
         c.fill();
-        c.fillStyle = C.knob;
+        var face = c.createLinearGradient(0, cy - r, 0, cy + r);   // lit from above
+        face.addColorStop(0, '#4a4f57');
+        face.addColorStop(1, C.knob);
+        c.fillStyle = face;
         c.beginPath();
         c.arc(cx, cy, r - ring - 1, 0, Math.PI * 2, false);
         c.fill();
@@ -259,6 +266,15 @@
           c.textAlign = 'center';
           c.fillText(k.lo, cx + Math.cos(A0) * r * 0.75, cy + r + 2);
           c.fillText(k.hi, cx - Math.cos(A0) * r * 0.75, cy + r + 2);
+        }
+        if (k.mark && H >= 50 && W >= 2 * r + 24) {
+          // a value marked just outside the knob (Gain's 0)
+          var ma = angle(k.mark.f);
+          c.font = '9px ' + FONT;
+          c.fillStyle = C.dim;
+          c.textBaseline = 'middle';
+          c.textAlign = 'center';
+          c.fillText(k.mark.text, cx + Math.cos(ma) * (r + 7), cy + Math.sin(ma) * (r + 7));
         }
       };
       return k;
@@ -297,57 +313,111 @@
         m.root.style.display = on ? 'block' : 'none';
       };
       m.layout = function (x, y, w, h) {
+        // clear of the circuit buttons above and the knobs' names below
+        y += GAP;
+        h = Math.max(40, h - 2 * GAP);
         var fw = Math.min(w, Math.round(h * 3.2));
         place(m.root, x + Math.round((w - fw) / 2), y, fw, h);
         size(m.cv, 0, 0, fw, h);
         m.draw();
       };
-      // Meter | Graph, at the top of the face
+      // A rounded rectangle's path (arcTo: old browsers have it, not roundRect)
+      function rounded(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.arcTo(x + w, y, x + w, y + h, r);
+        c.arcTo(x + w, y + h, x, y + h, r);
+        c.arcTo(x, y + h, x, y, r);
+        c.arcTo(x, y, x + w, y, r);
+        c.closePath();
+      }
+      // Meter | Graph, a pill at the top of the face
       function tabs(c, W, top) {
-        var tw = Math.min(150, W - 40), tx = Math.round((W - tw) / 2), th = 18;
-        c.fillStyle = '#9ea3a8';
-        c.fillRect(tx, top, tw, th);
-        c.fillStyle = '#3a3e43';
-        c.fillRect(m.graph ? tx + tw / 2 : tx, top, tw / 2, th);
-        c.font = '12px ' + FONT;
+        var tw = Math.min(112, W - 40), tx = Math.round((W - tw) / 2), th = 18;
+        c.fillStyle = 'rgba(0, 0, 0, 0.18)';
+        rounded(c, tx, top, tw, th, th / 2);
+        c.fill();
+        c.fillStyle = '#34383d';
+        rounded(c, (m.graph ? tx + tw / 2 : tx) + 2, top + 2, tw / 2 - 4, th - 4, (th - 4) / 2);
+        c.fill();
+        c.font = '600 11px ' + FONT;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
-        c.fillStyle = m.graph ? '#2b2e31' : '#eef0f2';
-        c.fillText('Meter', tx + tw / 4, top + th / 2 + 1);
-        c.fillStyle = m.graph ? '#eef0f2' : '#2b2e31';
-        c.fillText('Graph', tx + tw * 3 / 4, top + th / 2 + 1);
+        c.fillStyle = m.graph ? (look.ink || '#2b2e31') : '#eef0f2';
+        c.fillText('Meter', tx + tw / 4, top + th / 2 + 0.5);
+        c.fillStyle = m.graph ? '#eef0f2' : (look.ink || '#2b2e31');
+        c.fillText('Graph', tx + tw * 3 / 4, top + th / 2 + 0.5);
         return top + th;
       }
+      // A needle over a scale, its pivot just under the face (as on a real meter), the
+      // marks above it and the title under it, so the needle never crosses text.
       function drawMeter(c, W, H, top) {
-        var i, a, ink = look.ink || '#2b2e31';
-        var px = W / 2, py = H - 8, R = Math.min(W * 0.42, (H - top - 8) * 0.95);
-        var A = 0.8;                         // the scale's half angle
-        c.strokeStyle = ink;
-        c.lineWidth = 1.5;
+        var i, a, f, ink = look.ink || '#2b2e31';
+        // As big as the face lets it: the pivot goes below the face (clipped), as on a real
+        // meter, but the whole scale stays in it, down to its ends (0.42 R under its top).
+        var R = Math.max(30, Math.min((W / 2 - 30) / 0.72, (H - top - 36) / 0.42));
+        var px = W / 2, py = top + 22 + R;
+        var A = 0.78;                        // the scale's half angle
+        var arcR = R * 0.82;
+        function at(frac) {
+          return -Math.PI / 2 - A + 2 * A * frac;
+        }
+        // the heavy end (20 dB and more) in red, under the scale's line
+        c.strokeStyle = '#c0392b';
+        c.globalAlpha = 0.85;
+        c.lineWidth = Math.max(3, R / 22);
         c.beginPath();
-        c.arc(px, py, R * 0.78, -Math.PI / 2 - A, -Math.PI / 2 + A, false);
+        c.arc(px, py, arcR + c.lineWidth / 2 + 1, at(0), at(vuFraction(20)), false);
         c.stroke();
-        c.font = Math.max(9, Math.round(R / 7)) + 'px ' + FONT;
+        c.globalAlpha = 1;
+        c.strokeStyle = ink;
+        c.lineWidth = 1.2;
+        c.beginPath();
+        c.arc(px, py, arcR, at(0), at(1), false);
+        c.stroke();
+        // small marks between the numbered ones
+        for (f = 0; f <= 1.0001; f += 1 / 20) {
+          a = at(f);
+          c.beginPath();
+          c.moveTo(px + Math.cos(a) * arcR, py + Math.sin(a) * arcR);
+          c.lineTo(px + Math.cos(a) * (arcR + R * 0.04), py + Math.sin(a) * (arcR + R * 0.04));
+          c.stroke();
+        }
+        c.font = '600 ' + clamp(Math.round(R / 10), 9, 12) + 'px ' + FONT;
         c.fillStyle = ink;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
+        c.lineWidth = 1.6;
         for (i = 0; i < VU_MARKS.length; i++) {
-          a = -Math.PI / 2 - A + 2 * A * vuFraction(VU_MARKS[i]);
+          a = at(vuFraction(VU_MARKS[i]));
           c.beginPath();
-          c.moveTo(px + Math.cos(a) * R * 0.78, py + Math.sin(a) * R * 0.78);
-          c.lineTo(px + Math.cos(a) * R * 0.88, py + Math.sin(a) * R * 0.88);
+          c.moveTo(px + Math.cos(a) * arcR, py + Math.sin(a) * arcR);
+          c.lineTo(px + Math.cos(a) * (arcR + R * 0.09), py + Math.sin(a) * (arcR + R * 0.09));
           c.stroke();
-          c.fillText(VU_MARKS[i] ? '-' + VU_MARKS[i] : '0', px + Math.cos(a) * R, py + Math.sin(a) * R);
+          c.fillText(VU_MARKS[i] ? '-' + VU_MARKS[i] : '0', px + Math.cos(a) * (arcR + R * 0.19),
+                     py + Math.sin(a) * (arcR + R * 0.19));
         }
-        c.font = '10px ' + FONT;
-        c.fillText(o.title || '', px, py - R * 0.35);
-        a = -Math.PI / 2 - A + 2 * A * vuFraction(m.gr === null ? 0 : m.gr);
-        c.strokeStyle = ink;
-        c.lineWidth = 2;
+        // the title and the unit in the top corners, which the arc leaves free
+        c.font = '600 9px ' + FONT;
+        c.globalAlpha = 0.7;
+        c.textBaseline = 'middle';
+        c.textAlign = 'left';
+        var title = (o.title || '').toUpperCase();
+        var roomy = 16 + c.measureText(title).width < (W - 112) / 2 - 6;   // beside Meter | Graph
+        c.fillText(title, roomy ? 16 : 12, roomy ? top - 9 : H - 12);
+        c.textAlign = 'right';
+        c.fillText('dB', W - 16, top - 9);
+        c.globalAlpha = 1;
+        // the needle, from just above its hub
+        a = at(vuFraction(m.gr === null ? 0 : m.gr));
+        c.strokeStyle = '#1b1d20';
+        c.lineWidth = 1.8;
+        c.lineCap = 'round';
         c.beginPath();
-        c.moveTo(px, py);
-        c.lineTo(px + Math.cos(a) * R * 0.92, py + Math.sin(a) * R * 0.92);
+        c.moveTo(px + Math.cos(a) * R * 0.3, py + Math.sin(a) * R * 0.3);
+        c.lineTo(px + Math.cos(a) * (arcR + R * 0.06), py + Math.sin(a) * (arcR + R * 0.06));
         c.stroke();
+        c.lineCap = 'butt';
       }
       function drawGraph(c, W, H, top) {
         var ink = look.ink || '#2b2e31', i, v, gx = 30, gy = top + 8, gh = H - gy - 22, gw = Math.min(gh, Math.round((W - 60) * 0.35));
@@ -429,22 +499,38 @@
         if (W < 120 || H < 70) {
           return;                      // hidden (a small screen), or no room to draw it
         }
+        // a dark bezel round a face lit from above, both with round corners
         c.fillStyle = '#16191d';
-        c.fillRect(0, 0, W, H);
-        c.fillStyle = look.face || '#c9cdd0';
-        c.fillRect(6, 6, W - 12, H - 12);
-        var top = tabs(c, W, 10);
+        rounded(c, 0, 0, W, H, 10);
+        c.fill();
+        var faceColor = look.face || '#c9cdd0';
+        c.fillStyle = faceColor;
+        rounded(c, 5, 5, W - 10, H - 10, 7);
+        c.fill();
+        var shine = c.createLinearGradient(0, 5, 0, H - 5);
+        shine.addColorStop(0, 'rgba(255, 255, 255, 0.18)');
+        shine.addColorStop(0.6, 'rgba(255, 255, 255, 0)');
+        shine.addColorStop(1, 'rgba(0, 0, 0, 0.12)');
+        c.fillStyle = shine;
+        rounded(c, 5, 5, W - 10, H - 10, 7);
+        c.fill();
+        c.save();
+        rounded(c, 5, 5, W - 10, H - 10, 7);
+        c.clip();                          // the needle's pivot is under the face's edge
+        var top = tabs(c, W, 12);
         if (m.graph) {
           drawGraph(c, W, H, top);
         } else {
           drawMeter(c, W, H, top);
         }
+        c.restore();
       };
       return m;
     }
 
     // ----- a small OFF/ON button under its name; a tap presses it -----
-    // o: { label, onTap() }
+    // o: { label, bare (no name in Logic's layout: a title names the group; the name
+    //      shows in the grid), onTap() }. t.grid: laid out in the grid.
     function toggle(parent, o) {
       var t = { o: o, on: false };
       t.root = el('div', 'pu-toggle', parent);
@@ -463,9 +549,10 @@
       };
       t.layout = function (x, y, w, h) {
         place(t.root, x, y, w, h);
-        var lh = o.label ? 15 : 0, bh = Math.min(26, Math.max(18, h - lh - 4));
+        var named = o.label && !(o.bare && !t.grid);
+        var lh = named ? 15 : 0, bh = Math.min(26, Math.max(18, h - lh - 4));
         var bw = Math.min(w, Math.max(48, o.wide ? Math.min(w, 170) : 64));
-        if (lh && h < 40) {
+        if (named && h < 40) {
           // short: the name, and the button beside it
           var half = Math.floor(w * 0.5);
           place(t.label, 4, 0, half - 4, h);
@@ -483,6 +570,21 @@
         t.label.style.display = lh ? 'block' : 'none';
         place(t.button, Math.round((w - bw) / 2), y0 + lh + 3, bw, bh);
         t.button.style.lineHeight = (bh - 2) + 'px';
+      };
+      return t;
+    }
+
+    // ----- a group's name, over its controls (Gain's "Phase Invert") -----
+    function title(parent, o) {
+      var t = {};
+      t.root = el('div', 'pu-label pu-title', parent);
+      setText(t.root, o.text || '');
+      t.show = function (on) {
+        t.root.style.display = on ? 'block' : 'none';
+      };
+      t.layout = function (x, y, w, h) {
+        place(t.root, x, y + Math.max(0, h - 17), w, 15);   // just over the controls under it
+        t.root.style.lineHeight = '15px';
       };
       return t;
     }
@@ -548,10 +650,15 @@
         s.label.style.display = lh ? 'block' : 'none';
         s.two = !!o.long && bh >= 30 && !s.compact;
         var names = s.two ? o.long : tiny(w) ? o.tiny : o.choices;
+        // The text in the middle of each button: two lines as one block, centred (the
+        // buttons' border is inside their size: box-sizing in style.css)
+        var line = s.two ? Math.min(14, Math.floor((bh - 2) / 2)) : bh - 2;
+        var pad = s.two ? Math.floor((bh - 2 - 2 * line) / 2) : 0;
         for (var i = 0; i < n; i++) {
-          place(s.parts[i], x0 + (i % cols) * pw, y0 + lh + 3 + Math.floor(i / cols) * (bh + 3), pw - 3, bh);
+          place(s.parts[i], x0 + (i % cols) * pw, y0 + lh + 3 + Math.floor(i / cols) * (bh + 3), pw - 4, bh);
           setText(s.parts[i], names[i]);
-          s.parts[i].style.lineHeight = (s.two ? Math.floor((bh - 4) / 2) : bh - 2) + 'px';
+          s.parts[i].style.lineHeight = line + 'px';
+          s.parts[i].style.paddingTop = pad + 'px';
         }
         s.set(s.at);
       };
@@ -687,7 +794,7 @@
       return m;
     }
 
-    return { knob: knob, toggle: toggle, choice: choice, slider: slider, meter: meter, vu: vu, look: look };
+    return { knob: knob, toggle: toggle, title: title, choice: choice, slider: slider, meter: meter, vu: vu, look: look };
   }
 
   // ---------- a whole plug-in, laid out like Logic's window ----------
@@ -724,7 +831,11 @@
    *   number(id, text) -> a number or null; text(id, text) -> the value as shown;
    *   on(id, text) -> true, false or null (for buttons and choices),
    *   sections: [{ w: share of the width, meters: true (darker, on the left),
-   *                rows: [[control, ...], ...] }],
+   *                rows: [[control, ...], ...], h: [each row's share of the height] }],
+   *   unitW, maxH: (optional) side by side, at most unitW pixels a share of the width
+   *                and maxH high, in the middle: close together, as in Logic's window,
+   *                however big the screen. A section whose controls are all left out
+   *                (spec.look) takes no room.
    * }
    * A control: { type: 'knob' | 'slider', id, label, min, max, log, from (where the
    *              ring starts), home (a double tap goes back there), lo, hi (the ends) }
@@ -734,7 +845,10 @@
    *              fullRow: true (in the grid, a row of its own at the top) }
    *          | { type: 'meter', title, lo, hi, every, level(get) -> dB or null,
    *              marker(get) -> dB or null, fromTop, color }
+   *          | { type: 'title', text } (a group's name, over the row under it; not in the grid)
    *          | { type: 'gap' }
+   * A knob's mark: { at: value, text } shown beside the ring; a toggle's bare: no name
+   * of its own beside the others (a title names them), only in the grid.
    * get(id) is the setting's number, as for the knobs; level(get, inDb) gets the track's
    * level in dB too.
    * spec.look(item) -> { cls, hide: { id: true }, ring, face, ink } or null: a look and
@@ -746,7 +860,7 @@
     var rootEl = opts.el('div', 'pu ' + (spec.cls || ''), opts.parent);
     rootEl.style.display = 'none';
     var view = { open: false, sig: '', found: { others: [] }, seek: null, seekTimer: null,
-                 meterTimer: null, level: null, wide: true };
+                 meterTimer: null, level: null, wide: true, pending: {}, pendingTimer: null };
     var secs = [], all = [], s, r, k;
 
     function item(id) {
@@ -767,11 +881,41 @@
       }
     }
 
+    // A button lights (or goes out) at once, until Logic shows its new value: Logic
+    // may take a moment, more while its displays are being redrawn (plugins.js).
+    var PENDING_MS = 2500;
     function press(id) {
       var it = item(id);
       if (it) {
+        var c = control(id), p = view.pending[id];
+        if (c && c.type === 'toggle' && !c.turns && c.lit !== false) {
+          var on = p ? p.on : !!spec.on(id, it.value);
+          view.pending[id] = { from: p ? p.from : it.value, on: !on, until: now() + PENDING_MS };
+          clearTimeout(view.pendingTimer);
+          view.pendingTimer = setTimeout(draw, PENDING_MS + 50);
+          draw();
+        }
         opts.press(it);
       }
+    }
+
+    function control(id) {
+      for (var i = 0; i < all.length; i++) {
+        if (all[i].c.id === id) {
+          return all[i].c;
+        }
+      }
+      return null;
+    }
+
+    // A pressed button's state until Logic shows a value of its own, or null.
+    function pendingOn(id, text) {
+      var p = view.pending[id];
+      if (p && (text !== p.from || now() > p.until)) {
+        delete view.pending[id];
+        p = null;
+      }
+      return p ? p.on : null;
     }
 
     // ----- back to a value (a double tap), a step at a time -----
@@ -897,7 +1041,7 @@
         };
         w = c.type === 'knob' ? ui.knob(parent, o) : ui.slider(parent, o);
       } else if (c.type === 'toggle') {
-        w = ui.toggle(parent, { label: c.label, wide: c.wide, onTap: function () {
+        w = ui.toggle(parent, { label: c.label, wide: c.wide, bare: c.bare, onTap: function () {
           press(c.id);
         }, onTurn: c.turns ? function (n) {
           turn(c.id, n);              // a setting with several values: a drag goes through them
@@ -911,6 +1055,8 @@
             press(c.id);                // a press moves a switch on to its next choice
           }
         } });
+      } else if (c.type === 'title') {
+        w = ui.title(parent, { text: c.text });
       } else if (c.type === 'vu') {
         w = ui.vu(parent, { title: c.title });
       } else if (c.type === 'meter') {
@@ -1008,13 +1154,16 @@
         if (c.type === 'knob') {
           var v = num(c.id);
           e.w.set({ text: it ? spec.text(c.id, text) : '–', f: c.f ? (it ? c.f(text) : null) : fraction(c, v),
-                    from: c.from === undefined ? 0 : fraction(c, c.from), lo: c.lo, hi: c.hi });
+                    from: c.from === undefined ? 0 : fraction(c, c.from), lo: c.lo, hi: c.hi,
+                    mark: c.mark ? { f: fraction(c, c.mark.at), text: c.mark.text } : null });
         } else if (c.type === 'slider') {
           var sv = num(c.id);
           e.w.set(it ? spec.text(c.id, text) : '–', fraction(c, sv),
                   c.from === undefined ? 0 : fraction(c, c.from));
         } else if (c.type === 'toggle') {
           var on = it && c.lit !== false ? spec.on(c.id, text) : null;
+          var pend = it ? pendingOn(c.id, text) : null;
+          on = pend === null ? on : pend;
           e.w.set(!it ? '–' : c.show ? c.show(text, on) : (on ? 'ON' : 'OFF'), !!on);
         } else if (c.type === 'choice') {
           var q = view.seek;
@@ -1048,6 +1197,8 @@
           view.open = false;
           rootEl.style.display = 'none';
           stopSeek();
+          view.pending = {};
+          clearTimeout(view.pendingTimer);
           clearInterval(view.meterTimer);
           view.meterTimer = null;
         }
@@ -1107,31 +1258,62 @@
       }
       view.wide = width >= 520 && height >= (spec.minH || rowsMax * 92 + 2 * p);
       if (view.wide) {
-        var total = 0;
+        // the sections shown (one whose controls are all left out takes no room)
+        var shown = [], total = 0;
         for (i = 0; i < secs.length; i++) {
-          total += secs[i].spec.w || 1;
+          var any = false;
+          for (j = 0; j < secs[i].rows.length; j++) {
+            for (var q = 0; q < secs[i].rows[j].length; q++) {
+              any = any || (secs[i].rows[j][q].c.type !== 'gap' && !hidden(secs[i].rows[j][q].c));
+            }
+          }
+          if (any) {
+            shown.push(secs[i]);
+            total += secs[i].spec.w || 1;
+          } else {
+            secs[i].root.style.display = 'none';
+            for (j = 0; j < secs[i].rows.length; j++) {
+              for (q = 0; q < secs[i].rows[j].length; q++) {
+                secs[i].rows[j][q].w.show(false);
+              }
+            }
+          }
         }
-        x = 0;
-        for (i = 0; i < secs.length; i++) {
-          var sw = i === secs.length - 1 ? width - x : Math.round(width * (secs[i].spec.w || 1) / total);
-          opts.place(secs[i].root, x, 0, sw, height);
-          secs[i].root.style.display = 'block';
+        // the whole width and height, or a group of set size in the middle (spec.unitW)
+        var bw = spec.unitW ? Math.min(width, Math.round(total * spec.unitW)) : width;
+        var bh = spec.maxH ? Math.min(height, spec.maxH) : height;
+        var x0 = Math.floor((width - bw) / 2), y0w = Math.floor((height - bh) / 2);
+        x = x0;
+        for (i = 0; i < shown.length; i++) {
+          var sw = i === shown.length - 1 ? x0 + bw - x : Math.round(bw * (shown[i].spec.w || 1) / total);
+          opts.place(shown[i].root, x, spec.unitW ? y0w : 0, sw, spec.unitW ? bh : height);
+          shown[i].root.style.display = 'block';
           // the rows: their share of the height (h), or the same each
-          var rows = secs[i].rows, hs = secs[i].spec.h || [], sum = 0, y = p;
+          var rows = shown[i].rows, hs = shown[i].spec.h || [], sum = 0, y = y0w + p;
           for (j = 0; j < rows.length; j++) {
             sum += hs[j] || 1;
           }
           for (j = 0; j < rows.length; j++) {
-            var rh = Math.floor((height - 2 * p) * (hs[j] || 1) / sum);
-            var cw = Math.floor((sw - 2 * p) / rows[j].length);
+            var rh = Math.floor((bh - 2 * p) * (hs[j] || 1) / sum);
+            // the row's width shared by the controls shown in it
+            var inRow = [];
             for (var n = 0; n < rows[j].length; n++) {
-              var e = rows[j][n], ch = rh - g;
+              if (hidden(rows[j][n].c)) {
+                rows[j][n].w.show(false);
+              } else {
+                inRow.push(rows[j][n]);
+              }
+            }
+            var cw = Math.floor((sw - 2 * p) / Math.max(1, inRow.length));
+            for (n = 0; n < inRow.length; n++) {
+              var e = inRow[n], ch = rh - g;
               var cx = x + p + n * cw, cy = y;
               if (e.c.type === 'meter') {
-                ch = height - 2 * p;
+                ch = bh - 2 * p;
               }
-              e.w.show(!hidden(e.c));
+              e.w.show(true);
               e.w.compact = false;
+              e.w.grid = false;
               e.w.layout(cx + 2, cy + 2, cw - g, ch);
             }
             y += rh;
@@ -1147,7 +1329,8 @@
         }
         for (i = 0; i < all.length; i++) {
           var t = all[i].c.type;
-          if (t === 'meter' || t === 'gap' || t === 'vu' || hidden(all[i].c)) {
+          all[i].w.grid = true;
+          if (t === 'meter' || t === 'gap' || t === 'vu' || t === 'title' || hidden(all[i].c)) {
             all[i].w.show(false);
           } else if (all[i].c.fullRow) {
             // a row of its own, at the top (the Compressor's Circuit Type)

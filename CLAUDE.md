@@ -31,6 +31,8 @@ iOS 6, Android 4.4 or IE10.
 ### Branches and releases
 - Every fix and every feature gets its own branch, made from `next` (or from `main` for a fix
   that can't wait). Don't work or commit directly on `main` or `next`.
+- Feature branches are named `feature/<name>`, in lowercase words with hyphens
+  (`feature/tempo-keypad`).
 - `main` is what's released (and the website). `next` is where new work comes together before a
   release: each branch is merged into `next` when it's ready, and the demo and the app are tried
   from there. A release merges `next` into `main`. Delete a branch once it's in `next` (or `main`).

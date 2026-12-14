@@ -6,8 +6,13 @@ description: Build and publish a new Legacy Remote version (version bump, docs, 
 # Release a new version
 
 Releases are about weekly, with everything collected. Only start when the user asks to
-release. The download URL never changes:
-https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip
+release. Every release has two downloads, and their URLs never change:
+- https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip: just the
+  Mac app (the website's button, the guide and the app's Download use it);
+- https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote-Full.zip: the
+  app, the Terminal version (macOS older than 11), the guide, README and LICENSE.
+
+GitHub also lists its own "Source code" files on every release; they can't be removed.
 
 ## Steps
 
@@ -15,7 +20,7 @@ https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remo
    `git log --oneline --no-merges main..origin/next`, and check with the user that everything in
    it should go out; anything that shouldn't is reverted on its own branch, merged into `next`
    first. Make sure the beta isn't in it: `git merge-base --is-ancestor beta-builds origin/next`
-   must fail (no output, exit 1), and `git grep -n "LegacyRemoteBeta\|icon-beta" origin/next`
+   must fail (no output, exit 1), and `git grep -n "LegacyRemoteBeta\|icon-beta" origin/next -- ':!.claude'`
    must find nothing. Then merge `origin/next` into `main` (as the user asked).
    Pick the version: a new feature raises the middle number (0.4.0), fixes only the last (0.4.1).
 2. **Docs.** This is when docs catch up: guide, README.md, docs/index.html, docs/protocol.md,
@@ -33,24 +38,30 @@ https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remo
    ```
 
    Also check doc links, and that the web diff since the last tag has no ES6 or flexbox.
-6. **Build.** `tools/make_release.sh` builds `dist/Legacy-Remote.zip`. Check it's signed
-   "Legacy Remote" (identifier io.github.bsalgueiro.legacy-remote, x86_64 and arm64):
-   unzip it in the scratchpad and run `codesign -dv` and `lipo -archs` on the app.
+6. **Build.** `tools/make_release.sh` builds `dist/Legacy-Remote.zip` (the app alone) and
+   `dist/Legacy-Remote-Full.zip`. Unzip both in the scratchpad: the first holds only
+   `Legacy Remote.app`, the second a `Legacy Remote` folder with the app and
+   `Start Legacy Remote.command`. Check each app is signed "Legacy Remote" (identifier
+   io.github.bsalgueiro.legacy-remote, x86_64 and arm64): `codesign -dvv`, `codesign --verify
+   --deep --strict` and `lipo -archs`.
 7. **Commit and tag** on `main`: commit "Version X.Y.Z: <what's new>", `git tag vX.Y.Z`,
    push `main` and the tag, then merge `main` into `next` and push `next`, so `next` has the
    version bump. Delete the branches that went out (`git branch --merged main`), here and on
    GitHub, but never `main`, `next` or `beta-builds`.
 8. **Notes.** Write them in the scratchpad, in the style of the last release
-   (`gh release view --json body -q .body`): the download paragraph, then **New**, **Fixed**,
+   (`gh release view --json body -q .body`): the download paragraph (the app, then the full
+   download for the Terminal version), then **New**, **Fixed**,
    **Updating** (quit the old version first; reload the page on each device), and the closing
    "Tried it on your device?" link. Plain words, first person.
 9. **Publish:**
 
    ```bash
-   gh release create vX.Y.Z dist/Legacy-Remote.zip --title "Legacy Remote X.Y.Z" --notes-file <notes>
+   gh release create vX.Y.Z dist/Legacy-Remote.zip dist/Legacy-Remote-Full.zip \
+     --title "Legacy Remote X.Y.Z" --notes-file <notes>
    ```
 
-10. **Confirm:** `gh release view vX.Y.Z` is Latest and not a draft; the public download's
-    sha256 matches `dist/Legacy-Remote.zip`; the live site shows the new docs and picture.
+10. **Confirm:** `gh release view vX.Y.Z` is Latest and not a draft; both public downloads' sha256
+    match `dist/Legacy-Remote.zip` and `dist/Legacy-Remote-Full.zip`; the live site shows the new
+    docs and picture.
 11. Tell the user it's out, with the release link, and that the app needs quitting and
     reopening (and devices reloading) to run the new version.

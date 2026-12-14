@@ -5,7 +5,7 @@
 <p>
   <img src="docs/images/ipad-sends.png" alt="The Sends view: a knob for each send of the selected track, with where it goes and its level" width="32%">
   <img src="docs/images/ipad-eq.png" alt="The Channel EQ as a graph" width="32%">
-  <img src="docs/images/ipad-plugins.png" alt="The Plug-ins view: the selected track's plug-ins as tiles" width="32%">
+  <img src="docs/images/ipad-plugins.png" alt="The Plug-ins view: the selected track's plug-ins as a column of slots, like Logic's channel strip" width="32%">
 </p>
 
 **Turn an old iPad, tablet or PC into a wireless controller for Logic Pro, right in its web browser. Nothing to install on the device.**
@@ -14,7 +14,7 @@ Apple's Logic Remote needs a current version of iPadOS, so older iPads (like the
 
 ## ⬇ Download
 
-**[Download Legacy Remote for Mac](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip)** (ZIP, about 1.5 MB) · [all releases](https://github.com/bsalgueiro/legacy-remote/releases) · [setup guide](docs/guide.md)
+**[Download Legacy Remote for Mac](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip)** (just the app) · [full download](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote-Full.zip) (with the Terminal version and the guide) · [all releases](https://github.com/bsalgueiro/legacy-remote/releases) · [setup guide](docs/guide.md)
 
 Unzip it, open the **Legacy Remote** app, and scan its QR code with your device, or type the address it shows.
 
@@ -36,15 +36,16 @@ Old device (browser)  ⇄  Wi-Fi  ⇄  Bridge on your Mac  ⇄  virtual MIDI  �
 ## Planned for v1
 
 - 64 channel strips by default (up to 128 with `--extenders`): fader, pan, mute, solo, record arm, select, track name, meter
+- Double-tap a fader for 0 dB, or a pan knob to centre it
 - Swipe across the track names, at the bottom of the strips, to scroll; master fader always visible
 - Only strips with a track in Logic are shown: the unused ones at the end are hidden
 - Clear every mute, and turn the solos off and back on, with one button each
 - Sends view: the selected track's sends, with their levels and the tracks they go to; change where one goes, add or remove one
-- Plug-ins view: the selected track's plug-ins as touch tiles, with on/off, and the Channel EQ as a graph
+- Plug-ins view: the selected track's plug-ins like Logic's channel strip, with on/off; the Channel EQ as a graph, and the Compressor, Noise Gate, DeEsser 2, Adaptive Limiter and Gain laid out like their windows in Logic; other plug-ins as touch tiles
 - Transport: go to beginning, rewind, fast-forward, stop, play, record, cycle, click, Low Latency Monitoring Mode
 - dB scale beside the faders
 - Timecode / bar display
-- The project's tempo: tap it to change it with + and −, or type it
+- The project's tempo: tap it to change it with + and −, type it, or tap it in time with Tap
 - Several devices connected at once, kept in sync
 - Grey or Dark theme, chosen on the Mac for every device
 - Pair a device by scanning a QR code, or by typing a short code

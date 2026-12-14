@@ -46,9 +46,11 @@ Contents:
 
 ## 1. Get Legacy Remote
 
-On the Mac, **[download Legacy Remote](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip)** (a ZIP of about 1.5 MB).
-Double-click it to unzip, open the **Legacy Remote** folder and drag the **Legacy Remote** app to
-your **Applications** folder.
+On the Mac, **[download Legacy Remote](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip)** (a ZIP with just the app).
+Double-click it to unzip, and drag the **Legacy Remote** app to your **Applications** folder.
+
+There's also a **[full download](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote-Full.zip)**, with the app, the version that runs in Terminal
+([without the app](#without-the-app)), this guide and the license.
 
 Older versions are on the [releases page](https://github.com/bsalgueiro/legacy-remote/releases).
 If you use git, you can also clone the project instead:
@@ -90,7 +92,8 @@ menu bar. To stop it, choose **Quit Legacy Remote** there or press **Cmd+Q**.
   ([why it asks](#low-latency-mode-and-the-tempo-need-your-permission)). Everything else works without
   it. **Allow…** gives the permission, and **Remove in Settings…** opens the place to take it back.
 - **The version** is at the bottom. Once a day the app asks GitHub whether there's a newer one and, if
-  so, shows a link to the download page beside it. It never installs anything by itself. Turn this off
+  so, shows a link beside it: **Download** gets the new app, and **What's New** shows what changed. It
+  never installs anything by itself. Turn this off
   with **Legacy Remote → Check Automatically**, or look right away with **Help → Check for Updates…**.
 - **Edit → Appearance** switches the app's own window between light, dark and the same as your Mac.
 - **Window → Log** shows what the app is doing, useful if something goes wrong.
@@ -116,12 +119,13 @@ After that it opens with a normal double-click.
 
 ### Without the app
 
-The download also has the version that runs in Terminal, for a macOS older than 11 or if you prefer
-it. Double-click **`Start Legacy Remote.command`** in the **Legacy Remote** folder. macOS blocks it
+The [full download](https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote-Full.zip) also has the version that runs in Terminal, for a macOS older than
+11 or if you prefer it. Unzip it and double-click **`Start Legacy Remote.command`** in the **Legacy
+Remote** folder. macOS blocks it
 the first time in the same way. A Terminal window shows the same addresses and pairing code:
 
 ```
-Legacy Remote 0.4.0
+Legacy Remote 0.5.2
 MIDI ports: Legacy Remote, Legacy Remote XT 1, … Legacy Remote XT 7 (64 strips)
 
 Open one of these addresses on your iPad, tablet or PC:
@@ -199,7 +203,7 @@ The screenshot at the top of this guide shows the whole surface:
   `PL` for plug-ins), the bar or time position, the tempo, and the transport buttons. On narrow
   screens such as a phone held upright, the transport buttons move to a row of their own.
 - **Channel strips:** one per Logic track, with the master fader fixed on the right, and above it
-  MUTE and SOLO [for all the tracks](#mute-and-solo-for-all-the-tracks).
+  UNMUTE and SOLO [for all the tracks](#mute-and-solo-for-all-the-tracks).
 - **Bottom bar:** the views (Volume, Sends, Plug-ins; the green one is open), then Undo, Save and
   Marker.
 
@@ -210,7 +214,7 @@ for longer faders.
 <p>
   <img src="images/phone-portrait.png" alt="Legacy Remote on a phone held upright" width="240">
   &nbsp;
-  <img src="images/ipad-portrait.png" alt="Legacy Remote on an iPad held upright" width="360">
+  <img src="images/ipad-portrait.png" alt="Legacy Remote on an iPad held upright, in Dark mode, with the tempo keypad open" width="360">
 </p>
 
 ### Transport
@@ -235,7 +239,12 @@ The green number beside the bar position is the project's tempo. Tap it to chang
 **−** change it by 1 BPM (hold them to keep going), or type a whole number from 5 to 990 and tap
 **Set**. Tap anywhere else to close the keypad.
 
-<img src="images/ipad-tempo.png" alt="The tempo keypad: digits, plus and minus, Clear and Set" width="600">
+To set the tempo by feel, tap **Tap** in time with the music. From the second tap on, Logic
+follows: the tempo is the average of your last five taps, in whole BPM. Stop for more than two
+seconds, or close the keypad, and the next tap starts a new count. On a phone held sideways, **Tap**
+is the tall key on the right.
+
+<img src="images/ipad-tempo.png" alt="The tempo keypad: digits, plus and minus, Clear, Set and Tap" width="600">
 
 - For decimals, such as 98.5, set the tempo in Logic. The page shows them, and **+** and **−** keep
   them.
@@ -273,21 +282,19 @@ in **System Settings → Privacy & Security → Accessibility** (if it isn't in 
 
 Each strip shows, from top to bottom:
 
-- **Value**: normally the knob's value (the pan position); while you touch a fader it shows the
-  level in dB, e.g. `-7,6`.
 - **Ridged grip band**: swipe here (or across the names) to scroll through the tracks.
-- **Knob (V-Pot)**: drag up or down to turn it; tap it to press (for example, to reset pan to the
-  centre). In the Volume view it's the pan.
+- **Knob (V-Pot)**: drag up or down to turn it; tap it to press. While you hold it, its value
+  shows on it. In the Volume view it's the pan: double-tap it to put the pan back in the centre.
 - **MUTE / SOLO / REC / SEL**: mute, solo, record arm and select the track.
-- **Fader** with a dB scale beside it.
+- **Fader** with a dB scale beside it. While you touch it, it shows the level in dB, e.g. `-7,6`.
 - **Track name**. The selected track's strip is lighter, with its name on white.
 
-On a very short screen, such as a small phone held sideways, the value and the grip band are left
-out: swipe across the names to scroll.
+On a very short screen, such as a small phone held sideways, the grip band is left out: swipe
+across the names to scroll.
 
 **Moving faders:** put your finger anywhere between the buttons and the track name and drag. Movement is
 relative, so touching a fader never makes it jump. While your finger is on a fader, Logic's
-automation and other devices don't move it.
+automation and other devices don't move it. **Double-tap a fader** to put it at 0 dB.
 
 A fader that looks **faded out** is one whose position Logic hasn't reported yet. The page won't
 move it until Logic sends the position, so your mix can't jump; this normally clears within a
@@ -297,7 +304,7 @@ moment.
 
 The two buttons above the master, under **ALL**:
 
-- **MUTE** is lit while any track is muted. Tap it to unmute them all. It doesn't bring the mutes
+- **UNMUTE** (UN on a phone) is lit while any track is muted. Tap it to unmute them all. It doesn't bring the mutes
   back afterwards.
 - **SOLO** is lit while any track is soloed. Tap it to clear every solo, and again to bring the same
   ones back. With none to bring back, it solos the selected track.
@@ -307,7 +314,8 @@ leaves them out. Telling them apart can take a second.
 
 ### Scrolling through tracks
 
-Swipe left or right across the track names or the grip band. The thin bar along the top of
+Swipe left or right across the track names or the grip band. A quick flick carries on for a
+moment before it settles. The thin bar along the top of
 the strips shows which part of the mixer you're seeing, and ‹ › arrows appear when there are more
 tracks off-screen. Strips after your last track are hidden; new tracks appear as soon as you add
 them in Logic.
@@ -351,15 +359,34 @@ Tap **Plug-ins** to work on the selected track's plug-ins (tap **SEL** on a stri
 track). The faders and knobs make way for a panel; the track names and MUTE, SOLO, REC and SEL
 stay.
 
-<img src="images/ipad-plugins.png" alt="The Plug-ins view: the selected track's plug-ins as tiles, each with an On/Off switch" width="600">
+<img src="images/ipad-plugins.png" alt="The Plug-ins view: the selected track's plug-ins as a column of blue slots, like Logic's channel strip" width="600">
 
-- The panel lists the track's plug-ins as tiles. Tap one to open it, or tap its **On/Off**
-  switch to turn it on or off (bypass it).
-- A plug-in's settings show as tiles with their values. **Drag a tile sideways** to change that
-  setting; tap it to switch a setting that is on or off. **◀ ▶** show more when they don't all fit.
+- The panel lists the track's plug-ins as a column of slots, like Logic's channel strip: the name,
+  the insert's number at the right and a power switch at the left. Tap a name to open the plug-in,
+  or tap the switch to turn it on or off (bypass it; a plug-in that is off is grey). A turning ring
+  shows while the list loads or a plug-in opens. Select another track and its list shows.
+- On a phone held sideways, the strips move to the left and the plug-ins take the right of the
+  screen, at full height.
+- The **Compressor**, **Noise Gate**, **DeEsser 2**, **Adaptive Limiter** and **Gain** open laid
+  out like their windows in Logic, with knobs, buttons and meters:
+  - **Drag a knob** up or down (or sideways) to turn it; tap a button to switch it. On some knobs,
+    such as Gain, Balance and the Compressor's Make Up, a **double tap** brings it back to 0.
+  - The Compressor's **Circuit Type** buttons switch the circuit; each one shows only the
+    controls Logic has for it. Tap its display to switch between the **Meter** and the **Graph**
+    (the curve, with the gain reduction over time).
+  - Mackie Control doesn't send a plug-in's gain reduction, so the Compressor's, DeEsser 2's and
+    the Adaptive Limiter's meters are worked out from the selected track's level and the
+    settings: a guide to how hard they work, not a reading.
+  - **Tiles** shows the same settings as tiles, and **Graph** goes back.
+  - On a phone the controls become compact rows, a page at a time.
+
+  <img src="images/ipad-plugin-settings.png" alt="The Compressor laid out like Logic's window: Circuit Type buttons, the gain reduction meter and knobs" width="600">
+
+- Other plug-ins show their settings as tiles with their values. **Drag a tile sideways** to change
+  that setting; tap it to switch a setting that is on or off. **◀ ▶** show more when they don't all
+  fit.
+- The **power button** next to the plug-in's name turns the open plug-in on or off (bypasses it).
 - **‹ Plug-ins** goes back to the list.
-
-  <img src="images/ipad-plugin-settings.png" alt="A compressor's settings as tiles: drag one sideways to change it" width="600">
 
 - The **Channel EQ** opens as a graph, like Logic's own:
   - **Drag a point** to change that band: left and right for frequency, up and down for gain.
@@ -368,8 +395,11 @@ stay.
   - **Tap a point** to select it. The bar below shows its values, with **On/Off**, **Q −** and
     **Q +**, and **Slope** for the low and high cut.
   - **Double-tap a point** to set its gain back to 0 dB (on a cut: Q back to 0.71, no bump).
+  - The **Gain** slider at the right is the EQ's overall gain: drag it, or double-tap it for 0 dB.
+  - **Processing** (on stereo tracks: Stereo, Left, Right, Mid or Side) and **Gain-Q Couple** open
+    a list to choose from; **Oversampling** switches on and off.
 
-  <img src="images/ipad-eq.png" alt="The Channel EQ as a graph: drag the points to shape the EQ" width="600">
+  <img src="images/ipad-eq.png" alt="The Channel EQ as a graph, with its Gain slider, Processing, Gain-Q Couple and Oversampling: drag the points to shape the EQ" width="600">
 
 - Tap **Volume** or **Sends** to go back.
 

@@ -66,20 +66,37 @@ EQ = PLUGINS + ".then(function () { return tap(tile(0)); }).then(function () { r
 TEMPO = ("tap(document.getElementById('tempo')).then(function () { return wait(300); })"
          ".then(function () { return tap(key('1')); }).then(function () { return tap(key('2')); })"
          ".then(function () { return tap(key('8')); }).then(function () { return wait(300); })")
+# The n-th plug-in in the demo's Lead V list (0 Channel EQ, 1 Compressor, 2 Noise Gate,
+# 3 DeEsser 2, 4 Gain, 5 Adaptive Limiter), opened
+def plugin(n, wait=3000):
+    return PLUGINS + (".then(function () { return tap(tile(%d)); })"
+                      ".then(function () { return wait(%d); })" % (n, wait))
+
+
 VOLUME = "tap(button('Volume')).then(function () { return wait(2500); })"
 
 # name, width, height, mobile, taps before the shot (None: the page as it opens), theme
 SHOTS = [
     ("ipad-landscape", 1024, 768, True, None, "grey"),
-    ("ipad-portrait", 768, 1024, True, None, "dark"),
+    ("ipad-portrait", 768, 1024, True, TEMPO, "dark"),
     ("phone-portrait", 390, 844, True, None, "grey"),
-    ("phone-landscape", 844, 390, True, TEMPO, "grey"),
+    ("phone-landscape", 844, 390, True, None, "grey"),
     ("ipad-sends", 1024, 768, True, SENDS, "grey"),
     ("ipad-plugins", 1024, 768, True, PLUGINS, "grey"),
     ("ipad-plugin-settings", 1024, 768, True, SETTINGS, "grey"),
     ("ipad-eq", 1024, 768, True, EQ, "grey"),
     ("ipad-tempo", 1024, 768, True, TEMPO, "grey"),
+    # The website's Graphic Plug-in Interface: just the plug-in's panel (see CROP)
+    ("plugin-eq", 1024, 768, True, plugin(0, 5000), "grey"),
+    ("plugin-comp", 1024, 768, True, plugin(1), "grey"),
+    ("plugin-gate", 1024, 768, True, plugin(2), "grey"),
+    ("plugin-deess", 1024, 768, True, plugin(3), "grey"),
+    ("plugin-gain", 1024, 768, True, plugin(4), "grey"),
+    ("plugin-limit", 1024, 768, True, plugin(5), "grey"),
 ]
+# Pictures cut down to one element of the page (a CSS selector: the first one on screen)
+CROP = {name: ".plugins" for name in ("plugin-eq", "plugin-comp", "plugin-gate", "plugin-deess",
+                                      "plugin-gain", "plugin-limit")}
 
 
 class DevTools(object):
@@ -171,7 +188,16 @@ def main():
             time.sleep(6)  # past the first latency reading (pings every 5 s)
             if taps:
                 tools.call("Runtime.evaluate", expression=HELPERS + taps, awaitPromise=True)
-            shot = tools.call("Page.captureScreenshot", format="png")
+            options = {}
+            if name in CROP:
+                # the first one on screen (the Sends view uses the same class)
+                box = tools.call("Runtime.evaluate", returnByValue=True, expression=(
+                    "[].map.call(document.querySelectorAll(%s), function (e) {"
+                    " var r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })"
+                    ".filter(function (r) { return r[2] > 0 && r[3] > 0; })[0]" % json.dumps(CROP[name])))
+                x, y, w, h = box["result"]["value"]
+                options["clip"] = {"x": x, "y": y, "width": w, "height": h, "scale": 1}
+            shot = tools.call("Page.captureScreenshot", format="png", **options)
             if taps:
                 # Back to the Volume view, so the next shot opens as usual.
                 tools.call("Runtime.evaluate", expression=HELPERS + VOLUME, awaitPromise=True)

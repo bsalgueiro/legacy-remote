@@ -48,11 +48,14 @@
   var SWITCH_W = 54;        // the On/Off switch at the left of a plug-in slot
   var SLOT_H = 40;          // the list of plug-ins: one under the other, as in Logic's strip
   var SLOT_W = 190;         // ...at most this wide
+  var SLOT_PAD = 24;        // ...and this far in from the panel's sides (half that at the top)
   var SLOT_SWITCH_W = 32;   // a slot's power switch, at its left
   var SLOTS = 8;            // a track's insert slots
   var STEP_WAIT = 500;      // ms for Logic to show the next slot (Up, Down)...
   var STEP_SETTLE = 80;     // ...and after it did, for its names to come too
   var STEP_MAX = 24;        // most steps to read or reach a slot
+  var SWITCH_WAIT = 500;    // ms after switching a plug-in on or off before opening it again
+  var HOLD_MAX = 20000;     // ms the page stays as it was at most, while switching
 
   /*
    * host.el, host.place, host.setText, host.bindPointer, host.send(msg),
@@ -65,6 +68,9 @@
     var back = host.el('div', 'btn plugins-back', head);
     host.el('span', 'plugins-back-arrow', back);   // a chevron, drawn in style.css
     host.setText(host.el('span', '', back), 'Plug-ins');
+    var power = host.el('div', 'btn plugins-power', head);   // the open plug-in on or off
+    host.el('span', 'plugins-power-ring', power);           // a power symbol, drawn in style.css
+    host.el('span', 'plugins-power-bar', power);
     var title = host.el('div', 'plugins-title', head);
     var prev = host.el('div', 'btn', head);
     host.setText(prev, '◀');
@@ -115,6 +121,11 @@
     var eq = null;
     var tilesWanted = false;  // the Compressor as tiles, not as its graph
     var headKey = '';         // how the head's buttons were last placed
+    var opened = null;        // the plug-in opened from the list: { item, track, eq }
+    var switching = null;     // switching it on or off (see switchOpen)
+    var holding = 0;          // since when the page stays as it was (see hold)
+    var holdTimer = null;
+    var cover = null;
 
     var graphOpts = {
       parent: body, el: host.el, place: host.place, setText: host.setText,
@@ -154,11 +165,20 @@
       }
     }
 
-    // The graph view for the open plug-in, if it has one.
+    // The graph view for the open plug-in, if it has one. The settings shown tell
+    // first: the name may be one the views don't know (a bypassed plug-in's is
+    // shorter: "*DeEs2") or still the plug-in's before, while Logic redraws.
     function graphFor(plugin, items) {
-      for (var k = 0; k < graphs.length; k++) {
-        var g = graphs[k];
-        if (plugin ? g.lib[g.isIt](plugin) : g.lib[g.looksLike](items)) {
+      var k, g;
+      for (k = 0; k < graphs.length; k++) {
+        g = graphs[k];
+        if (g.lib[g.looksLike](items)) {
+          return g.view;
+        }
+      }
+      for (k = 0; plugin && k < graphs.length; k++) {
+        g = graphs[k];
+        if (g.lib[g.isIt](plugin)) {
           return g.view;
         }
       }
@@ -195,6 +215,11 @@
       mine = true;
       listTrack = null;
       stopWalk();
+      switching = null;
+      if (what === 'list') {
+        opened = null;
+        hold(false);
+      }
       if (what === 'list' && !keep) {
         read = false;         // read them again: they may have changed on the Mac
       }
@@ -207,7 +232,7 @@
       kind = problem = '';
       page = 0;
       tilesWanted = false;
-      if (eq) {
+      if (eq && !holding) {     // (held: the EQ stays shown, and reads Logic again after)
         eq.stop();
       }
       changed();
@@ -226,6 +251,7 @@
       page = Math.min(Math.ceil(items.length / pageSize()) - 1, page + 1);
       render();
     });
+    onTap(power, switchOpen);
     onTap(modeBtn, function () {
       tilesWanted = !tilesWanted;
       render();
@@ -291,23 +317,7 @@
                 }
               });
             } else if (item.slot) {
-              plugin = item.value;
-              var isEq = display.isChannelEq(item.value);
-              ask('settings');
-              if (isEq) {
-                host.tap('eq');
-              } else {
-                walkTo(item.slot, function (ok) {
-                  if (ok) {
-                    knob(item, true);
-                    knob(item, false);
-                  } else {
-                    waiting = null;
-                    problem = 'Logic isn\u2019t showing the plug-ins. Tap Plug-ins to try again.';
-                    render();
-                  }
-                });
-              }
+              openSlot(item);
             } else {
               turn(item);
               knob(item, true);
@@ -317,6 +327,169 @@
         };
       });
       return t;
+    }
+
+    // Open a slot's plug-in from the list: the Channel EQ with EQ, any other by
+    // stepping to its slot and pressing the track's knob.
+    function openSlot(item) {
+      var isEq = display.isChannelEq(item.value);
+      plugin = item.value;
+      ask('settings');
+      opened = { item: item, track: host.trackName ? host.trackName() : '', eq: isEq };
+      if (isEq) {
+        host.tap('eq');
+        return;
+      }
+      walkTo(item.slot, function (ok) {
+        if (ok) {
+          knob(item, true);
+          knob(item, false);
+        } else {
+          waiting = null;
+          problem = 'Logic isn’t showing the plug-ins. Tap Plug-ins to try again.';
+          render();
+        }
+      });
+    }
+
+    // ----- the open plug-in on or off -----
+    //
+    // Logic has no way to switch the open plug-in over Mackie Control (as tried with
+    // Logic 11: no Bypass among its settings; Shift + a knob switches nothing; Mute
+    // mutes the track). So the power button does what the list's switch does, out of
+    // sight: Plug-in, to every track's plug-ins; Up or Down to its slot; Shift + the
+    // track's knob; then opens it again. Its state is the "*" read with the list.
+
+    // Is the open plug-in on? null if the view doesn't know which slot it is in
+    // (opened on the Mac, or another track's since).
+    function openOn() {
+      if (!opened || !opened.track || (listTrack !== null && listTrack !== opened.track)) {
+        return null;
+      }
+      var rec = inSlots[opened.track], raw = rec && rec.slots[opened.item.slot];
+      if (raw === undefined || raw === '' || /^-+$/.test(raw)) {
+        return opened.item.on;
+      }
+      return raw.charAt(0) !== '*';
+    }
+
+    // Note the slot as on or off, until Logic's displays say again.
+    function noteOn(on) {
+      var rec = inSlots[opened.track], name = opened.item.value;
+      opened.item.on = on;
+      if (rec) {
+        rec.slots[opened.item.slot] = on ? name : '*' + name;
+      }
+    }
+
+    function switchOpen() {
+      var on = openOn();
+      if (on === null || switching || waiting || walk) {
+        return;
+      }
+      mine = true;
+      presses = [];
+      turned = null;
+      redraw = redrawing = false;
+      switching = { stage: 'leave', since: time(), was: on };
+      noteOn(!on);              // shows at once; put back if it can't be done
+      hold(true);
+      host.tap('plugin');
+      changed();
+      render();
+    }
+
+    // While it switches, the page stays as it was: Logic goes through every track's
+    // plug-ins and back, and would make the strips and this view flash. The plug-in
+    // stays shown (covered, so a touch can't turn another track's knob meanwhile), and
+    // all catches up once Logic shows it again (see settle), or after HOLD_MAX.
+    function hold(on) {
+      if (!!holding === on) {
+        return;
+      }
+      holding = on ? time() : 0;
+      if (on && !cover) {
+        cover = host.el('div', 'plugins-cover', root);   // over the EQ's graph too
+        host.bindPointer(cover, function () {
+          return { start: function () {}, move: function () {}, end: function () {} };
+        });
+        placeCover();
+      }
+      setVisible(cover, on);
+      if (host.hold) {
+        host.hold(on);
+      }
+      clearTimeout(holdTimer);
+      holdTimer = on ? setTimeout(function () {
+        hold(false);
+        render();
+      }, HOLD_MAX) : null;
+    }
+
+    function placeCover() {
+      if (cover && size.w) {
+        host.place(cover, 0, HEAD_H, size.w, size.h);
+      }
+    }
+
+    // It couldn't be done: back to the list, with why.
+    function switchFailed() {
+      hold(false);
+      noteOn(switching.was);
+      switching = null;
+      opened = null;
+      stopWalk();
+      waiting = null;
+      items = [];
+      kind = '';
+      problem = 'Logic isn’t showing the plug-ins. Tap Plug-ins to try again.';
+    }
+
+    // One step of switching, once the displays are still: now, what they show.
+    function stepSwitch(now) {
+      var s = switching, t = time();
+      if (s.stage === 'leave') {
+        if (now.kind === 'across') {
+          s.stage = 'walk';
+          walkTo(opened.item.slot, function (ok) {
+            if (switching !== s) {
+              return;
+            }
+            if (!ok) {
+              switchFailed();
+              render();
+              return;
+            }
+            toggle(opened.item);
+            s.stage = 'switched';
+            s.since = time();
+            again(SWITCH_WAIT);
+          });
+        } else if (now.kind === 'list') {
+          if (!press('plugin')) {            // Logic's own list: once more (see the top)
+            switchFailed();
+          }
+        } else if (t - s.since > OPEN_WAIT) {
+          switchFailed();
+        } else {
+          again(QUIET * 2);
+        }
+      } else if (s.stage === 'switched') {
+        if (t - s.since < SWITCH_WAIT) {
+          again(s.since + SWITCH_WAIT - t);
+          return;
+        }
+        // Logic's message ("Insert 6 Bypass (Gain (s))") covers the track names for a
+        // moment: wait for every track's plug-ins to show again.
+        if (!acrossSlot() && t - s.since < OPEN_WAIT) {
+          again(QUIET * 2);
+          return;
+        }
+        noteSlots();            // on or off, as Logic now shows it (the EQ opens without stepping)
+        var item = opened.item;
+        switching = null;
+        openSlot(item);
+      }
     }
 
     // A setting is changed here.
@@ -384,6 +557,11 @@
       }
       var now = display.readPlugin(host.lcd(), assigned, acrossLine, waiting === 'list' || !acrossLine);
       var graph = !!eq && eq.isOpen();
+      if (switching) {
+        stepSwitch(now);
+        render();
+        return;
+      }
       if (now.plugin) {
         plugin = now.plugin;
       }
@@ -468,6 +646,9 @@
       if (waiting && !settleTimer) {
         again(OPEN_WAIT + 50);
       }
+      if (holding && !waiting) {
+        hold(false);          // switched, and the plug-in is open again (or a problem shows)
+      }
       render();
     }
 
@@ -485,7 +666,7 @@
     // Note every track's plug-in in the slot shown: over its name, "*" before one that's off.
     function noteSlots() {
       var at = acrossSlot(), lcd = host.lcd(), u, ch, name, rec;
-      if (!at) {
+      if (!at || labelsShown()) {
         return;
       }
       acrossLine = lcd[0][0];
@@ -504,6 +685,18 @@
 
     function trim(text) {
       return text.replace(/^\s+|\s+$/g, '');
+    }
+
+    // With Name/Value the other way, Logic shows the slot's label ("Ins3Pl") for every
+    // track instead of its plug-in: not names to keep.
+    function labelsShown() {
+      var lcd = host.lcd(), count = 0, ch;
+      for (ch = 0; lcd && lcd[0] && ch < 8; ch++) {
+        if (/^Ins\dPl$/.test(trim((lcd[0][1] || '').substr(ch * display.CELL, display.CELL)))) {
+          count++;
+        }
+      }
+      return count >= 2;
     }
 
     // The selected track's list, from what was read.
@@ -559,7 +752,7 @@
     // first and the last one, the press does nothing.
     function walkTo(to, done) {
       stopWalk();
-      walk = { to: to, up: !to, done: done, steps: 0, from: 0, timer: null };
+      walk = { to: to, up: !to, done: done, steps: 0, from: 0, timer: null, labels: 0 };
       stepWalk();
     }
 
@@ -584,6 +777,18 @@
       var at = acrossSlot(), down;
       if (!at || !mine || walk.steps >= STEP_MAX) {
         endWalk(false);
+        return;
+      }
+      if (labelsShown()) {
+        // Labels, not plug-ins: Name/Value the other way, then this slot again.
+        if (walk.labels >= 2) {
+          endWalk(false);
+          return;
+        }
+        walk.labels++;
+        waitingSince = time();
+        host.tap('name_value');
+        walk.timer = setTimeout(stepWalk, STEP_WAIT);
         return;
       }
       noteSlots();
@@ -682,6 +887,14 @@
       host.setText(title, (name ? name + ' · ' : '') + what);
       var withBack = !list && waiting !== 'list';
       setVisible(back, withBack);
+      // the open plug-in's power button: lit when it's on (as it will be, while switching)
+      var on = switching ? !switching.was : withBack && !problem ? openOn() : null;
+      setVisible(power, on !== null);
+      power.className = 'btn plugins-power' + (on ? ' on' : '') + (holding ? ' busy' : '') +
+        (power.className.indexOf(' pressed') >= 0 ? ' pressed' : '');
+      if (holding) {
+        return;               // the rest stays as it was (see hold)
+      }
       var per = pageSize();
       var pages = Math.max(1, Math.ceil(items.length / per));
       page = Math.min(page, pages - 1);
@@ -696,7 +909,7 @@
       setVisible(next, pages > 1 && !graph && !curve);
       setVisible(modeBtn, drawn);
       host.setText(modeBtn, curve ? 'Tiles' : 'Graph');
-      placeHead(drawn, pages > 1 && !graph && !curve, withBack);
+      placeHead(drawn, pages > 1 && !graph && !curve, withBack, on !== null);
       var busy = !graph && !curve && !problem && (!!waiting || !kind);
       host.setText(note, graph || curve ? '' : problem ? problem : waiting === 'settings' ? 'Opening…' : waiting || !kind ? 'Loading…' :
         items.length ? '' : list ? 'No plug-ins on this track. Tap SEL on another track.' : 'Nothing to show');
@@ -731,7 +944,7 @@
               // the list: one under the other, as in Logic's channel strip
               // (on a short screen, the column goes on beside it)
               var col = Math.floor(i / slot.rows), row = i % slot.rows;
-              host.place(tile.root, GAP + col * (slot.w + GAP), GAP + row * (slot.h + GAP / 2), slot.w, slot.h);
+              host.place(tile.root, SLOT_PAD + col * (slot.w + GAP), SLOT_PAD / 2 + row * (slot.h + GAP / 2), slot.w, slot.h);
               tile.value.style.lineHeight = tile.label.style.lineHeight = (slot.h - 2) + 'px';
             } else {
               tile.value.style.lineHeight = tile.label.style.lineHeight = '';   // a tile again
@@ -744,10 +957,11 @@
       }
     }
 
-    // The head: ‹ Plug-ins, the title, then (a Compressor) Graph/Tiles and ◀ ▶.
-    // The list has no ‹ Plug-ins: the title starts at the left.
-    function placeHead(withMode, withPages, withBack) {
-      var w = size.w, key = w + ':' + withMode + ':' + withPages + ':' + withBack;
+    // The head: ‹ Plug-ins, the power button (a plug-in opened from the list), the
+    // title, then (a Compressor) Graph/Tiles and ◀ ▶. The list has no ‹ Plug-ins:
+    // the title starts at the left.
+    function placeHead(withMode, withPages, withBack, withPower) {
+      var w = size.w, key = w + ':' + withMode + ':' + withPages + ':' + withBack + ':' + withPower;
       if (key === headKey || !w) {
         return;
       }
@@ -763,6 +977,10 @@
         right -= 64 + GAP;
       }
       var left = withBack ? 116 + 3 * GAP : 2 * GAP;
+      if (withPower) {
+        host.place(power, left - GAP, 4, bh, bh);
+        left += bh + GAP;
+      }
       host.place(title, left, 0, Math.max(0, right - left - GAP), HEAD_H);
     }
 
@@ -794,6 +1012,9 @@
         });
         mine = false;
         waiting = null;
+        switching = null;
+        opened = null;
+        hold(false);
         stopWalk();
         clearTimeout(settleTimer);
         settleTimer = null;
@@ -912,15 +1133,16 @@
         host.place(body, 0, HEAD_H, w, size.h);
         host.place(note, 0, size.h / 2 - 20, w, 40);
         host.place(spinner, Math.round(w / 2 - 14), Math.round(size.h / 2 - 60), 28, 28);
+        placeCover();
         note.style.lineHeight = '40px';
         var cols = Math.max(1, Math.floor((size.w + GAP) / (TILE_W + GAP)));
         var rows = Math.max(1, Math.floor((size.h - GAP) / (TILE_H + GAP)));
         perPage = cols * rows;
         // the list: one column, or (a short screen) more side by side
         slot.h = size.h < 200 ? 30 : SLOT_H;
-        slot.rows = Math.max(1, Math.floor((size.h - GAP) / (slot.h + GAP / 2)));
-        var slotCols = slot.rows < 4 ? Math.max(1, Math.floor((size.w - GAP) / (200 + GAP))) : 1;
-        slot.w = Math.min(SLOT_W, Math.floor((size.w - GAP) / slotCols) - GAP);
+        slot.rows = Math.max(1, Math.floor((size.h - SLOT_PAD) / (slot.h + GAP / 2)));
+        var slotCols = slot.rows < 4 ? Math.max(1, Math.floor((size.w - 2 * SLOT_PAD + GAP) / (200 + GAP))) : 1;
+        slot.w = Math.min(SLOT_W, Math.floor((size.w - 2 * SLOT_PAD + GAP) / slotCols) - GAP);
         slotsPerPage = slot.rows * slotCols;
         if (eq) {
           eq.layout(w, h - HEAD_H, HEAD_H);   // the graph covers the tiles

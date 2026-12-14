@@ -180,7 +180,10 @@ enum Links {
     static let website = URL(string: "https://bsalgueiro.github.io/legacy-remote/")!
     static let guide = URL(string: "https://bsalgueiro.github.io/legacy-remote/guide")!
     static let project = URL(string: "https://github.com/bsalgueiro/legacy-remote")!
-    static let download = URL(string: "https://github.com/bsalgueiro/legacy-remote/releases/latest")!
+    /// The app itself. The release page also lists GitHub's own "Source code" files, easy to take
+    /// for the app, so the app only sends people there to read what's new.
+    static let download = URL(string: "https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip")!
+    static let whatsNew = URL(string: "https://github.com/bsalgueiro/legacy-remote/releases/latest")!
     static let latest = URL(string: "https://api.github.com/repos/bsalgueiro/legacy-remote/releases/latest")!
     /// Beta Features builds are pre-releases tagged "beta-<build>", which "latest" never returns.
     static let releases = URL(string: "https://api.github.com/repos/bsalgueiro/legacy-remote/releases?per_page=30")!
@@ -669,6 +672,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func openWebsite() { NSWorkspace.shared.open(Links.website) }
     @objc private func openProject() { NSWorkspace.shared.open(Links.project) }
     @objc private func openDownload() { NSWorkspace.shared.open(Updates.download) }
+    @objc private func openWhatsNew() { NSWorkspace.shared.open(Links.whatsNew) }
 
     @objc private func showAbout() {
         let centered = NSMutableParagraphStyle()
@@ -716,18 +720,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 alert.messageText = "Couldn't check for updates"
                 alert.informativeText = "GitHub, where new versions are published, didn't answer. Check the Mac's "
                     + "internet connection and try again."
-            } else if let newer = Updates.available {
-                alert.messageText = "\(Edition.name) \(Updates.label(newer)) is available"
-                alert.informativeText = "You have \(Updates.label(Updates.current)). The download page says what's new. Quit this "
-                    + "version before you open the new one."
-                alert.addButton(withTitle: "Open Download Page")
-                alert.addButton(withTitle: "Later")
+            } else if Updates.available != nil {
+                self?.offerUpdate()
+                return
             } else {
                 alert.messageText = "\(Edition.name) is up to date"
                 alert.informativeText = "\(Updates.label(Updates.current)) is the latest version."
             }
             NSApp.activate(ignoringOtherApps: true)
-            if alert.runModal() == .alertFirstButtonReturn && reached && Updates.available != nil { self?.openDownload() }
+            alert.runModal()
+        }
+    }
+
+    /// Download gets the app's ZIP itself; What's New opens the release page to read.
+    @objc private func offerUpdate() {
+        guard let newer = Updates.available else { return }
+        let alert = NSAlert()
+        alert.messageText = "\(Edition.name) \(Updates.label(newer)) is available"
+        // The beta's Download opens its pre-release page, where what's new is too.
+        alert.informativeText = "You have \(Updates.label(Updates.current)). "
+            + (Edition.isBeta ? "Download opens its page on GitHub."
+                              : "Download saves the new version as a ZIP in your Downloads folder.")
+            + " Quit this version before you open the new one."
+        alert.addButton(withTitle: "Download")
+        if !Edition.isBeta { alert.addButton(withTitle: "What's New") }
+        alert.addButton(withTitle: "Later")
+        NSApp.activate(ignoringOtherApps: true)
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: openDownload()
+        case .alertSecondButtonReturn where !Edition.isBeta: openWhatsNew()
+        default: break
         }
     }
 
@@ -839,8 +861,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         versionLabel.font = .systemFont(ofSize: 11)
         versionLabel.textColor = .tertiaryLabelColor
         updateButton.target = self
-        updateButton.action = #selector(openDownload)
-        updateButton.toolTip = "Opens the download page"
+        updateButton.action = #selector(offerUpdate)
+        updateButton.toolTip = "Download the new version, or see what's new"
         let version = NSStackView(views: [versionLabel, updateButton])
         version.spacing = 12
 
