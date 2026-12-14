@@ -222,17 +222,11 @@
       var busH = big ? BUS_H + 4 : BUS_H, levelH = big ? LEVEL_H + 2 : LEVEL_H;
       var extra = 4 + levelH + 4 + busH + 10;          // under the knob: level, then bus
       var cellW = big ? knob + 52 : Math.max(64, Math.min(92, w / Math.min(n, 4)));
-      var cols, rows;
-      if (big) {
-        // As many rows as fit, in even columns
-        rows = Math.max(1, Math.floor(h / (knob + extra)));
-        cols = Math.ceil(n / rows);
-        rows = Math.ceil(n / cols);        // even columns: 2 and 2 rather than 3 and 1
-      } else {
-        // Across a row, then the next row; smaller knobs where the rows don't fit
-        cols = Math.max(1, Math.floor(w / cellW));
-        rows = Math.ceil(n / cols);
-        knob = Math.max(24, Math.min(knob, Math.floor(h / rows) - extra));
+      // Across a row, then the next row; smaller knobs where the rows don't fit
+      var cols = Math.max(1, Math.floor(w / cellW));
+      var rows = Math.ceil(n / cols);
+      knob = Math.max(24, Math.min(knob, Math.floor(h / rows) - extra));
+      if (!big) {
         cellW = w / cols;
       }
       var cellH = knob + extra;
