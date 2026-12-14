@@ -188,7 +188,7 @@ class MenuPermissionTest(unittest.IsolatedAsyncioTestCase):
             return 121
         reading = asyncio.ensure_future(bridge._menu_call(removed_while_reading))
         self.assertIsNone(await reading)
-        self.assertEqual(sent, [{"t": "marker", "v": False},       # Marker hides
+        self.assertEqual(sent, [{"t": "menu", "v": False},         # Marker and Low Lat hide
                                 {"t": "led", "u": 0, "name": "low_latency", "ch": None, "v": 0},
                                 {"t": "tempo", "v": None}])
         bridge._set_low_latency(True)           # a late answer doesn't bring it back

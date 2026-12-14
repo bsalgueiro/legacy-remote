@@ -74,8 +74,9 @@
     { name: 'record', icon: 'i-rec' },
     { name: 'cycle', label: 'Cycle' },
     { name: 'click', label: 'Click' },
-    // Not a Mackie Control button: the bridge toggles it in Logic's Record menu.
-    { name: 'low_latency', label: 'Low Lat', wrap: true }
+    // Not a Mackie Control button: the bridge toggles it in Logic's Record menu, so
+    // it's shown only while macOS lets it (state.menu); the others take its place otherwise.
+    { name: 'low_latency', label: 'Low Lat', wrap: true, menu: true }
   ];
 
   // null = a gap between groups
@@ -106,8 +107,8 @@
     { name: 'undo', label: 'Undo' },
     { name: 'save', label: 'Save' },
     // Not a Mackie Control button: the bridge clicks Create Marker in Logic's menu. Shown
-    // only while macOS lets it (state.marker); Undo and Save take its place otherwise.
-    { name: 'marker', label: 'Marker' }
+    // only while macOS lets it (state.menu); Undo and Save take its place otherwise.
+    { name: 'marker', label: 'Marker', menu: true }
   ];
 
   // Sends shows only the last two: Logic uses Mute and Solo for the sends there.
@@ -130,7 +131,7 @@
   var state = {
     bridge: false,
     paused: false,
-    marker: false,  // the bridge can add markers in Logic (macOS allows it)
+    menu: false,    // the bridge can use Logic's menus (macOS allows it): Marker, Low Lat
     logic: false,
     latency: null,
     units: 0,
@@ -1586,13 +1587,13 @@
     renderStatus();
   }
 
-  function bottomShown(button) {
-    return button.name !== 'marker' || state.marker;
+  function shown(button) {
+    return !button.menu || state.menu;
   }
 
-  function setMarker(on) {
-    if (!!on !== state.marker) {
-      state.marker = !!on;
+  function setMenu(on) {
+    if (!!on !== state.menu) {
+      state.menu = !!on;
       layout();
     }
   }
@@ -1600,7 +1601,7 @@
   function applyState(ev) {
     setTheme(ev.theme);
     setPaused(ev.paused);
-    setMarker(ev.marker);
+    setMenu(ev.menu);
     var units = ev.units || [];
     if (units.length !== state.units) {
       buildStrips(units.length);
@@ -1741,8 +1742,8 @@
       case 'paused':
         setPaused(ev.v);
         break;
-      case 'marker':
-        setMarker(ev.v);
+      case 'menu':
+        setMenu(ev.v);
         break;
       case 'tempo':
         tempo.set(ev.v);
@@ -1994,7 +1995,10 @@
     var displaysW = ui.displays.offsetWidth + 16;
     var statusW = Math.min(170, W * 0.2);
     var tb = ui.transport.childNodes;
-    var n = TRANSPORT.length;
+    var n = 0;     // the buttons shown (Low Lat only while macOS lets it)
+    for (i = 0; i < TRANSPORT.length; i++) {
+      n += shown(TRANSPORT[i]) ? 1 : 0;
+    }
     var tw = Math.min(W * 0.5, n * 66);
     // With the tempo the displays are wider: smaller digits rather than a second row, and
     // in the second row, small enough for the screen.
@@ -2024,8 +2028,14 @@
       tx = W - tw;
       ty = 0;
     }
+    var at = 0;
     for (i = 0; i < tb.length; i++) {
-      place(tb[i], tx + i * bw + 2, ty + 5, bw - 4, barH - 10);
+      tb[i].style.display = shown(TRANSPORT[i]) ? 'block' : 'none';
+      if (!shown(TRANSPORT[i])) {
+        continue;
+      }
+      place(tb[i], tx + at * bw + 2, ty + 5, bw - 4, barH - 10);
+      at++;
       // A long label goes on two lines when it doesn't fit on one (phones): split it
       // at the space ourselves, so it's always exactly two lines, centred.
       var wrap = false;
@@ -2079,14 +2089,14 @@
       for (gi = 0; gi < rows[r].length; gi++) {
         var group = groups[rows[r][gi]];
         // A hidden button's room goes to the others in its group (Marker's to Undo and Save)
-        var shown = 0;
+        var visible = 0;
         for (var j = 0; j < group.length; j++) {
-          shown += bottomShown(BOTTOM[group[j]]) ? 1 : 0;
+          visible += shown(BOTTOM[group[j]]) ? 1 : 0;
         }
-        var gw = shown ? group.length * bbw / shown : bbw;
+        var gw = visible ? group.length * bbw / visible : bbw;
         for (j = 0; j < group.length; j++) {
           var b = buttonOf[group[j]];
-          b.style.display = bottomShown(BOTTOM[group[j]]) ? 'block' : 'none';
+          b.style.display = shown(BOTTOM[group[j]]) ? 'block' : 'none';
           if (b.style.display === 'none') {
             continue;
           }

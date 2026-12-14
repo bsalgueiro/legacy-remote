@@ -172,7 +172,7 @@ class Bridge(object):
         self.menu = logic_menu
         self.menu_allowed = True     # False: don't try, macOS would refuse (see allow_menu)
         self._menu_refused = False   # macOS refused the last time (without the app to tell)
-        self._marker_shown = None    # what the pages were last told about Marker
+        self._menu_shown = None      # what the pages were last told (Marker, Low Lat)
         self._on_no_permission = on_no_permission
         self.low_latency = None      # True / False, None while unknown
         self.tempo = None            # beats per minute, None while unknown
@@ -273,7 +273,7 @@ class Bridge(object):
         units[0]["leds"].update(self._all_lit)
         return {"t": "state", "logic": main["logic"], "tc": main["tc"], "assign": main["assign"],
                 "tempo": self.tempo, "inputs": self.inputs, "names": self._names, "units": units, "theme": self.theme,
-                "paused": self.paused, "marker": self.marker_ok(), "version": __version__}
+                "paused": self.paused, "menu": self.menu_ok(), "version": __version__}
 
     def set_theme(self, name):
         """The colors of every page, one of THEMES (web/style.css has them)."""
@@ -295,22 +295,22 @@ class Bridge(object):
 
     # ----- Low Latency Monitoring Mode and tempo (through Logic's own controls) -----
 
-    def marker_ok(self):
-        """The pages show Marker only while the bridge can use Logic's menus."""
+    def menu_ok(self):
+        """The pages show Marker and Low Lat only while the bridge can use Logic's menus."""
         return bool(self.menu) and self.menu_allowed and not self._menu_refused
 
-    def _tell_marker(self):
-        ok = self.marker_ok()
-        if ok != self._marker_shown:
-            self._marker_shown = ok
-            self._queue({"t": "marker", "v": ok})
+    def _tell_menu(self):
+        ok = self.menu_ok()
+        if ok != self._menu_shown:
+            self._menu_shown = ok
+            self._queue({"t": "menu", "v": ok})
 
     def allow_menu(self, allowed):
         """The app knows whether macOS allows the menus, so the bridge needn't find out."""
         self.menu_allowed = allowed
         self._menu_warned = False
         self._menu_refused = False
-        self._tell_marker()
+        self._tell_menu()
         if not allowed:
             # Nothing follows Logic's any more: don't leave the last ones on the pages.
             self._expect = None
@@ -326,7 +326,7 @@ class Bridge(object):
         except NoPermission:
             if not self._menu_refused:
                 self._menu_refused = True
-                self._tell_marker()
+                self._tell_menu()
             if not self._menu_warned:
                 self._menu_warned = True
                 if self._on_no_permission:
@@ -337,7 +337,7 @@ class Bridge(object):
         self._menu_warned = False
         if self._menu_refused:
             self._menu_refused = False
-            self._tell_marker()
+            self._tell_menu()
         return state if self.menu_allowed else None     # it may have been removed meanwhile
 
     async def _create_marker(self):

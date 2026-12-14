@@ -701,7 +701,7 @@ class LowLatencyTest(unittest.IsolatedAsyncioTestCase):
     async def test_marker_creates_a_marker_in_logic(self):
         menu = FakeMenu()
         hello = await self.start(menu)
-        self.assertIs(hello["marker"], True)
+        self.assertIs(hello["menu"], True)
         self.page.send({"t": "btn", "name": "marker", "down": True})
         self.page.send({"t": "btn", "name": "marker", "down": False})
         await asyncio.sleep(0.1)
@@ -712,20 +712,20 @@ class LowLatencyTest(unittest.IsolatedAsyncioTestCase):
         await self.start(FakeMenu())
         self.bridge.allow_menu(False)
         events = await asyncio.wait_for(self.page.receive(), 2)
-        self.assertIn({"t": "marker", "v": False}, events)
+        self.assertIn({"t": "menu", "v": False}, events)
         self.page.send({"t": "btn", "name": "marker", "down": True})
         await asyncio.sleep(0.1)
         self.assertFalse(hasattr(self.bridge.menu, "markers"))
         self.bridge.allow_menu(True)
         events = await asyncio.wait_for(self.page.receive(), 2)
-        self.assertIn({"t": "marker", "v": True}, events)
+        self.assertIn({"t": "menu", "v": True}, events)
 
     async def test_marker_hides_when_macos_refuses(self):
         menu = FakeMenu(allowed=False)
         await self.start(menu)
         self.page.send({"t": "btn", "name": "marker", "down": True})
         events = await asyncio.wait_for(self.page.receive(), 2)
-        self.assertIn({"t": "marker", "v": False}, events)
+        self.assertIn({"t": "menu", "v": False}, events)
 
     async def test_light_waits_while_logic_is_slow_to_switch(self):
         menu = FakeMenu(on=False)
