@@ -292,6 +292,9 @@ html.dark, .dark body { background: #262626; }
   -webkit-transform-origin: 50% 100%;
   -ms-transform-origin: 50% 100%;
   transform-origin: 50% 100%;
+  /* glides between the ring's steps instead of jumping */
+  -webkit-transition: -webkit-transform .15s ease-out;
+  transition: transform .15s ease-out;
 }
 /* centred: the line becomes a small vertical stripe at the top of the rim */
 .vpot.center .pointer { top: -2px; height: 20%; min-height: 7px; }
