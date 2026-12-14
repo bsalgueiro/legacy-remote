@@ -1,3 +1,3 @@
 """Legacy Remote bridge: turns a browser on any old device into a Mackie Control surface for Logic Pro."""
 
-__version__ = "0.5.2"
+__version__ = "0.6.0"

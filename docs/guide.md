@@ -203,7 +203,7 @@ The screenshot at the top of this guide shows the whole surface:
   `PL` for plug-ins), the bar or time position, the tempo, and the transport buttons. On narrow
   screens such as a phone held upright, the transport buttons move to a row of their own.
 - **Channel strips:** one per Logic track, with the master fader fixed on the right, and above it
-  MUTE and SOLO [for all the tracks](#mute-and-solo-for-all-the-tracks).
+  UNMUTE and SOLO [for all the tracks](#mute-and-solo-for-all-the-tracks).
 - **Bottom bar:** the views (Volume, Sends, Plug-ins; the green one is open), then Undo, Save and
   Marker.
 
@@ -282,17 +282,15 @@ in **System Settings → Privacy & Security → Accessibility** (if it isn't in 
 
 Each strip shows, from top to bottom:
 
-- **Value**: normally the knob's value (the pan position); while you touch a fader it shows the
-  level in dB, e.g. `-7,6`.
 - **Ridged grip band**: swipe here (or across the names) to scroll through the tracks.
-- **Knob (V-Pot)**: drag up or down to turn it; tap it to press. In the Volume view it's the pan:
-  double-tap it to put the pan back in the centre.
+- **Knob (V-Pot)**: drag up or down to turn it; tap it to press. While you hold it, its value
+  shows on it. In the Volume view it's the pan: double-tap it to put the pan back in the centre.
 - **MUTE / SOLO / REC / SEL**: mute, solo, record arm and select the track.
-- **Fader** with a dB scale beside it.
+- **Fader** with a dB scale beside it. While you touch it, it shows the level in dB, e.g. `-7,6`.
 - **Track name**. The selected track's strip is lighter, with its name on white.
 
-On a very short screen, such as a small phone held sideways, the value and the grip band are left
-out: swipe across the names to scroll.
+On a very short screen, such as a small phone held sideways, the grip band is left out: swipe
+across the names to scroll.
 
 **Moving faders:** put your finger anywhere between the buttons and the track name and drag. Movement is
 relative, so touching a fader never makes it jump. While your finger is on a fader, Logic's
@@ -306,7 +304,7 @@ moment.
 
 The two buttons above the master, under **ALL**:
 
-- **MUTE** is lit while any track is muted. Tap it to unmute them all. It doesn't bring the mutes
+- **UNMUTE** (UN on a phone) is lit while any track is muted. Tap it to unmute them all. It doesn't bring the mutes
   back afterwards.
 - **SOLO** is lit while any track is soloed. Tap it to clear every solo, and again to bring the same
   ones back. With none to bring back, it solos the selected track.
@@ -316,7 +314,8 @@ leaves them out. Telling them apart can take a second.
 
 ### Scrolling through tracks
 
-Swipe left or right across the track names or the grip band. The thin bar along the top of
+Swipe left or right across the track names or the grip band. A quick flick carries on for a
+moment before it settles. The thin bar along the top of
 the strips shows which part of the mixer you're seeing, and ‹ › arrows appear when there are more
 tracks off-screen. Strips after your last track are hidden; new tracks appear as soon as you add
 them in Logic.
@@ -386,6 +385,7 @@ stay.
 - Other plug-ins show their settings as tiles with their values. **Drag a tile sideways** to change
   that setting; tap it to switch a setting that is on or off. **◀ ▶** show more when they don't all
   fit.
+- The **power button** next to the plug-in's name turns the open plug-in on or off (bypasses it).
 - **‹ Plug-ins** goes back to the list.
 
 - The **Channel EQ** opens as a graph, like Logic's own:

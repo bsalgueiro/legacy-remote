@@ -39,7 +39,8 @@ The control page shown on the device, served by the bridge.
   don't flicker when Logic briefly clears its display.
 - **Faders**: drag anywhere in the lower part of a strip. Movement is relative, so touching
   doesn't make the fader jump. Logic's own fader moves are ignored while your finger is on it.
-- **V-Pots** (round knobs): drag up/down to turn; tap to press (e.g. reset pan).
+- **V-Pots** (round knobs): drag up/down to turn; tap to press (e.g. reset pan). While one is held, its
+  value (the pan) shows on it, and stays a second after the finger lifts, for Logic's last value.
 - **Plug-ins view**: `readPlugin()` in `display.js` says what Logic's displays hold (every track's
   plug-ins, the selected track's, or a plug-in's settings), and `plugins.js` waits until they are still
   before it shows them or presses the next button. "P1" means every track's first insert, but also the
@@ -59,7 +60,7 @@ The control page shown on the device, served by the bridge.
 - **Sends view**: Logic's "All Sends" layout (`DL`): its first eight knobs are the sends' buses and its
   first eight faders their levels. A Mackie Control can't name a bus, so `sendpicker.js` turns the knob,
   reads where Logic got to, and presses it only once Logic shows the right one.
-- **MUTE and SOLO above the master** are for all the tracks. The bridge does the work (`mutesolo.py`).
+- **UNMUTE and SOLO above the master** are for all the tracks (UNMUTE is UN on phones). The bridge does the work (`mutesolo.py`).
   The strips' MUTE and SOLO aren't shown in Sends: Logic uses them for the sends there.
 - **Track names** come from the bridge (`names` in the protocol), because Logic writes messages over
   them and doesn't show them in Sends and Plug-ins.
