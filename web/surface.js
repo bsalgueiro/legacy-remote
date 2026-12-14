@@ -473,6 +473,11 @@
     s.address.g = g;
     s.root = el('div', 'strip' + (master ? ' master' : ''), parent);
     s.name = el('div', 'name', s.root);
+    if (!master) {
+      // The track's number, small at the bottom of its name (strips are tracks 1, 2, … in order)
+      s.num = el('div', 'num', s.root);
+      setText(s.num, String(g + 1));
+    }
     if (master) {
       s.name.appendChild(document.createTextNode('Master'));
       s.all = el('div', 'all-label', s.root);
@@ -1768,9 +1773,26 @@
     place(s.root, left, 0, right - left, SH);
     SW = right - left;     // what's inside fits this strip, not the average one
     // The name is at the bottom of what the view shows of the strip.
-    place(s.name, 0, (master ? SH : d.stripBottom) - d.tileH, SW - 1, d.tileH);
+    var nameTop = (master ? SH : d.stripBottom) - d.tileH;
+    place(s.name, 0, nameTop, SW - 1, d.tileH);
     s.name.style.fontSize = d.tileFontPx + 'px';
     s.name.style.lineHeight = d.tileH + 'px';
+    // The track's number, under the name, only where the name has room above it (not on a
+    // phone on its side). The names move up to make room; the master's too, to line up.
+    var numPx = Math.max(7, Math.round(d.tileFontPx * 0.7));
+    var numH = numPx + 2;
+    var withNum = d.tileH >= 26;
+    if (withNum) {
+      s.name.style.lineHeight = (d.tileH - numH) + 'px';
+    }
+    if (s.num) {
+      s.num.style.display = withNum ? 'block' : 'none';
+      if (withNum) {
+        place(s.num, 0, nameTop + d.tileH - numH - 2, SW - 1, numH);
+        s.num.style.fontSize = numPx + 'px';
+        s.num.style.lineHeight = numH + 'px';
+      }
+    }
     if (!master) {
       place(s.grip, d.p + 2, d.gripTop, SW - 2 * d.p - 4, d.gripH);
       place(s.vpot, (SW - d.knob) / 2, d.knobTop, d.knob, d.knob);

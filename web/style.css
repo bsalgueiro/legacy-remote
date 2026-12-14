@@ -257,6 +257,19 @@ html.dark, .dark body { background: #262626; }
 }
 .name { color: #fff; background: #393939; font-weight: bold; }
 .strip.selected .name { color: #111; background: #e8e8e8; }
+.num {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  text-align: center;
+  white-space: pre;
+  overflow: hidden;
+  font-family: Menlo, Monaco, "Courier New", monospace;
+  color: #9a9a9a;
+  pointer-events: none;
+}
+.strip.selected .num { color: #6a6a6a; }
+.strip.empty .num { display: none !important; }
 
 .vpot {
   position: absolute;
