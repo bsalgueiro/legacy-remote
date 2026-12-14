@@ -1161,10 +1161,69 @@
       stripUsed(s.address.u * PER_UNIT + s.address.ch);
   }
 
+  // The meters glide to Logic's level instead of jumping a whole step (1/12 of
+  // the height) at a time: they rise almost at once, so a hit still shows, and
+  // fall at a steady rate, like a meter's ballistics. One animation loop moves
+  // all of them and stops when they have settled, so an idle page costs nothing.
+  var METER_RISE_MS = 30;    // time constant of the rise
+  var METER_FALL = 8;        // steps per second on the way down
+  var meterLoop = false;
+  var meterLast = 0;
+
   function renderMeter(s) {
-    var level = s.state.meter;
-    s.level.style.height = Math.round(level / 12 * 100) + '%';
-    s.level.className = 'level' + (level >= 12 ? ' clip' : (level >= 10 ? ' hot' : ''));
+    if (s.level && !meterLoop) {
+      meterLoop = true;
+      meterLast = now();
+      nextFrame(meterFrame);
+    }
+  }
+
+  function drawMeter(s, shown) {
+    s.meterShown = shown;
+    var h = (shown / 12 * 100).toFixed(1) + '%';
+    if (s.meterH !== h) {
+      s.meterH = h;
+      s.level.style.height = h;
+    }
+    var cls = 'level' + (shown >= 12 ? ' clip' : (shown >= 10 ? ' hot' : ''));
+    if (s.meterCls !== cls) {
+      s.meterCls = cls;
+      s.level.className = cls;
+    }
+  }
+
+  function meterFrame() {
+    var t = now();
+    var dt = clamp(t - meterLast, 0, 100);
+    meterLast = t;
+    var moving = false;
+    for (var g = 0; g < ui.strips.length; g++) {
+      var s = ui.strips[g];
+      if (!s.level) {
+        continue;
+      }
+      var target = s.state.meter;
+      var shown = s.meterShown || 0;
+      if (shown < target) {
+        shown += (target - shown) * (1 - Math.exp(-dt / METER_RISE_MS));
+        if (target - shown < 0.02) {
+          shown = target;
+        }
+      } else if (shown > target) {
+        shown = Math.max(target, shown - METER_FALL * dt / 1000);
+      }
+      if (shown !== target) {
+        moving = true;
+      }
+      if (shown !== s.meterShown) {
+        drawMeter(s, shown);
+      }
+    }
+    if (moving) {
+      nextFrame(meterFrame);
+    } else {
+      meterLoop = false;
+    }
   }
 
   function renderLcd(unit) {
