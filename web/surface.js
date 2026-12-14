@@ -1141,18 +1141,34 @@
       pos = 6;
       center = true;
     }
-    var drawn = pos + (center ? 'c' : '');
+    var angle = pos ? panAngle(s, pos) : 0;
+    var drawn = pos + (center ? 'c' : '') + angle;
     if (s.vpotDrawn === drawn) {
       return;
     }
     s.vpotDrawn = drawn;
     s.pointer.style.display = pos ? 'block' : 'none';
     if (pos) {
-      var angle = -135 + (clamp(pos, 1, 11) - 1) * 27;
-      setTransform(s.pointer, 'rotate(' + angle + 'deg)');
+      setTransform(s.pointer, 'rotate(' + angle + 'deg)');   // glides there (style.css)
     }
     var pressed = / pressed/.test(s.vpot.className);
     s.vpot.className = 'vpot' + (center ? ' center' : '') + (pressed ? ' pressed' : '');
+  }
+
+  // Logic's ring has only 11 steps, so the pointer would jump 27 degrees at a time. In the
+  // Volume view Logic's display also shows the pan itself (-64 to +63): the pointer follows
+  // that, as long as it agrees with the ring (so a value that isn't the pan never moves it).
+  function panAngle(s, pos) {
+    var ring = -135 + (clamp(pos, 1, 11) - 1) * 27;
+    if (display.viewOf(state.assign) !== 'volume' || !/^[+\-]?\d+$/.test(s.knobText || '')) {
+      return ring;
+    }
+    var v = parseInt(s.knobText, 10);
+    if (v < -64 || v > 63) {
+      return ring;
+    }
+    var angle = Math.round(v < 0 ? v / 64 * 135 : v / 63 * 135);
+    return Math.abs(angle - ring) <= 27 ? angle : ring;
   }
 
   // In the Volume view every track has a pan, so its ring is never really dark.
