@@ -1973,7 +1973,7 @@
     d.nameH = Math.round(clamp(SH * 0.045, 14, 22));
     d.fontPx = Math.round(clamp(Math.min(d.nameH * 0.72, SW / 7.5), 9, 15));
     d.tileFontPx = Math.min(d.fontPx, Math.max(7, Math.floor(SW / 4.3)));   // 7 characters must fit
-    d.knob = Math.round(Math.min(SW * 0.5, SH * 0.11, 56));
+    d.knob = Math.round(Math.min(SW * 0.72, SH * 0.12, 56));   // bigger on narrow strips (phones)
     // The track name, at the bottom: tall enough to swipe across, less so on short screens
     d.tileH = Math.round(clamp(SH * 0.08, 18, 56));
     d.gripH = Math.round(clamp(SH * 0.03, 16, 24));
