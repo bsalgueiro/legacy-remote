@@ -49,9 +49,24 @@ iOS 6, Android 4.4 or IE10.
   user says "update site" (then `main` is merged into `next`): use the `update-site` skill. This
   is not a release.
 
+### Tasks
+Every fix and feature is tracked on the GitHub project board **Legacy Remote**
+(https://github.com/users/bsalgueiro/projects/1). Use the `track-task` skill.
+- When work starts, find or create its issue and move it to In Progress. The branch is named
+  after it, and the issue body names the branch.
+- When its branch is merged into `next`, move it to In next. At a release, set its Release
+  field, close it and move it to Released.
+- Released shows only the latest release: at each release, archive the cards already there
+  first, so old ones leave the board (archived, not deleted).
+- When a change leaves the guide, a README, the protocol or a picture behind, add the label
+  "Docs Out of Date". This label is the list of which docs are out of date.
+- Website-only work gets the label "Website" and goes to Released once it's live.
+- Ideas the user wants kept for later go in Ideas, only when they ask.
+
 ### Docs and pictures
 - Don't update the guide, READMEs, protocol or pictures after each change; wait until the user
-  says the work is done and asks. Keep track of which docs are out of date.
+  says the work is done and asks. Keep track of which docs are out of date (the "Docs Out of
+  Date" label).
 - When the user gives website text, use their wording as given (fix only obvious typos, and say
   so). Put each sentence on its own line when they wrote them on separate lines.
 - When text changes the meaning of a picture's content (theme, open panel), also update the
@@ -97,3 +112,4 @@ in the browser at a small size (320×480) as well as tablet sizes.
 - `redraw-picture`: redraw a picture in `docs/images/` with the demo (theme, open panel).
 - `release`: build and publish a new version.
 - `run-demo`: run the simulated Logic to try the page without the real Logic.
+- `track-task`: create and move tickets on the project board.
