@@ -562,8 +562,10 @@
     } else {
       s.vpot = el('div', 'vpot', s.root);
       s.pointer = el('div', 'pointer', s.vpot);
-      // The knob's value (the pan), shown above it only while it is held here.
-      s.knobTip = el('div', 'tip', s.vpot);
+      // The knob's value (the pan), shown above it only while it is held here: in a layer of
+      // its own over the page, so that the strips don't clip it under the overview.
+      s.knobTip = el('div', 'knob-tip', ui.tipLayer);
+      s.knobTipBelow = false;
       s.knobText = '';
       s.knobHeld = false;
       s.knobTimer = null;
@@ -607,6 +609,9 @@
     }
     while (ui.ovStrips.firstChild) {
       ui.ovStrips.removeChild(ui.ovStrips.firstChild);
+    }
+    while (ui.tipLayer.firstChild) {
+      ui.tipLayer.removeChild(ui.tipLayer.firstChild);
     }
     state.units = units;
     state.strips = [];
@@ -967,9 +972,9 @@
   }
 
   function setKnobTipBelow(s, below) {
-    var cls = 'tip' + (below ? ' below' : '');
-    if (s.knobTip.className !== cls) {
-      s.knobTip.className = cls;
+    if (s.knobTipBelow !== below) {
+      s.knobTipBelow = below;
+      placeKnobTip(s);
     }
   }
 
@@ -981,6 +986,17 @@
     if (s.knobTip.style.display !== tip) {
       s.knobTip.style.display = tip;
     }
+    placeKnobTip(s);
+  }
+
+  // Over the knob (or under it), a little wider than it, wherever the strips have scrolled it.
+  function placeKnobTip(s) {
+    if (s.knobTip.style.display !== 'block') {
+      return;
+    }
+    var r = s.vpot.getBoundingClientRect();
+    var top = s.knobTipBelow ? r.bottom + 4 : r.top - 4 - s.knobTip.offsetHeight;
+    place(s.knobTip, r.left - 10, top, r.right - r.left + 20);
   }
 
   // ---------- scrolling the strips ----------
@@ -2328,6 +2344,7 @@
       ui.portsWarning.style.display = 'none';
     };
     ui.overview = el('div', 'overview', ui.stripsBox);
+    ui.tipLayer = el('div', 'tip-layer', document.body);
     ui.ovStrips = el('div', null, ui.overview);
     ui.ovShadeL = el('div', 'ov-shade', ui.overview);
     ui.ovShadeR = el('div', 'ov-shade', ui.overview);
