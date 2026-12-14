@@ -342,15 +342,12 @@ html.dark, .dark body { background: #262626; }
 /* centred: the line becomes a small vertical stripe at the top of the rim */
 .vpot.center .pointer { top: -2px; height: 20%; min-height: 7px; }
 .vpot.pressed { background: #565656; }
-/* the held knob's value (the pan), above it where a finger doesn't cover it */
-.vpot .tip {
+/* the held knob's value (the pan), above it where a finger doesn't cover it; in a layer over
+   the page (placed by surface.js), so the strips never clip it under the overview */
+.tip-layer { position: absolute; left: 0; top: 0; z-index: 15; }
+.knob-tip {
   display: none;
   position: absolute;
-  bottom: 100%;
-  left: -10px;
-  right: -10px;
-  z-index: 6;
-  margin-bottom: 4px;
   padding: 3px 0;
   background: #f0f0f0;
   color: #1c1c1c;
@@ -547,7 +544,6 @@ html.dark, .dark body { background: #262626; }
   white-space: nowrap;
   pointer-events: none;
 }
-.vpot .tip.below { bottom: auto; top: 100%; margin: 4px 0 0; }
 .cap.unknown { opacity: 0.35; }
 
 .scale {
