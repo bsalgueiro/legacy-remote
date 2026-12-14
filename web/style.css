@@ -48,9 +48,9 @@ html.dark, .dark body { background: #262626; }
 .dark .meter { background: #171717; }
 .dark .vpot, .dark .send-knob .vpot { background: #171717; border-color: #4f4f4f; }
 .dark .track { background: #080808; border-color: #404040; }
-.dark .grip { background-color: #262626; }
-.dark .more { background: #373737; }
-.dark .scrollbar { background: #101010; }
+.dark .overview, .dark .ov-corner { background: #101010; }
+.dark .mini-bar { background: #000; }
+.dark .mini.selected { background: #404040; }
 .dark .plugins, .dark .eq, .dark .send-popup { background: #1e1e1e; }
 .dark .send-popup { border-color: #4f4f4f; }
 .dark .plugins, .dark .eq-head { border-color: #000; }
@@ -322,7 +322,6 @@ html.dark, .dark body { background: #262626; }
 }
 
 /* short screens (see d.compact in surface.js) */
-.compact .strip .grip { display: none; }
 /* the Plug-ins and Sends views: the strips keep their names and buttons, the panel
    below shows the selected track's plug-ins, a plug-in's settings or its sends */
 .panel-view .strip .vpot,
@@ -538,39 +537,49 @@ html.dark, .dark body { background: #262626; }
 .empty-hint b { display: block; margin-bottom: 4px; color: #f0f0f0; font-size: 15px; }
 .empty-hint .empty-first { position: static; display: block; margin-top: 10px; padding: 10px; font-size: 14px; color: #f0f0f0; }
 .pan-zone { position: absolute; z-index: 2; }   /* swipe over the names to scroll */
-.scrollbar { position: absolute; z-index: 3; background: #2d2d2d; display: none; }
-.scrollbar .thumb { position: absolute; top: 0; background: #b0b0b0; border-radius: 2px; }
+
+/* ---------- the overview above the strips: every strip with a small meter ---------- */
+.overview, .ov-corner { position: absolute; background: #2d2d2d; overflow: hidden; }
+.overview { cursor: pointer; }
+.mini { position: absolute; top: 0; border-radius: 2px; }
+.mini.selected { background: #6c6c6c; }
+.mini.empty { opacity: 0.3; }
+.mini-bar {
+  position: absolute;
+  background: #141414;
+  overflow: hidden;
+  -webkit-box-sizing: border-box;
+  -moz-box-sizing: border-box;
+  box-sizing: border-box;
+}
+.mini .level {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: #4bd963;
+}
+.mini .level.hot { background: #f0c330; }
+.mini .level.clip { background: #e5413b; }
+/* Mute and Solo light the top of the bar, as their buttons light */
+.mini.muted .mini-bar { border-top: 3px solid #3d9bf0; }
+.mini.soloed .mini-bar { border-top: 3px solid #f0c330; }
+.mini.muted .level { opacity: 0.45; }
+.mini-num {
+  position: absolute;
+  color: #a0a0a0;
+  text-align: center;
+  white-space: nowrap;
+}
+.mini-num.selected { color: #fff; font-weight: bold; }
+/* the strips that aren't on screen */
+.ov-shade { position: absolute; top: 0; display: none; background: rgba(0, 0, 0, 0.6); }
 .all-label { position: absolute; color: #b0b0b0; font-weight: bold; text-align: center; }
 .master-box { position: absolute; background: #474747; border-left: 1px solid #1c1c1c; }
 
 /* ---------- fader scale (image drawn by surface.js) ---------- */
 .ruler { position: absolute; background-repeat: no-repeat; pointer-events: none; }
-
-/* ---------- grip band under the names: swipe here to scroll ---------- */
-.grip {
-  position: absolute;
-  border-radius: 3px;
-  background-color: #393939;
-  /* vertical ridges, like a knurled wheel */
-  background-image: -webkit-linear-gradient(left, #6c6c6c 0, #6c6c6c 1px, transparent 1px, transparent 4px);
-  background-image: linear-gradient(to right, #6c6c6c 0, #6c6c6c 1px, transparent 1px, transparent 4px);
-  -webkit-background-size: 4px 100%;
-  background-size: 4px 100%;
-}
-.panning .grip { background-color: #565656; }
-.more {
-  position: absolute;
-  z-index: 1;   /* under the swipe zone, so touches on it still scroll */
-  display: none;
-  text-align: center;
-  font-size: 18px;
-  font-weight: bold;
-  color: #fff;
-  background: #393939;
-  pointer-events: none;
-}
-.more-left { border-radius: 0 4px 4px 0; }
-.more-right { border-radius: 4px 0 0 4px; }
 
 /* go-to-beginning icon: a bar before a left triangle */
 .i-bar { width: 3px; height: 14px; background: currentColor; margin-right: 1px; }

@@ -158,15 +158,16 @@
     transport: byId('transport'),
     bottomButtons: [],
     rail: null,
-    panZone: null,
     namesZone: null,
-    scrollbar: null,
-    thumb: null
+    overview: null,   // the whole mixer in small, above the strips (see layoutOverview)
+    ovStrips: null,
+    ovShadeL: null,   // the overview darkened outside the strips on screen
+    ovShadeR: null
   };
 
   // Scrolling of the rail. visible = strips shown: the empty ones at the end
   // (no track in Logic) are hidden.
-  var view = { stripW: 100, viewW: 0, offset: 0, visible: 0, compact: false, hideTimer: null, emptyTimer: null };
+  var view = { stripW: 100, viewW: 0, ovH: 30, offset: 0, visible: 0, compact: false, hideTimer: null, emptyTimer: null };
 
   // ---------- helpers ----------
 
@@ -438,6 +439,7 @@
     for (var g = 0; g < ui.strips.length; g++) {
       var root = ui.strips[g].root;
       root.className = root.className.replace(/ selected/g, '') + (state.leds[ledKey('select', g)] ? ' selected' : '');
+      renderMini(ui.strips[g]);
     }
     setText(ui.assign, state.shownAssign || '');
     renderAll();
@@ -458,6 +460,27 @@
     if (name === 'select' && strip !== null && ui.strips[strip]) {
       var root = ui.strips[strip].root;
       root.className = root.className.replace(/ selected/g, '') + (value ? ' selected' : '');
+    }
+    if ((name === 'select' || name === 'mute' || name === 'solo') && strip !== null && ui.strips[strip]) {
+      renderMini(ui.strips[strip]);
+    }
+  }
+
+  // A strip in the overview: the selected one lighter, muted ones blue, soloed ones yellow.
+  function renderMini(s) {
+    if (!s.mini) {
+      return;
+    }
+    var g = s.g;
+    var cls = 'mini' + (state.leds[ledKey('select', g)] ? ' selected' : '') +
+      (state.leds[ledKey('mute', g)] ? ' muted' : '') +
+      (state.leds[ledKey('solo', g)] ? ' soloed' : '') + (s.empty ? ' empty' : '');
+    if (s.mini.className !== cls) {
+      s.mini.className = cls;
+    }
+    var numCls = 'mini-num' + (state.leds[ledKey('select', g)] ? ' selected' : '');
+    if (s.miniNum.className !== numCls) {
+      s.miniNum.className = numCls;
     }
   }
 
@@ -504,9 +527,13 @@
       }
       s.meter = el('div', 'meter', s.root);
       s.level = el('div', 'level', s.meter);
-    }
-    if (!master) {
-      s.grip = el('div', 'grip', s.root);
+      // Its place in the overview above the strips: a small meter, lit like its Mute and Solo.
+      s.mini = el('div', 'mini', ui.ovStrips);
+      s.miniBar = el('div', 'mini-bar', s.mini);
+      s.miniLevel = el('div', 'level', s.miniBar);
+      s.miniNum = el('div', 'mini-num', ui.ovStrips);
+      setText(s.miniNum, String(g + 1));
+      renderMini(s);
     }
     s.ruler = el('div', 'ruler', s.root);
     s.track = el('div', 'track', s.root);
@@ -530,6 +557,9 @@
     }
     while (ui.rail.firstChild) {
       ui.rail.removeChild(ui.rail.firstChild);
+    }
+    while (ui.ovStrips.firstChild) {
+      ui.ovStrips.removeChild(ui.ovStrips.firstChild);
     }
     state.units = units;
     state.strips = [];
@@ -621,6 +651,7 @@
       ui.strips[g].root.style.display = g < count ? 'block' : 'none';
     }
     place(ui.rail, 0, 0, Math.max(railWidth(), view.viewW), ui.rail.offsetHeight);
+    layoutOverview();
     setOffset(view.offset);
   }
 
@@ -667,6 +698,7 @@
 
   function setEmpty(s, on) {
     s.empty = on;
+    renderMini(s);
     renderVpot(s);
     s.root.className = s.root.className.replace(/ empty/g, '') + (on ? ' empty' : '');
     if (state.lcd[s.address.u]) {
@@ -923,7 +955,7 @@
   function moveRail(x) {
     view.offset = x;
     setTransform(ui.rail, 'translate3d(' + Math.round(view.offset) + 'px,0,0)');
-    renderScrollbar();
+    renderOverview();
   }
 
   // Past the first or last strip the strips stretch like elastic: the further the
@@ -949,7 +981,7 @@
   }
 
   // After a pan the strips glide to the snapped place instead of jumping there.
-  // Driven from script (not a CSS transition) so the scrollbar follows along, with
+  // Driven from script (not a CSS transition) so the overview's frame follows along, with
   // a setTimeout fallback for browsers without requestAnimationFrame (iOS 6, IE9).
   var GLIDE_MS = 180;
   function nextFrame(f) {
@@ -1006,20 +1038,94 @@
     nextFrame(step);
   }
 
-  function renderScrollbar() {
+  function renderOverview() {
     var total = railWidth();
-    var moreLeft = view.offset < -1;
-    var moreRight = view.offset + total > view.viewW + 1;
-    ui.moreLeft.style.display = moreLeft ? 'block' : 'none';
-    ui.moreRight.style.display = moreRight ? 'block' : 'none';
+    // In the overview, the strips that aren't on screen are darkened. All of them fit: none are.
     if (total <= view.viewW + 1) {
-      ui.scrollbar.style.display = 'none';
+      ui.ovShadeL.style.display = ui.ovShadeR.style.display = 'none';
       return;
     }
-    ui.scrollbar.style.display = 'block';
     var w = view.viewW / total * view.viewW;
-    var left = -clamp(view.offset, minOffset(), 0) / total * view.viewW;
-    place(ui.thumb, left, 0, w, 4);
+    var left = Math.round(-clamp(view.offset, minOffset(), 0) / total * view.viewW);
+    var right = Math.round(left + w);
+    ui.ovShadeL.style.display = left > 0 ? 'block' : 'none';
+    ui.ovShadeR.style.display = right < view.viewW ? 'block' : 'none';
+    place(ui.ovShadeL, 0, 0, left, view.ovH);
+    place(ui.ovShadeR, right, 0, view.viewW - right, view.ovH);
+  }
+
+  // The overview: every strip with a track, side by side across the width of the strips,
+  // as a thin meter with its number below. Where the numbers don't fit side by side, only
+  // every 2nd, 4th or 8th has one (1, 9, 17: the first strip of each unit of 8).
+  var MINI_NUM_W = 16;   // px a number needs
+  function layoutOverview() {
+    var n = Math.max(1, view.visible);
+    var slot = view.viewW / n;
+    var numH = view.ovNumH;
+    var barW = clamp(Math.round(slot * 0.3), 2, 6);
+    var step = 1;
+    while (step < PER_UNIT && slot * step < MINI_NUM_W) {
+      step *= 2;
+    }
+    for (var g = 0; g < ui.strips.length; g++) {
+      var s = ui.strips[g];
+      var shown = g < view.visible;
+      s.mini.style.display = shown ? 'block' : 'none';
+      s.miniNum.style.display = shown && g % step === 0 ? 'block' : 'none';
+      if (!shown) {
+        continue;
+      }
+      var left = Math.round(g * slot);
+      var w = Math.round((g + 1) * slot) - left;
+      place(s.mini, left, 0, w, view.ovH);
+      place(s.miniBar, Math.floor((w - barW) / 2), 4, barW, view.ovH - numH - 6);
+      place(s.miniNum, left + w / 2 - MINI_NUM_W, view.ovH - numH - 1, 2 * MINI_NUM_W, numH);
+      s.miniNum.style.lineHeight = numH + 'px';
+      s.miniNum.style.fontSize = (numH - 1) + 'px';
+    }
+  }
+
+  // Touching the overview brings those strips into view: drag the frame, or tap elsewhere to
+  // jump there. It moves like a swipe over the strips: they stretch past an end, a flick
+  // carries on and slows down, and they settle on a whole strip.
+  function bindOverview(zone) {
+    bindPointer(zone, function () {
+      var grab = null, track = [];
+      function scrollTo(x) {
+        var total = railWidth();
+        if (total <= view.viewW + 1) {
+          return;
+        }
+        var frameW = view.viewW / total * view.viewW;
+        var left = x - ui.overview.getBoundingClientRect().left - grab * frameW;
+        stopGlide();
+        moveRail(elastic(-left * total / view.viewW));
+        // The strips' own movement gives the flick's speed (the frame moves less than they do).
+        track.push({ x: view.offset, t: now() });
+        if (track.length > 20) {
+          track.shift();
+        }
+      }
+      return {
+        start: function (x) {
+          stopGlide();
+          var total = railWidth();
+          var frameW = view.viewW / total * view.viewW;
+          var frameLeft = -view.offset / total * view.viewW;
+          var at = x - ui.overview.getBoundingClientRect().left;
+          // Grabbed where the finger is on the frame; outside it, the frame centres on the finger.
+          grab = at >= frameLeft && at <= frameLeft + frameW ? (at - frameLeft) / frameW : 0.5;
+          scrollTo(x);
+          track = [];   // a jump to the finger is not a flick
+        },
+        move: function (x) {
+          scrollTo(x);
+        },
+        end: function () {
+          settle(fingerSpeed(track));
+        }
+      };
+    });
   }
 
   // A flick carries on: the strips keep the finger's speed and slow down, then settle
@@ -1213,7 +1319,9 @@
     if (s.meterCls !== cls) {
       s.meterCls = cls;
       s.level.className = cls;
+      s.miniLevel.className = cls;
     }
+    s.miniLevel.style.height = h;
   }
 
   function meterFrame() {
@@ -1828,7 +1936,6 @@
       }
     }
     if (!master) {
-      place(s.grip, d.p + 2, d.gripTop, SW - 2 * d.p - 4, d.gripH);
       place(s.vpot, (SW - d.knob) / 2, d.knobTop, d.knob, d.knob);
       layoutButtons(s.buttons, STRIP_BUTTONS, SW, d);
     } else {
@@ -2000,17 +2107,24 @@
       }
     }
 
-    // strips: the master is a fixed column on the right, the rest scroll
-    var SH = H - topH - bottomH;
+    // strips: the master is a fixed column on the right, the rest scroll. Above them, the
+    // overview: the whole mixer in small, about as tall as a Mute button.
+    var boxH = H - topH - bottomH;
+    view.ovNumH = Math.round(clamp(boxH * 0.018, 9, 13));
+    view.ovH = Math.round(clamp(boxH * 0.075, 32, 52));
+    var SH = boxH - view.ovH;
     var SW = Math.min(W / 9, MAX_STRIP_W);
-    place(ui.stripsBox, 0, topH, W, SH);
+    place(ui.stripsBox, 0, topH, W, boxH);
     view.stripW = SW;
     // A phone on its side has little height under the strips for the plug-ins: there the
     // strips (without the master) go on the left, the plug-ins beside them.
     var side = pluginView.isShown() && W > H && SH < SIDE_MAX_H;
     view.viewW = side ? Math.max(2, Math.floor(W * SIDE_STRIPS / SW)) * SW : W - SW;
-    place(ui.viewport, 0, 0, view.viewW, SH);
-    place(ui.masterBox, view.viewW, 0, SW, SH);
+    place(ui.overview, 0, 0, view.viewW, view.ovH);
+    place(ui.viewport, 0, view.ovH, view.viewW, SH);
+    place(ui.masterBox, view.viewW, view.ovH, SW, SH);
+    place(ui.ovCorner, view.viewW, 0, side ? 0 : SW, view.ovH);
+    ui.ovCorner.style.display = side ? 'none' : 'block';
     ui.masterBox.style.display = side ? 'none' : 'block';
 
     var d = { p: 4 };
@@ -2020,14 +2134,12 @@
     d.knob = Math.round(Math.min(SW * 0.72, SH * 0.12, 56));   // bigger on narrow strips (phones)
     // The track name, at the bottom: tall enough to swipe across, less so on short screens
     d.tileH = Math.round(clamp(SH * 0.08, 18, 56));
-    d.gripH = Math.round(clamp(SH * 0.03, 16, 24));
     d.bottomEdge = SH - d.tileH - d.p;
     // Where the knob, the buttons and the fader go, for g.firstBtn buttons hidden at the top.
     function placeRows(g) {
-      g.gripTop = Math.round(clamp(SH * 0.015, 8, 14));   // room above the grip
       // Room to breathe above and below the knob in the Volume view; tight where space is short
       var gap = g.compact || g.panel ? 6 : Math.round(clamp(SH * 0.02, 8, 16));
-      g.knobTop = g.compact ? g.p + 2 : g.gripTop + g.gripH + gap;
+      g.knobTop = g.compact ? g.p + 2 : gap;
       // Strip buttons: a 2 x 2 block, or one column on narrow strips (phones held
       // upright), where side by side they'd be too small to hit. The fader gets shorter.
       g.btnCols = (SW - 3 * g.p) / 2 < (g.compact ? 16 : 30) ? 1 : 2;
@@ -2040,7 +2152,7 @@
       g.compact = false;
       placeRows(g);
       if (g.bottomEdge - g.faderTop < 60) {
-        // A short screen (a phone on its side): no grip, so that the fader and the
+        // A short screen (a phone on its side): less room around the knob, so that the fader and the
         // name fit. Swiping over the names still scrolls.
         g.compact = true;
         placeRows(g);
@@ -2073,13 +2185,13 @@
     d.stripBottom = SH;
     pluginView.root.className = 'plugins' + (side ? ' side' : '');
     if (side) {
-      pluginView.layout(view.viewW, 0, W - view.viewW, SH);
+      pluginView.layout(view.viewW, 0, W - view.viewW, boxH);
     }
     if (d.panel) {
       // Under the strips' names and buttons (SEL picks the track).
       var panelTop = d.knobTop + btnRows * d.btnH + (btnRows - 1) * d.p + 8 + d.tileH;
       d.stripBottom = panelTop;
-      pluginView.layout(0, panelTop, view.viewW, SH - panelTop);
+      pluginView.layout(0, view.ovH + panelTop, view.viewW, SH - panelTop);
       sendKnobs.layout(0, panelTop, view.viewW, SH - panelTop);
     }
     for (i = 0; i < ui.strips.length; i++) {
@@ -2088,17 +2200,9 @@
     layoutStrip(ui.master, SW, SH, dm);
     place(ui.rail, 0, 0, Math.max(railWidth(), view.viewW), SH);
 
-    // Swiping over the grips or the names scrolls the strips; the bar above shows where you are.
-    // The grips' zone reaches down to just above the knobs, so it's easy to hit.
-    place(ui.panZone, 0, 0, view.viewW, d.compact ? 0 : d.knobTop - 2);
+    // Swiping over the names scrolls the strips; so does the overview above, which shows where you are.
     place(ui.namesZone, 0, d.stripBottom - d.tileH, view.viewW, d.tileH);
-    // The arrows that say there are more strips: on the grips, or beside the knobs without them
-    var moreTop = d.compact ? d.knobTop : d.gripTop - 4;
-    var moreH = d.gripH + 8;
-    place(ui.moreLeft, 0, moreTop, d.compact ? 12 : 18, moreH);
-    place(ui.moreRight, view.viewW - (d.compact ? 12 : 18), moreTop, d.compact ? 12 : 18, moreH);
-    ui.moreLeft.style.lineHeight = ui.moreRight.style.lineHeight = (moreH - 2) + 'px';
-    place(ui.scrollbar, 0, 0, view.viewW, 4);
+    layoutOverview();
     var hintW = Math.min(view.viewW - 24, 360);
     place(ui.emptyHint, (view.viewW - hintW) / 2, d.faderTop + 20, hintW);
     var offset = Math.round(view.offset / SW) * SW;
@@ -2147,12 +2251,14 @@
     ui.portsWarning.onclick = function () {
       ui.portsWarning.style.display = 'none';
     };
+    ui.overview = el('div', 'overview', ui.stripsBox);
+    ui.ovStrips = el('div', null, ui.overview);
+    ui.ovShadeL = el('div', 'ov-shade', ui.overview);
+    ui.ovShadeR = el('div', 'ov-shade', ui.overview);
+    ui.ovCorner = el('div', 'ov-corner', ui.stripsBox);
     ui.viewport = el('div', 'viewport', ui.stripsBox);
     ui.rail = el('div', 'rail', ui.viewport);
-    ui.panZone = el('div', 'pan-zone', ui.viewport);
     ui.namesZone = el('div', 'pan-zone', ui.viewport);
-    ui.scrollbar = el('div', 'scrollbar', ui.viewport);
-    ui.thumb = el('div', 'thumb', ui.scrollbar);
     ui.emptyHint = el('div', 'empty-hint', ui.viewport);
     sendView = window.LR.createSendView({ send: send, shown: showPanels });
     sendKnobs = window.LR.createSendKnobs({
@@ -2194,10 +2300,6 @@
     bindPointer(firstBtn, function () {
       return { start: firstTracks, move: function () {}, end: function () {} };
     });
-    ui.moreLeft = el('div', 'more more-left', ui.viewport);
-    ui.moreLeft.appendChild(document.createTextNode('\u2039'));
-    ui.moreRight = el('div', 'more more-right', ui.viewport);
-    ui.moreRight.appendChild(document.createTextNode('\u203a'));
     ui.masterBox = el('div', 'master-box', ui.stripsBox);
     ui.master = buildStrip(ui.masterBox, null);
     pluginView = window.LR.createPluginView({
@@ -2227,8 +2329,8 @@
     bindPointer(ui.paused, function () {
       return { start: function () {}, move: function () {}, end: function () {} };
     });
-    bindPan(ui.panZone);
     bindPan(ui.namesZone);
+    bindOverview(ui.overview);
     buildStrips(1);   // until the bridge says how many units there are
   }
 

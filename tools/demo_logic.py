@@ -1153,6 +1153,8 @@ async def main():
                         help="show strips without tracks, as when the page points past the last track")
     parser.add_argument("--full", action="store_true",
                         help="a track on every strip, as in a project with more tracks than strips")
+    parser.add_argument("--tracks", type=int, metavar="N",
+                        help="a project with N tracks (1 to %d)" % (8 * (1 + EXTENDERS)))
     parser.add_argument("--name-value", action="store_true",
                         help="start with Name/Value on: every track's plug-ins show the slot's label")
     parser.add_argument("--dark-centre", action="store_true",
@@ -1189,8 +1191,11 @@ async def main():
     if args.no_tracks:
         del TRACKS[:]
     DARK_CENTRE[0] = args.dark_centre
-    if args.full:
+    if args.full or args.tracks:
         n = 8 * (1 + EXTENDERS)
+        if args.tracks:
+            n = max(1, min(n, args.tracks))
+            del TRACKS[n:], FADERS[n:], PANS[n:]
         TRACKS.extend("Trk %d" % (i + 1) for i in range(len(TRACKS), n))
         FADERS.extend([10000] * (n - len(FADERS)))
         PANS.extend([6] * (n - len(PANS)))
