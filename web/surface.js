@@ -2258,7 +2258,8 @@
       g.btnCols = (SW - 3 * g.p) / 2 < (g.compact ? 16 : 30) ? 1 : 2;
       g.btnRows = (STRIP_BUTTONS.length - g.firstBtn) / g.btnCols;
       g.btnH = g.btnCols === 1 ? Math.round(clamp(SH * 0.05, 28, 36)) : Math.round(clamp(SH * 0.06, 22, 40));
-      g.btnTop = g.knobTop + g.knob + gap;
+      // Beside the plug-ins (a phone on its side) the strips have no knob: the buttons move up.
+      g.btnTop = g.noKnob ? g.knobTop : g.knobTop + g.knob + gap;
       g.faderTop = g.btnTop + g.btnRows * g.btnH + (g.btnRows - 1) * g.p + 6;
     }
     function placeFader(g) {
@@ -2282,6 +2283,7 @@
       }
     }
     dm.panel = false;
+    dm.noKnob = false;
     dm.firstBtn = 0;
     placeFader(dm);
     dm.stripBottom = SH;
@@ -2289,10 +2291,11 @@
     dm.hideBtns = sendsPanel() ? 2 : 0;
     // The selected track's plug-ins or sends take the place of the faders.
     d.panel = !side && (pluginView.isShown() || sendsPanel());
+    d.noKnob = side;
     d.firstBtn = sendsPanel() ? 2 : 0;
     placeFader(d);
     var btnRows = d.btnRows;
-    ui.stripsBox.className = (d.panel ? 'panel-view' : '') + (d.compact ? ' compact' : '');
+    ui.stripsBox.className = (d.panel ? 'panel-view' : '') + (side ? ' side-view' : '') + (d.compact ? ' compact' : '');
     view.compact = d.compact;
     d.meterW = Math.round(clamp(SW * 0.1, 5, 12));
     d.stripBottom = SH;
