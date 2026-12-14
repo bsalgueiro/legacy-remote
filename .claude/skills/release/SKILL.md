@@ -23,8 +23,11 @@ GitHub also lists its own "Source code" files on every release; they can't be re
    must fail (no output, exit 1), and `git grep -n "LegacyRemoteBeta\|icon-beta" origin/next -- ':!.claude'`
    must find nothing. Then merge `origin/next` into `main` (as the user asked).
    Pick the version: a new feature raises the middle number (0.4.0), fixes only the last (0.4.1).
+   Compare with the board's In next column (see `track-task`): each card there should match work
+   in the log. Tell the user about any that don't.
 2. **Docs.** This is when docs catch up: guide, README.md, docs/index.html, docs/protocol.md,
-   web/README.md, macos/README.md. Keep the "Beta" stamp until 1.0 is on the App Store.
+   web/README.md, macos/README.md. Issues labelled "Docs Out of Date" say what's behind; remove
+   the label once they're caught up. Keep the "Beta" stamp until 1.0 is on the App Store.
 3. **Version.** Set `__version__` in `bridge/legacy_remote/__init__.py`.
 4. **Pictures.** Redraw the Mac app window after the version bump, so it shows the new version:
    `tools/make_app_screenshot.sh`. Redraw page pictures only if the page changed (see
@@ -60,8 +63,11 @@ GitHub also lists its own "Source code" files on every release; they can't be re
      --title "Legacy Remote X.Y.Z" --notes-file <notes>
    ```
 
-10. **Confirm:** `gh release view vX.Y.Z` is Latest and not a draft; both public downloads' sha256
+10. **Board.** Archive the cards already in Released (the previous release), then for each card
+    that went out: set Release to X.Y.Z, close its issue and move it to Released (`track-task`,
+    "At a release").
+11. **Confirm:** `gh release view vX.Y.Z` is Latest and not a draft; both public downloads' sha256
     match `dist/Legacy-Remote.zip` and `dist/Legacy-Remote-Full.zip`; the live site shows the new
     docs and picture.
-11. Tell the user it's out, with the release link, and that the app needs quitting and
+12. Tell the user it's out, with the release link, and that the app needs quitting and
     reopening (and devices reloading) to run the new version.
