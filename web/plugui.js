@@ -187,7 +187,7 @@
         k.h = h;
         place(k.root, x, y, w, h);
         var small = h < 90;                 // the name and value in one line
-        var top = small ? 16 : 34;
+        var top = small ? 16 : 40;
         if (small) {
           place(k.label, 4, 0, Math.round(w * 0.5) - 4, 16);
           place(k.value, Math.round(w * 0.5), 0, w - Math.round(w * 0.5) - 4, 16);
@@ -198,10 +198,11 @@
           // the name and value just over the knob, the three together in the middle
           var r = Math.max(6, Math.min(w / 2 - 4, (h - top - 14) / 2, 42));
           top += Math.max(0, Math.floor((h - (top + 2 * r + 18)) / 2));
-          place(k.label, 0, top - 34, w, 15);
-          place(k.value, 0, top - 19, w, 19);
+          // name, value, then a little room before the knob
+          place(k.label, 0, top - 40, w, 15);
+          place(k.value, 0, top - 24, w, 18);
           k.label.style.lineHeight = '15px';
-          k.value.style.lineHeight = '19px';
+          k.value.style.lineHeight = '18px';
           k.label.style.textAlign = k.value.style.textAlign = 'center';
         }
         size(k.cv, 0, top, w, Math.max(10, h - top));
@@ -234,7 +235,10 @@
         c.beginPath();
         c.arc(cx, cy, r, 0, Math.PI * 2, false);
         c.fill();
-        c.fillStyle = C.knob;
+        var face = c.createLinearGradient(0, cy - r, 0, cy + r);   // lit from above
+        face.addColorStop(0, '#4a4f57');
+        face.addColorStop(1, C.knob);
+        c.fillStyle = face;
         c.beginPath();
         c.arc(cx, cy, r - ring - 1, 0, Math.PI * 2, false);
         c.fill();
@@ -312,52 +316,103 @@
         size(m.cv, 0, 0, fw, h);
         m.draw();
       };
-      // Meter | Graph, at the top of the face
+      // A rounded rectangle's path (arcTo: old browsers have it, not roundRect)
+      function rounded(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.arcTo(x + w, y, x + w, y + h, r);
+        c.arcTo(x + w, y + h, x, y + h, r);
+        c.arcTo(x, y + h, x, y, r);
+        c.arcTo(x, y, x + w, y, r);
+        c.closePath();
+      }
+      // Meter | Graph, a pill at the top of the face
       function tabs(c, W, top) {
-        var tw = Math.min(150, W - 40), tx = Math.round((W - tw) / 2), th = 18;
-        c.fillStyle = '#9ea3a8';
-        c.fillRect(tx, top, tw, th);
-        c.fillStyle = '#3a3e43';
-        c.fillRect(m.graph ? tx + tw / 2 : tx, top, tw / 2, th);
-        c.font = '12px ' + FONT;
+        var tw = Math.min(112, W - 40), tx = Math.round((W - tw) / 2), th = 18;
+        c.fillStyle = 'rgba(0, 0, 0, 0.18)';
+        rounded(c, tx, top, tw, th, th / 2);
+        c.fill();
+        c.fillStyle = '#34383d';
+        rounded(c, (m.graph ? tx + tw / 2 : tx) + 2, top + 2, tw / 2 - 4, th - 4, (th - 4) / 2);
+        c.fill();
+        c.font = '600 11px ' + FONT;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
-        c.fillStyle = m.graph ? '#2b2e31' : '#eef0f2';
-        c.fillText('Meter', tx + tw / 4, top + th / 2 + 1);
-        c.fillStyle = m.graph ? '#eef0f2' : '#2b2e31';
-        c.fillText('Graph', tx + tw * 3 / 4, top + th / 2 + 1);
+        c.fillStyle = m.graph ? (look.ink || '#2b2e31') : '#eef0f2';
+        c.fillText('Meter', tx + tw / 4, top + th / 2 + 0.5);
+        c.fillStyle = m.graph ? '#eef0f2' : (look.ink || '#2b2e31');
+        c.fillText('Graph', tx + tw * 3 / 4, top + th / 2 + 0.5);
         return top + th;
       }
+      // A needle over a scale, its pivot just under the face (as on a real meter), the
+      // marks above it and the title under it, so the needle never crosses text.
       function drawMeter(c, W, H, top) {
-        var i, a, ink = look.ink || '#2b2e31';
-        var px = W / 2, py = H - 8, R = Math.min(W * 0.42, (H - top - 8) * 0.95);
-        var A = 0.8;                         // the scale's half angle
-        c.strokeStyle = ink;
-        c.lineWidth = 1.5;
+        var i, a, f, ink = look.ink || '#2b2e31';
+        // As big as the face lets it: the pivot goes below the face (clipped), as on a real
+        // meter; the scale's ends must stay clear of the title at the bottom.
+        var R = Math.max(30, Math.min((W / 2 - 30) / 0.72, (H - top - 40) / 0.3));
+        var px = W / 2, py = top + 22 + R;
+        var A = 0.78;                        // the scale's half angle
+        var arcR = R * 0.82;
+        function at(frac) {
+          return -Math.PI / 2 - A + 2 * A * frac;
+        }
+        // the heavy end (20 dB and more) in red, under the scale's line
+        c.strokeStyle = '#c0392b';
+        c.globalAlpha = 0.85;
+        c.lineWidth = Math.max(3, R / 22);
         c.beginPath();
-        c.arc(px, py, R * 0.78, -Math.PI / 2 - A, -Math.PI / 2 + A, false);
+        c.arc(px, py, arcR + c.lineWidth / 2 + 1, at(0), at(vuFraction(20)), false);
         c.stroke();
-        c.font = Math.max(9, Math.round(R / 7)) + 'px ' + FONT;
+        c.globalAlpha = 1;
+        c.strokeStyle = ink;
+        c.lineWidth = 1.2;
+        c.beginPath();
+        c.arc(px, py, arcR, at(0), at(1), false);
+        c.stroke();
+        // small marks between the numbered ones
+        for (f = 0; f <= 1.0001; f += 1 / 20) {
+          a = at(f);
+          c.beginPath();
+          c.moveTo(px + Math.cos(a) * arcR, py + Math.sin(a) * arcR);
+          c.lineTo(px + Math.cos(a) * (arcR + R * 0.04), py + Math.sin(a) * (arcR + R * 0.04));
+          c.stroke();
+        }
+        c.font = '600 ' + clamp(Math.round(R / 10), 9, 12) + 'px ' + FONT;
         c.fillStyle = ink;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
+        c.lineWidth = 1.6;
         for (i = 0; i < VU_MARKS.length; i++) {
-          a = -Math.PI / 2 - A + 2 * A * vuFraction(VU_MARKS[i]);
+          a = at(vuFraction(VU_MARKS[i]));
           c.beginPath();
-          c.moveTo(px + Math.cos(a) * R * 0.78, py + Math.sin(a) * R * 0.78);
-          c.lineTo(px + Math.cos(a) * R * 0.88, py + Math.sin(a) * R * 0.88);
+          c.moveTo(px + Math.cos(a) * arcR, py + Math.sin(a) * arcR);
+          c.lineTo(px + Math.cos(a) * (arcR + R * 0.09), py + Math.sin(a) * (arcR + R * 0.09));
           c.stroke();
-          c.fillText(VU_MARKS[i] ? '-' + VU_MARKS[i] : '0', px + Math.cos(a) * R, py + Math.sin(a) * R);
+          c.fillText(VU_MARKS[i] ? '-' + VU_MARKS[i] : '0', px + Math.cos(a) * (arcR + R * 0.19),
+                     py + Math.sin(a) * (arcR + R * 0.19));
         }
-        c.font = '10px ' + FONT;
-        c.fillText(o.title || '', px, py - R * 0.35);
-        a = -Math.PI / 2 - A + 2 * A * vuFraction(m.gr === null ? 0 : m.gr);
-        c.strokeStyle = ink;
-        c.lineWidth = 2;
+        // the title and the unit in the top corners, which the arc leaves free
+        c.font = '600 9px ' + FONT;
+        c.globalAlpha = 0.7;
+        c.textBaseline = 'middle';
+        c.textAlign = 'left';
+        var title = (o.title || '').toUpperCase();
+        var roomy = 16 + c.measureText(title).width < (W - 112) / 2 - 6;   // beside Meter | Graph
+        c.fillText(title, roomy ? 16 : 12, roomy ? top - 9 : H - 12);
+        c.textAlign = 'right';
+        c.fillText('dB', W - 16, top - 9);
+        c.globalAlpha = 1;
+        // the needle, from just above its hub
+        a = at(vuFraction(m.gr === null ? 0 : m.gr));
+        c.strokeStyle = '#1b1d20';
+        c.lineWidth = 1.8;
+        c.lineCap = 'round';
         c.beginPath();
-        c.moveTo(px, py);
-        c.lineTo(px + Math.cos(a) * R * 0.92, py + Math.sin(a) * R * 0.92);
+        c.moveTo(px + Math.cos(a) * R * 0.3, py + Math.sin(a) * R * 0.3);
+        c.lineTo(px + Math.cos(a) * (arcR + R * 0.06), py + Math.sin(a) * (arcR + R * 0.06));
         c.stroke();
+        c.lineCap = 'butt';
       }
       function drawGraph(c, W, H, top) {
         var ink = look.ink || '#2b2e31', i, v, gx = 30, gy = top + 8, gh = H - gy - 22, gw = Math.min(gh, Math.round((W - 60) * 0.35));
@@ -439,16 +494,31 @@
         if (W < 120 || H < 70) {
           return;                      // hidden (a small screen), or no room to draw it
         }
+        // a dark bezel round a face lit from above, both with round corners
         c.fillStyle = '#16191d';
-        c.fillRect(0, 0, W, H);
-        c.fillStyle = look.face || '#c9cdd0';
-        c.fillRect(6, 6, W - 12, H - 12);
-        var top = tabs(c, W, 10);
+        rounded(c, 0, 0, W, H, 10);
+        c.fill();
+        var faceColor = look.face || '#c9cdd0';
+        c.fillStyle = faceColor;
+        rounded(c, 5, 5, W - 10, H - 10, 7);
+        c.fill();
+        var shine = c.createLinearGradient(0, 5, 0, H - 5);
+        shine.addColorStop(0, 'rgba(255, 255, 255, 0.18)');
+        shine.addColorStop(0.6, 'rgba(255, 255, 255, 0)');
+        shine.addColorStop(1, 'rgba(0, 0, 0, 0.12)');
+        c.fillStyle = shine;
+        rounded(c, 5, 5, W - 10, H - 10, 7);
+        c.fill();
+        c.save();
+        rounded(c, 5, 5, W - 10, H - 10, 7);
+        c.clip();                          // the needle's pivot is under the face's edge
+        var top = tabs(c, W, 12);
         if (m.graph) {
           drawGraph(c, W, H, top);
         } else {
           drawMeter(c, W, H, top);
         }
+        c.restore();
       };
       return m;
     }
@@ -575,10 +645,15 @@
         s.label.style.display = lh ? 'block' : 'none';
         s.two = !!o.long && bh >= 30 && !s.compact;
         var names = s.two ? o.long : tiny(w) ? o.tiny : o.choices;
+        // The text in the middle of each button: two lines as one block, centred (the
+        // buttons' border is inside their size: box-sizing in style.css)
+        var line = s.two ? Math.min(14, Math.floor((bh - 2) / 2)) : bh - 2;
+        var pad = s.two ? Math.floor((bh - 2 - 2 * line) / 2) : 0;
         for (var i = 0; i < n; i++) {
-          place(s.parts[i], x0 + (i % cols) * pw, y0 + lh + 3 + Math.floor(i / cols) * (bh + 3), pw - 3, bh);
+          place(s.parts[i], x0 + (i % cols) * pw, y0 + lh + 3 + Math.floor(i / cols) * (bh + 3), pw - 4, bh);
           setText(s.parts[i], names[i]);
-          s.parts[i].style.lineHeight = (s.two ? Math.floor((bh - 4) / 2) : bh - 2) + 'px';
+          s.parts[i].style.lineHeight = line + 'px';
+          s.parts[i].style.paddingTop = pad + 'px';
         }
         s.set(s.at);
       };

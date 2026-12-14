@@ -606,11 +606,16 @@ html.dark, .dark body { background: #262626; }
   background-image: -webkit-linear-gradient(top, #34598b, #213d63);
   background-image: linear-gradient(to bottom, #34598b, #213d63); }
 .pu-comp .pu-section { border-left-color: #3a5f8f; }
-.pu-comp .pu-label { color: #eef3f8; text-transform: uppercase; font-size: 11px; }
-.pu-comp .pu-value { color: #c9d8ea; font-size: 12px; }
+.pu-comp .pu-label { color: #eef3f8; text-transform: uppercase; font-size: 10px; font-weight: bold;
+  letter-spacing: 1px; }
+.pu-comp .pu-value { color: #c9d8ea; font-size: 12px; letter-spacing: 0.3px; }
+.pu-comp .pu-toggle .pu-button { border-radius: 5px; font-weight: bold; letter-spacing: 0.5px; }
+.pu-comp.grid .pu-label { letter-spacing: 0; text-overflow: ellipsis; }   /* name and value share a line */
+.pu-comp.grid .pu-value { letter-spacing: 0; }
 .pu-comp.grid .pu-knob, .pu-comp.grid .pu-slider, .pu-comp.grid .pu-toggle { background: #34598b; }
 /* The Circuit Types: a row of buttons, in two lines when there's room */
-.pu-comp .pu-choice .pu-button { text-transform: none; font-size: 11px; }
+.pu-comp .pu-choice .pu-button { text-transform: none; font-size: 11px; font-weight: bold;
+  border-radius: 5px; -webkit-box-sizing: border-box; -moz-box-sizing: border-box; box-sizing: border-box; }
 .pu-comp .pu-choice .pu-button.two { white-space: pre; }
 .pu-comp.grid .pu-choice { background: none; }
 /* ...and each its colours, as Logic's (comp.js CIRCUITS): Platinum Digital is the blue above */
