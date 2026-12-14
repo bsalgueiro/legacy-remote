@@ -41,6 +41,8 @@ html.dark, .dark body { background: #262626; }
 .dark .btn.view.pressed { background: #6c6c6c; }
 .dark .strip, .dark .master-box { border-color: #404040; }
 .dark .master-box { background: #262626; }
+.dark .viewport { background: #1b1b1b; }
+.dark .rail { background: #262626; }
 .dark .strip.selected { background: #404040; }
 .dark .name { background: #171717; }
 .dark .meter { background: #171717; }
@@ -485,8 +487,8 @@ html.dark, .dark body { background: #262626; }
 }
 
 /* ---------- scrolling strips ---------- */
-.viewport { position: absolute; overflow: hidden; }
-.rail { position: absolute; left: 0; top: 0; }
+.viewport { position: absolute; overflow: hidden; background: #3a3a3a; }  /* shows past an end in a stretch */
+.rail { position: absolute; left: 0; top: 0; background: #474747; }
 
 /* strips without a track (see updateEmpty in surface.js) */
 .strip.empty .name { color: #a0a0a0; font-weight: normal; }
