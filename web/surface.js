@@ -157,12 +157,19 @@
   ];
 
   // Sends shows only the last two: Logic uses Mute and Solo for the sends there.
+  // AUTO isn't a Mackie Control button: it selects the track and opens the pop-up of its
+  // automation modes (automation.js). A tap on a track's name selects it.
   var STRIP_BUTTONS = [
     { name: 'mute', label: 'MUTE', short: 'M' },
     { name: 'solo', label: 'SOLO', short: 'S' },
     { name: 'rec', label: 'REC', short: 'R' },
-    { name: 'select', label: 'SEL', short: 'Sel' }
+    { name: 'auto', label: 'AUTO', short: 'Aut', press: function (address, b) {
+      automation.open(address.g, b);
+    } }
   ];
+
+  // The strips' lights from Logic: SEL has no button here, but shows as the selected strip.
+  var STRIP_LEDS = ['mute', 'solo', 'rec', 'select'];
 
   // Above the master, for all the tracks. Not Mackie Control buttons: the bridge clears every
   // Mute, and clears the solos or brings them back. Unmute, not Mute: it never mutes the master.
@@ -431,12 +438,9 @@
             return;
           }
           if (def.press) {
-            def.press();
+            def.press(address, b);
           } else {
             send(message(true));
-          }
-          if (def.name === 'select' && pluginView) {
-            pluginView.selecting();   // this device picks the track: it shows its plug-ins
           }
           if (def.after) {
             def.after();
@@ -452,6 +456,35 @@
       };
     });
     return b;
+  }
+
+  // Selects a track in Logic, as its SEL button would (a tap on its name, or its AUTO button).
+  function selectStrip(g) {
+    var a = stripAddress(g);
+    send({ t: 'btn', name: 'select', u: a.u, ch: a.ch, down: true });
+    send({ t: 'btn', name: 'select', u: a.u, ch: a.ch, down: false });
+    if (pluginView) {
+      pluginView.selecting();   // this device picks the track: it shows its plug-ins
+    }
+  }
+
+  // The AUTO buttons show the selected track's automation mode (automation.js).
+  function renderAutos() {
+    if (still || !automation) {
+      return;
+    }
+    for (var g = 0; g < ui.strips.length; g++) {
+      var b = ui.strips[g].autoButton;
+      if (b) {
+        var look = automation.label(g);
+        var cls = 'btn b-auto' + look.cls + (/ pressed/.test(b.className) ? ' pressed' : '');
+        if (b.className !== cls) {
+          b.className = cls;
+        }
+        fitLabel(b, look.text, look.short, b.fitW);
+      }
+    }
+    automation.update();
   }
 
   function applyLedClass(b, value) {
@@ -489,6 +522,7 @@
       root.className = root.className.replace(/ selected/g, '') + (state.leds[ledKey('select', g)] ? ' selected' : '');
       renderMini(ui.strips[g]);
     }
+    renderAutos();
     renderAll();
   }
 
@@ -511,7 +545,12 @@
     if ((name === 'select' || name === 'mute' || name === 'solo') && strip !== null && ui.strips[strip]) {
       renderMini(ui.strips[strip]);
     }
+    if (name === 'select' || AUTO_LEDS[name]) {
+      renderAutos();
+    }
   }
+
+  var AUTO_LEDS = { read_off: true, touch: true, latch: true, write: true };
 
   // A strip in the overview: the selected one lighter, muted ones blue, soloed ones yellow.
   function renderMini(s) {
@@ -573,6 +612,9 @@
       s.buttons = [];
       for (var i = 0; i < STRIP_BUTTONS.length; i++) {
         s.buttons.push(makeButton(s.root, STRIP_BUTTONS[i], s.address));
+        if (STRIP_BUTTONS[i].name === 'auto') {
+          s.autoButton = s.buttons[i];
+        }
       }
       s.meter = el('div', 'meter', s.root);
       s.level = el('div', 'level', s.meter);
@@ -1266,11 +1308,15 @@
     glideTo(to, flingMs(to - view.offset, speed));
   }
 
+  // A tap (not a swipe) on a name selects its track, unless it stops the strips gliding.
+  var NAME_TAP_PX = 8, NAME_TAP_MS = 500;
+
   function bindPan(zone) {
     bindPointer(zone, function () {
-      var startX, startOffset, track;
+      var startX, startOffset, track, tapped;
       return {
         start: function (x) {
+          tapped = glide === null;
           stopGlide();
           startX = x;
           startOffset = view.offset;
@@ -1278,6 +1324,9 @@
           ui.viewport.className = 'viewport panning';
         },
         move: function (x) {
+          if (Math.abs(x - startX) > NAME_TAP_PX) {
+            tapped = false;
+          }
           stopGlide();
           moveRail(elastic(startOffset + (x - startX)));
           track.push({ x: x, t: now() });
@@ -1287,6 +1336,12 @@
         },
         end: function () {
           ui.viewport.className = 'viewport';
+          if (tapped && now() - track[0].t < NAME_TAP_MS) {
+            var g = Math.floor((startX - ui.viewport.getBoundingClientRect().left - view.offset) / view.stripW);
+            if (g >= 0 && g < view.visible && ui.strips[g] && !ui.strips[g].empty) {
+              selectStrip(g);
+            }
+          }
           // Settle so that a whole strip sits at the left edge.
           settle(fingerSpeed(track));
         }
@@ -1320,8 +1375,64 @@
     }
     // Unknown position (Logic has not sent it yet): park the cap at 0 dB, dimmed.
     var value = known ? s.state.fader : dbToValue(0);
+    if (known && s.glide) {
+      if (s.state.touched || s.glide.to !== s.state.fader) {
+        s.glide = null;     // a finger, or a position from elsewhere: no more gliding
+      } else {
+        value = gliding(s.glide);
+      }
+    }
     var y = g.trackTop + (1 - value / FADER_MAX) * g.trackH - g.capH / 2;
     s.cap.style.top = Math.round(y) + 'px';
+  }
+
+  // Logic sends a moving fader's positions (automation, another device, the Mac) only every
+  // so often: going straight to each one, the cap moves in jumps. It glides there instead,
+  // in about the time Logic took to send it, so that it gets there as the next one comes.
+  var GLIDE_MIN = 20, GLIDE_MAX = 120;   // ms
+  var gliders = [];
+
+  function gliding(g) {
+    var t = Math.min(1, (now() - g.start) / g.ms);
+    return g.from + (g.to - g.from) * t;
+  }
+
+  function moveFader(s, value) {
+    var t = now();
+    var gap = s.faderTime ? t - s.faderTime : GLIDE_MAX;
+    s.faderTime = t;
+    var from = s.glide ? gliding(s.glide) : s.state.fader;
+    s.state.fader = value;
+    if (from === null || s.state.touched || still || !s.geo) {
+      s.glide = null;
+    } else if (from !== value) {
+      s.glide = { from: from, to: value, start: t, ms: clamp(gap, GLIDE_MIN, GLIDE_MAX) };
+      if (!gliders.length) {
+        nextFrame(glideFrame);
+      }
+      if (gliders.indexOf(s) < 0) {
+        gliders.push(s);
+      }
+    }
+    renderFader(s);
+  }
+
+  // One frame for every gliding fader, and none once they have all arrived.
+  function glideFrame() {
+    var t = now();
+    for (var i = gliders.length - 1; i >= 0; i--) {
+      var s = gliders[i];
+      if (s.glide && t - s.glide.start >= s.glide.ms) {
+        s.glide = null;
+      }
+      renderFader(s);
+      if (!s.glide) {
+        gliders.splice(i, 1);
+      }
+    }
+    if (gliders.length) {
+      nextFrame(glideFrame);
+    }
   }
 
   function renderVpot(s) {
@@ -1562,6 +1673,7 @@
   var sendLevels = [];       // where its knobs are (fader positions)
   var tempo = null;
   var pluginView = null;
+  var automation = null;   // the pop-up of automation modes (automation.js)
 
   // The name of the track selected in Logic (its SEL is lit), or ''.
   function selectedTrackName() {
@@ -1721,6 +1833,11 @@
         setLed(key, null, (units[0] && units[0].leds[key]) || 0);
       }
     }
+    for (key in AUTO_LEDS) {      // no buttons of their own: the AUTO buttons show them
+      if (AUTO_LEDS.hasOwnProperty(key)) {
+        setLed(key, null, (units[0] && units[0].leds[key]) || 0);
+      }
+    }
     for (var u = 0; u < units.length; u++) {
       var unit = units[u];
       state.raw[u] = unit.lcd;
@@ -1736,9 +1853,8 @@
         st.meter = unit.meters[ch] || 0;
         st.meterIn = st.meter;
         st.meterInTime = now();
-        for (var b = 0; b < STRIP_BUTTONS.length; b++) {
-          var name = STRIP_BUTTONS[b].name;
-          setLed(name, g, unit.leds[name + ch] || 0);
+        for (var b = 0; b < STRIP_LEDS.length; b++) {
+          setLed(STRIP_LEDS[b], g, unit.leds[STRIP_LEDS[b] + ch] || 0);
         }
       }
     }
@@ -1778,8 +1894,7 @@
         s = ev.ch === MASTER_CH ? ui.master : stripFor(ev);
         // While touched the page owns the fader, unless it is still waiting to learn where it is.
         if (s && (!s.state.touched || s.state.fader === null)) {
-          s.state.fader = ev.v;
-          renderFader(s);
+          moveFader(s, ev.v);
         }
         if (!ev.u) {
           sendKnobs.faderMoved(ev.ch);
@@ -1993,16 +2108,24 @@
       var col = i % d.btnCols, row = (i - d.firstBtn - col) / d.btnCols;
       place(buttons[i], d.p + col * (btnW + d.p), btnTop + row * (d.btnH + d.p), btnW, d.btnH);
       buttons[i].style.lineHeight = (d.btnH - 2) + 'px';
-      // Narrow strips (phones): short labels, so they aren't cut off
-      var font = Math.round(clamp(btnW / 4.6, 9, 12));
-      var label = defs[i].label;
-      if (label.length * font * 0.7 + 4 > btnW) {
-        label = defs[i].short;
-        font = Math.round(clamp((btnW - 4) / (label.length * 0.7), 7, 12));
-      }
-      buttons[i].style.fontSize = font + 'px';
-      setText(buttons[i], label);
+      buttons[i].fitW = btnW;
+      fitLabel(buttons[i], defs[i].label, defs[i].short, btnW);
     }
+    renderAutos();
+  }
+
+  // Narrow strips (phones): short labels, so they aren't cut off
+  function fitLabel(b, label, short, btnW) {
+    var font = Math.round(clamp(btnW / 4.6, 9, 12));
+    if (label.length * font * 0.7 + 4 > btnW) {
+      label = short;
+      font = Math.round(clamp((btnW - 4) / (label.length * 0.7), 7, 12));
+    }
+    if (b.fitFont !== font) {
+      b.fitFont = font;
+      b.style.fontSize = font + 'px';
+    }
+    setText(b, label);
   }
 
   function layoutStrip(s, SW, SH, d) {
@@ -2304,7 +2427,7 @@
       pluginView.layout(view.viewW, 0, W - view.viewW, boxH);
     }
     if (d.panel) {
-      // Under the strips' names and buttons (SEL picks the track).
+      // Under the strips' names and buttons (a tap on a name picks the track).
       var panelTop = d.knobTop + btnRows * d.btnH + (btnRows - 1) * d.p + 8 + d.tileH;
       d.stripBottom = panelTop;
       pluginView.layout(0, view.ovH + panelTop, view.viewW, SH - panelTop);
@@ -2376,6 +2499,28 @@
     ui.viewport = el('div', 'viewport', ui.stripsBox);
     ui.rail = el('div', 'rail', ui.viewport);
     ui.namesZone = el('div', 'pan-zone', ui.viewport);
+    automation = window.LR.createAutomation({
+      el: el,
+      place: place,
+      setText: setText,
+      bindPointer: bindPointer,
+      tap: tap,
+      led: function (name) {
+        return state.leds[name] || 0;
+      },
+      selected: function (g) {
+        return !!state.leds[ledKey('select', g)];
+      },
+      select: selectStrip,
+      // The bridge can close Logic's alert about Write mode (setMenu lays out again, which
+      // tells the pop-up).
+      menuOk: function () {
+        return state.menu;
+      },
+      trackName: function (g) {
+        return trim(namesLine(Math.floor(g / PER_UNIT)).substr((g % PER_UNIT) * LCD_CELL, LCD_CELL));
+      }
+    });
     ui.emptyHint = el('div', 'empty-hint', ui.viewport);
     sendView = window.LR.createSendView({ send: send, shown: showPanels });
     sendKnobs = window.LR.createSendKnobs({

@@ -98,6 +98,25 @@ class SetTempoTest(unittest.TestCase):
 
 
 
+class WriteAlertTest(SetTempoTest):
+    """Logic warns about Write mode in an alert, and doesn't answer the surface until its OK."""
+
+    def test_presses_ok_in_the_write_alert_only(self):
+        logic = FakeLogic(other_alert=True)
+        logic.windows.append(logic.alert("\u201cWrite\u201d mode erases multiple parameters in one "
+                                         "go without touching anything!", "write"))
+        self.assertTrue(self.menu(logic).close_write_alert())
+        self.assertEqual(logic.pressed, ["write"])        # never the other alert
+
+    def test_without_the_alert(self):
+        real = logic_menu.WRITE_ALERT_WAIT
+        logic_menu.WRITE_ALERT_WAIT = 0.1
+        self.addCleanup(setattr, logic_menu, "WRITE_ALERT_WAIT", real)
+        logic = FakeLogic(other_alert=True)
+        self.assertFalse(self.menu(logic).close_write_alert())
+        self.assertEqual(logic.pressed, [])
+
+
 class CreateMarkerTest(unittest.TestCase):
     def test_finds_create_marker_in_a_navigate_submenu(self):
         pressed = []

@@ -912,7 +912,7 @@
       placeHead(drawn, pages > 1 && !graph && !curve, withBack, on !== null);
       var busy = !graph && !curve && !problem && (!!waiting || !kind);
       host.setText(note, graph || curve ? '' : problem ? problem : waiting === 'settings' ? 'Opening…' : waiting || !kind ? 'Loading…' :
-        items.length ? '' : list ? 'No plug-ins on this track. Tap SEL on another track.' : 'Nothing to show');
+        items.length ? '' : list ? 'No plug-ins on this track. Tap another track\u2019s name.' : 'Nothing to show');
       setVisible(spinner, busy);
       var first = page * per;
       for (var i = 0; i < per || i < tiles.length; i++) {
@@ -1047,7 +1047,7 @@
         return shown;
       },
 
-      // A SEL of this device's was tapped: it's the one in use.
+      // A track was selected on this device: it's the one in use.
       selecting: function () {
         if (shown) {
           mine = true;

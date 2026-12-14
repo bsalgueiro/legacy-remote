@@ -65,6 +65,7 @@ class NoMidi(object):
                 track_view(BRIDGE[0], self.index, msg)
                 mute_solo(BRIDGE[0], self.index, msg)
                 transport(BRIDGE[0], self.index, msg)
+                automation(BRIDGE[0], self.index, msg)
 
 
 # Like Logic: while a view button is held its display shows "P_" (for Pan as well as
@@ -95,6 +96,34 @@ def transport(bridge, unit, msg):
     for number, on in changed.items():
         (TRANSPORT_ON.add if on else TRANSPORT_ON.discard)(number)
         note(bridge, 0, number, on)
+
+
+# Each track's automation mode. The buttons light for the selected track's: Read/Off for
+# Read, none for Off. With Option a mode is for every track (Apple's guide to Mackie Control).
+AUTO_MODES = {"read": 0x4A, "write": 0x4B, "touch": 0x4D, "latch": 0x4E}
+AUTOMATION = {3: "read", 5: "touch", 6: "latch"}
+
+
+def light_automation(bridge):
+    mode = AUTOMATION.get(SELECTED[0], "off")
+    for name, number in AUTO_MODES.items():
+        note(bridge, 0, number, name == mode)
+
+
+def automation(bridge, unit, msg):
+    if msg[0] != 0x90 or not msg[2]:
+        return
+    if 0x18 <= msg[1] <= 0x1F:          # another track selected (see touch_from_page)
+        light_automation(bridge)
+        return
+    if unit or msg[1] not in AUTO_MODES.values():
+        return
+    wanted = [name for name, number in AUTO_MODES.items() if number == msg[1]][0]
+    if wanted == "read":    # Read/Off: between Read and Off, and to Read from the others
+        wanted = "off" if AUTOMATION.get(SELECTED[0], "off") == "read" else "read"
+    for track in (range(len(TRACKS)) if OPTION[0] else [SELECTED[0]]):
+        AUTOMATION[track] = wanted
+    light_automation(bridge)
 
 
 def mute_solo(bridge, unit, msg):
@@ -209,6 +238,10 @@ class DemoMenu(object):
     def create_marker(self):
         self.markers = getattr(self, "markers", 0) + 1
         print("Demo: marker %d created" % self.markers)
+        return True
+
+    def close_write_alert(self):
+        print("Demo: Logic's alert about Write mode closed")
         return True
 
     def screen_off(self):
@@ -1141,6 +1174,7 @@ def setup(bridge):
     note(bridge, 0, 0x51)          # Undo: there's something to undo
     note(bridge, 0, 0x00 + 6)      # Lead Vx record armed
     note(bridge, SELECTED[0] // 8, 0x18 + SELECTED[0] % 8)      # Lead Vx selected
+    light_automation(bridge)       # its automation: Latch
     for g in SOLOED:               # Snare
         note(bridge, g // 8, 0x08 + g % 8)
     for g in MUTED:                # Pad
@@ -1158,6 +1192,22 @@ def timecode(bridge, t):
     dots = {2, 4, 6}
     for i, char in enumerate(digits):
         bridge.handle_midi([0xB0, 0x49 - i, ord(char) | (0x40 if i in dots else 0)], 0)
+
+
+# Bass has volume automation: while playing in Read (or Touch or Latch, untouched) Logic moves
+# its fader, sending a position every 0.1 s (the demo's pace: Logic's own varies).
+AUTOMATED = {3: (9000, 2500)}         # track: middle and swing of its fader
+
+
+def automation_play(bridge, t):
+    if 0x5E not in TRANSPORT_ON:
+        return
+    for g, (middle, swing) in AUTOMATED.items():
+        unit, ch = divmod(g, 8)
+        if AUTOMATION.get(g, "off") == "off" or TOUCHED.get(unit) == ch or g >= len(TRACKS):
+            continue
+        FADERS[g] = int(middle + swing * math.sin(t * 1.3))
+        bridge.handle_midi([0xE0 | ch, FADERS[g] & 0x7F, FADERS[g] >> 7], unit)
 
 
 def meters(bridge, t):
@@ -1254,6 +1304,7 @@ async def main():
         t = loop.time() - start
         timecode(bridge, t)
         meters(bridge, t)
+        automation_play(bridge, t)
         await asyncio.sleep(0.1)
 
 
