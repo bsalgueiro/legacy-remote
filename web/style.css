@@ -217,7 +217,6 @@ html.dark, .dark body { background: #262626; }
 .btn.b-rec.on, .btn.b-rec.blink, .btn.b-record.on, .btn.b-record.blink { background: #e5413b; border-color: #e5413b; }
 .btn.b-solo.on, .btn.b-solo.blink, .btn.b-solo_any.on { background: #f0c330; border-color: #f0c330; }
 .btn.b-mute.on, .btn.b-mute.blink, .btn.b-unmute_all.on { background: #3d9bf0; border-color: #3d9bf0; }
-.btn.b-select.on, .btn.b-select.blink { background: #e8e8e8; border-color: #e8e8e8; }
 .btn.b-play.on, .btn.b-cycle.on, .btn.b-click.on { background: #4bd963; border-color: #4bd963; }
 .btn.b-cycle.on { background: #f0c330; border-color: #f0c330; }
 /* the bottom bar's other buttons: the same grey as the views, so they don't look switched off */
@@ -452,6 +451,29 @@ html.dark, .dark body { background: #262626; }
 .send-knob .pointer { width: 3px; margin-left: -1px; }
 .send-knob.off .send-bus, .send-knob.off .send-level { color: #8c8c8c; }
 .send-knob.off .pointer { background: #8c8c8c; }
+/* a track's automation mode (automation.js): the AUTO button, lit in Logic's colour for the
+   selected track's mode, and its pop-up */
+.btn.b-auto.m-read { background: #4bd963; border-color: #4bd963; color: #0c1f10; }
+.btn.b-auto.m-touch { background: #f0a030; border-color: #f0a030; color: #2a1800; }
+.btn.b-auto.m-latch { background: #b48cf0; border-color: #b48cf0; color: #1e1030; }
+.btn.b-auto.m-write { background: #e5413b; border-color: #e5413b; color: #fff; }
+.btn.b-auto.pressed { background: #6c6c6c; border-color: #6c6c6c; color: #e0e0e0; }
+.auto-shade { position: absolute; z-index: 22; display: none; background: rgba(0, 0, 0, 0.35); }
+.auto-popup {
+  position: absolute; z-index: 23; display: none; overflow: hidden; background: #2d2d2d;
+  border: 1px solid #555; border-radius: 12px;
+  -webkit-box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+}
+.dark .auto-popup { background: #1e1e1e; border-color: #4f4f4f; }
+.auto-title { position: absolute; color: #f0f0f0; font-size: 13px; font-weight: bold; text-align: center; white-space: nowrap; overflow: hidden; }
+.auto-row { position: absolute; font-size: 14px; border-radius: 8px; }
+.btn.auto-row.here.m-off { background: #e0e0e0; border-color: #e0e0e0; color: #111; }
+.btn.auto-row.here.m-read { background: #4bd963; border-color: #4bd963; color: #0c1f10; }
+.btn.auto-row.here.m-touch { background: #f0a030; border-color: #f0a030; color: #2a1800; }
+.btn.auto-row.here.m-latch { background: #b48cf0; border-color: #b48cf0; color: #1e1030; }
+.btn.auto-row.here.m-write { background: #e5413b; border-color: #e5413b; color: #fff; }
+.btn.auto-row.pressed { background: #6c6c6c; border-color: #6c6c6c; }
+
 /* the pop-up to pick a send's bus (sendpicker.js) */
 .send-picker { position: absolute; z-index: 5; overflow: hidden; }
 .send-shade { position: absolute; background: rgba(0, 0, 0, 0.4); }
