@@ -188,6 +188,9 @@ def main(argv=None):
     bridge.paused = args.paused and args.app     # in Terminal nothing could resume it
     if link:
         bridge.allow_menu(False)         # until the app says macOS allows it
+    elif menu:
+        from .accessibility import allowed
+        bridge.allow_menu(allowed())     # in Terminal: Terminal's permission (Marker shows by it)
 
     async def run():
         server = await bridge.start(args.host, args.port)

@@ -169,7 +169,7 @@ def held_display(bridge, unit, msg):
 
 
 class DemoMenu(object):
-    """Stands in for LogicMenu: Low Latency Monitoring Mode and the tempo."""
+    """Stands in for LogicMenu: Low Latency Monitoring Mode, the tempo and markers."""
 
     def __init__(self, multiple_tempos=False):
         self.on = False
@@ -181,6 +181,11 @@ class DemoMenu(object):
 
     def toggle_low_latency(self):
         self.on = not self.on
+        return True
+
+    def create_marker(self):
+        self.markers = getattr(self, "markers", 0) + 1
+        print("Demo: marker %d created" % self.markers)
         return True
 
     def screen_off(self):
