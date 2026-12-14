@@ -50,8 +50,10 @@
       k.name = host.el('div', 'send-bus', k.root);
       k.vpot = host.el('div', 'vpot', k.root);
       k.pointer = host.el('div', 'pointer', k.vpot);
-      k.plus = host.el('div', 'send-plus', k.vpot);     // shown while there's no send here
-      host.setText(k.plus, '+');
+      // shown while there's no send here: a + of two bars (a "+" in a font sits off centre)
+      k.plus = host.el('div', 'send-plus', k.vpot);
+      k.plusH = host.el('div', 'send-plus-bar', k.plus);
+      k.plusV = host.el('div', 'send-plus-bar', k.plus);
       k.value = host.el('div', 'send-level', k.root);
       var startY, startValue, lastSent = 0, timer = null;
 
@@ -236,8 +238,14 @@
         var col = i % cols, row = Math.floor(i / cols);      // in reading order
         host.place(k.root, 4 + col * cellW, top + 4 + row * cellH, cellW, cellH);
         host.place(k.vpot, (cellW - knob) / 2, 0, knob, knob);
-        k.plus.style.lineHeight = (knob - 4) + 'px';
-        k.plus.style.fontSize = Math.round(knob * 0.5) + 'px';
+        // In whole pixels, the same odd or even as the inside of the ring, so it's exactly centred
+        var inner = knob - 4, bar = inner % 2 ? 3 : 2;            // the ring's border is 2px
+        var cross = Math.round(inner * 0.36);
+        cross += (inner - cross) % 2;
+        var at = (inner - cross) / 2, mid = (cross - bar) / 2;
+        host.place(k.plus, at, at, cross, cross);
+        host.place(k.plusH, 0, mid, cross, bar);
+        host.place(k.plusV, mid, 0, bar, cross);
         host.place(k.value, 0, knob + 4, cellW, levelH);
         k.value.style.lineHeight = levelH + 'px';
         var busW = cellW - 8;

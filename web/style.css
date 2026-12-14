@@ -438,7 +438,8 @@ html.dark, .dark body { background: #262626; }
   border: 3px solid transparent; border-top-color: #b0b0b0; border-bottom-width: 0;
 }
 /* No send here: a placeholder to pick one */
-.send-plus { display: none; position: absolute; left: 0; top: 0; width: 100%; text-align: center; color: #9a9a9a; }
+.send-plus { display: none; position: absolute; }
+.send-plus-bar { position: absolute; background: #9a9a9a; border-radius: 1px; }
 .send-knob.empty .vpot { border-style: dashed; background: transparent; cursor: pointer; }
 .send-knob.empty .send-bus { color: #9a9a9a; background: transparent; border: 1px dashed #6a6a6a; box-sizing: border-box; }
 .send-knob.walking .vpot, .send-knob.walking .send-level { opacity: 0.35; }
