@@ -612,7 +612,7 @@
     for (var g = 0; g < ui.strips.length; g++) {
       ui.strips[g].root.style.display = g < count ? 'block' : 'none';
     }
-    place(ui.rail, 0, 0, railWidth(), ui.rail.offsetHeight);
+    place(ui.rail, 0, 0, Math.max(railWidth(), view.viewW), ui.rail.offsetHeight);
     setOffset(view.offset);
   }
 
@@ -2020,7 +2020,7 @@
       layoutStrip(ui.strips[i], SW, SH, d);
     }
     layoutStrip(ui.master, SW, SH, dm);
-    place(ui.rail, 0, 0, railWidth(), SH);
+    place(ui.rail, 0, 0, Math.max(railWidth(), view.viewW), SH);
 
     // Swiping over the grips or the names scrolls the strips; the bar above shows where you are.
     // The grips' zone reaches down to just above the knobs, so it's easy to hit.
