@@ -1194,6 +1194,22 @@ def timecode(bridge, t):
         bridge.handle_midi([0xB0, 0x49 - i, ord(char) | (0x40 if i in dots else 0)], 0)
 
 
+# Bass has volume automation: while playing in Read (or Touch or Latch, untouched) Logic moves
+# its fader, sending a position every 0.1 s (the demo's pace: Logic's own varies).
+AUTOMATED = {3: (9000, 2500)}         # track: middle and swing of its fader
+
+
+def automation_play(bridge, t):
+    if 0x5E not in TRANSPORT_ON:
+        return
+    for g, (middle, swing) in AUTOMATED.items():
+        unit, ch = divmod(g, 8)
+        if AUTOMATION.get(g, "off") == "off" or TOUCHED.get(unit) == ch or g >= len(TRACKS):
+            continue
+        FADERS[g] = int(middle + swing * math.sin(t * 1.3))
+        bridge.handle_midi([0xE0 | ch, FADERS[g] & 0x7F, FADERS[g] >> 7], unit)
+
+
 def meters(bridge, t):
     for g in range(len(TRACKS)):
         unit, ch = divmod(g, 8)
@@ -1288,6 +1304,7 @@ async def main():
         t = loop.time() - start
         timecode(bridge, t)
         meters(bridge, t)
+        automation_play(bridge, t)
         await asyncio.sleep(0.1)
 
 

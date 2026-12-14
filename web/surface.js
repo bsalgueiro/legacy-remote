@@ -1375,8 +1375,64 @@
     }
     // Unknown position (Logic has not sent it yet): park the cap at 0 dB, dimmed.
     var value = known ? s.state.fader : dbToValue(0);
+    if (known && s.glide) {
+      if (s.state.touched || s.glide.to !== s.state.fader) {
+        s.glide = null;     // a finger, or a position from elsewhere: no more gliding
+      } else {
+        value = gliding(s.glide);
+      }
+    }
     var y = g.trackTop + (1 - value / FADER_MAX) * g.trackH - g.capH / 2;
     s.cap.style.top = Math.round(y) + 'px';
+  }
+
+  // Logic sends a moving fader's positions (automation, another device, the Mac) only every
+  // so often: going straight to each one, the cap moves in jumps. It glides there instead,
+  // in about the time Logic took to send it, so that it gets there as the next one comes.
+  var GLIDE_MIN = 20, GLIDE_MAX = 120;   // ms
+  var gliders = [];
+
+  function gliding(g) {
+    var t = Math.min(1, (now() - g.start) / g.ms);
+    return g.from + (g.to - g.from) * t;
+  }
+
+  function moveFader(s, value) {
+    var t = now();
+    var gap = s.faderTime ? t - s.faderTime : GLIDE_MAX;
+    s.faderTime = t;
+    var from = s.glide ? gliding(s.glide) : s.state.fader;
+    s.state.fader = value;
+    if (from === null || s.state.touched || still || !s.geo) {
+      s.glide = null;
+    } else if (from !== value) {
+      s.glide = { from: from, to: value, start: t, ms: clamp(gap, GLIDE_MIN, GLIDE_MAX) };
+      if (!gliders.length) {
+        nextFrame(glideFrame);
+      }
+      if (gliders.indexOf(s) < 0) {
+        gliders.push(s);
+      }
+    }
+    renderFader(s);
+  }
+
+  // One frame for every gliding fader, and none once they have all arrived.
+  function glideFrame() {
+    var t = now();
+    for (var i = gliders.length - 1; i >= 0; i--) {
+      var s = gliders[i];
+      if (s.glide && t - s.glide.start >= s.glide.ms) {
+        s.glide = null;
+      }
+      renderFader(s);
+      if (!s.glide) {
+        gliders.splice(i, 1);
+      }
+    }
+    if (gliders.length) {
+      nextFrame(glideFrame);
+    }
   }
 
   function renderVpot(s) {
@@ -1838,8 +1894,7 @@
         s = ev.ch === MASTER_CH ? ui.master : stripFor(ev);
         // While touched the page owns the fader, unless it is still waiting to learn where it is.
         if (s && (!s.state.touched || s.state.fader === null)) {
-          s.state.fader = ev.v;
-          renderFader(s);
+          moveFader(s, ev.v);
         }
         if (!ev.u) {
           sendKnobs.faderMoved(ev.ch);
