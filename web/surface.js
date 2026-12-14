@@ -1124,8 +1124,10 @@
       }
       var left = Math.round(g * slot);
       var w = Math.round((g + 1) * slot) - left;
-      place(s.mini, left, 0, w, view.ovH);
-      place(s.miniBar, Math.floor((w - barW) / 2), 4, barW, view.ovH - numH - 6);
+      // a gap between the cells, so each track shows (none where they're very narrow)
+      var gap = slot >= 8 ? 1 : 0;
+      place(s.mini, left + gap, gap, w - 2 * gap, view.ovH - 2 * gap);
+      place(s.miniBar, Math.floor((w - 2 * gap - barW) / 2), 4 - gap, barW, view.ovH - numH - 6);
       place(s.miniNum, left + w / 2 - MINI_NUM_W, view.ovH - numH - 1, 2 * MINI_NUM_W, numH);
       s.miniNum.style.lineHeight = numH + 'px';
       s.miniNum.style.fontSize = (numH - 1) + 'px';
