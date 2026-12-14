@@ -15,6 +15,7 @@
 
   var STEP_PX = 8;          // drag distance per V-Pot step (as for the tiles)
   var DOUBLE_MS = 350;      // two taps this close are a double tap
+  var GAP = 8;              // px over a knob's name and under its numbers, clear of what's around
   var FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
 
   // Logic's plug-in colours.
@@ -196,8 +197,8 @@
           k.value.style.textAlign = 'right';
         } else {
           // the name and value just over the knob, the three together in the middle
-          var r = Math.max(6, Math.min(w / 2 - 4, (h - top - 14) / 2, 42));
-          top += Math.max(0, Math.floor((h - (top + 2 * r + 18)) / 2));
+          var r = Math.max(6, Math.min(w / 2 - 4, (h - top - 14 - 2 * GAP) / 2, 42));
+          top += GAP + Math.max(0, Math.floor((h - 2 * GAP - (top + 2 * r + 18)) / 2));
           // name, value, then a little room before the knob
           place(k.label, 0, top - 40, w, 15);
           place(k.value, 0, top - 24, w, 18);
@@ -205,7 +206,8 @@
           k.value.style.lineHeight = '18px';
           k.label.style.textAlign = k.value.style.textAlign = 'center';
         }
-        size(k.cv, 0, top, w, Math.max(10, h - top));
+        // a gap under the knob's numbers, before what's below
+        size(k.cv, 0, top, w, Math.max(10, h - top - (small ? 0 : GAP)));
         k.draw();
       };
       k.draw = function () {
@@ -311,6 +313,9 @@
         m.root.style.display = on ? 'block' : 'none';
       };
       m.layout = function (x, y, w, h) {
+        // clear of the circuit buttons above and the knobs' names below
+        y += GAP;
+        h = Math.max(40, h - 2 * GAP);
         var fw = Math.min(w, Math.round(h * 3.2));
         place(m.root, x + Math.round((w - fw) / 2), y, fw, h);
         size(m.cv, 0, 0, fw, h);
@@ -349,8 +354,8 @@
       function drawMeter(c, W, H, top) {
         var i, a, f, ink = look.ink || '#2b2e31';
         // As big as the face lets it: the pivot goes below the face (clipped), as on a real
-        // meter; the scale's ends must stay clear of the title at the bottom.
-        var R = Math.max(30, Math.min((W / 2 - 30) / 0.72, (H - top - 40) / 0.3));
+        // meter, but the whole scale stays in it, down to its ends (0.42 R under its top).
+        var R = Math.max(30, Math.min((W / 2 - 30) / 0.72, (H - top - 36) / 0.42));
         var px = W / 2, py = top + 22 + R;
         var A = 0.78;                        // the scale's half angle
         var arcR = R * 0.82;
