@@ -14,7 +14,7 @@
   'use strict';
 
   var BUSES = 256;
-  var HEAD_H = 32;
+  var HEAD_H = 40;
   var SWITCH = 0;      // in the list of buses: the row for the other ones
   var MOVED = 8;       // px a finger moves before a tap becomes a scroll
   var MOST_W = 250;    // px, the pop-up's widest
@@ -287,7 +287,7 @@
         var other = w !== size.w || h !== size.h;
         size.w = w;
         size.h = h;
-        rowH = h < 220 ? 28 : 32;     // smaller rows on a small phone
+        rowH = h < 220 ? 34 : 40;     // smaller rows on a small phone
         host.place(root, 0, 0, w, h);
         host.place(shade, 0, 0, w, h);
         if (other && send !== null) {

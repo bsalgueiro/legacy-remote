@@ -21,8 +21,9 @@
   var HEAD_H = 28;
   var BUS_H = 22;           // the bus's dropdown, under the knob
   var LEVEL_H = 16;
-  var KNOB_BIG = 46;        // px, a knob on a big screen
+  var KNOB_BIG = 64;        // px, a knob on a big screen
   var KNOB_SMALL = 38;      // on a small one, at most
+  var SLOTS = 4;            // sends always shown, a placeholder where there's none
   var BIG_W = 600;          // px of panel from which a screen counts as big
 
   /*
@@ -49,6 +50,8 @@
       k.name = host.el('div', 'send-bus', k.root);
       k.vpot = host.el('div', 'vpot', k.root);
       k.pointer = host.el('div', 'pointer', k.vpot);
+      k.plus = host.el('div', 'send-plus', k.vpot);     // shown while there's no send here
+      host.setText(k.plus, '+');
       k.value = host.el('div', 'send-level', k.root);
       var startY, startValue, lastSent = 0, timer = null;
 
@@ -108,8 +111,12 @@
         };
       }
 
-      host.bindPointer(k.vpot, drag);
-      host.bindPointer(k.value, drag);
+      // An empty one is a placeholder: a tap anywhere on it picks a bus
+      function dragOrPick() {
+        return empty(i) ? tap(function () { pick(i); })() : drag();
+      }
+      host.bindPointer(k.vpot, dragOrPick);
+      host.bindPointer(k.value, dragOrPick);
       host.bindPointer(k.name, tap(function () { pick(i); }));
       return k;
     }
@@ -123,9 +130,8 @@
     function pick(i) {
       if (!walk.busy()) {
         walkText = '';
-        // The pop-up drops down from the bus (or from Add Send)
-        var k = knobs[i].bus ? knobs[i] : add;
-        var r = k.root, e = k.bus === undefined ? k.vpot : k.name;
+        // The pop-up drops down from the bus
+        var r = knobs[i].root, e = knobs[i].name;
         picker.open(i, knobs[i].bus, {
           x: r.offsetLeft + e.offsetLeft, y: r.offsetTop + e.offsetTop, w: e.offsetWidth, h: e.offsetHeight
         });
@@ -136,20 +142,6 @@
       knobs.push(makeKnob(n));
     }
 
-    // "Add send": the first free one.
-    var add = { root: host.el('div', 'send-knob send-add', root) };
-    add.vpot = host.el('div', 'vpot', add.root);
-    add.value = host.el('div', 'send-level', add.root);
-    add.name = host.el('div', 'send-add-space', add.root);
-    host.setText(add.vpot, '+');
-    host.setText(add.value, 'Add Send');
-    host.bindPointer(add.root, tap(function () {
-      var i = freeSend();
-      if (i >= 0) {
-        pick(i);
-      }
-    }));
-
     // The track the bus goes to, if Logic has told (see the bridge's inputs.py).
     function busLabel(bus) {
       var m = /^Bus (\d+)$/.exec(bus);
@@ -157,13 +149,9 @@
       return tracks && tracks.length ? tracks[0] + (tracks.length > 1 ? ' +' + (tracks.length - 1) : '') : bus;
     }
 
-    function freeSend() {
-      for (var i = 0; i < COUNT; i++) {
-        if (!knobs[i].bus) {
-          return i;
-        }
-      }
-      return -1;
+    // No send here, and none on its way
+    function empty(i) {
+      return !knobs[i].bus && !walk.target(i);
     }
 
     var walk = window.LR.createSendWalk({
@@ -192,8 +180,9 @@
 
     function renderKnob(i) {
       var k = knobs[i];
-      var v = host.fader(i);
+      var v = empty(i) ? null : host.fader(i);
       k.pointer.style.display = v === null ? 'none' : 'block';
+      k.plus.style.display = empty(i) ? 'block' : 'none';
       if (v !== null) {
         host.setTransform(k.pointer, 'rotate(' + Math.round(-135 + Math.min(v, FULL) / FULL * 270) + 'deg)');
       }
@@ -201,18 +190,26 @@
     }
 
     function layoutKnobs() {
-      var used = [], i;
+      // Sends 1 to 4 always (in their places, as in Logic), more up to the last there is,
+      // and one more where those are all taken, so there's always one to add.
+      var used = [], i, last = -1, full = true;
       for (i = 0; i < COUNT; i++) {
-        var there = knobs[i].bus || walk.target(i);
-        knobs[i].root.style.display = there ? 'block' : 'none';
-        if (there) {
-          used.push(knobs[i]);
+        if (!empty(i)) {
+          last = i;
         }
       }
-      var canAdd = known && !walk.busy() && freeSend() >= 0;
-      add.root.style.display = canAdd ? 'block' : 'none';
-      if (canAdd) {
-        used.push(add);
+      var slots = known ? Math.max(SLOTS, last + 1) : 0;
+      for (i = 0; i < slots; i++) {
+        full = full && !empty(i);
+      }
+      if (known && full && slots < COUNT && !walk.busy()) {
+        slots++;
+      }
+      for (i = 0; i < COUNT; i++) {
+        knobs[i].root.style.display = i < slots ? 'block' : 'none';
+        if (i < slots) {
+          used.push(knobs[i]);
+        }
       }
       if (!used.length) {
         return;
@@ -222,13 +219,15 @@
       var h = size.h - top - 4, w = size.w - 8, n = used.length;
       var big = size.w >= BIG_W;
       var knob = big ? KNOB_BIG : KNOB_SMALL;
-      var extra = 4 + LEVEL_H + 4 + BUS_H + 8;          // under the knob: level, then bus
-      var cellW = big ? 104 : Math.max(64, Math.min(92, w / Math.min(n, 4)));
+      var busH = big ? BUS_H + 4 : BUS_H, levelH = big ? LEVEL_H + 2 : LEVEL_H;
+      var extra = 4 + levelH + 4 + busH + 10;          // under the knob: level, then bus
+      var cellW = big ? knob + 52 : Math.max(64, Math.min(92, w / Math.min(n, 4)));
       var cols, rows;
       if (big) {
-        // Down a column, then the next column
+        // As many rows as fit, in even columns
         rows = Math.max(1, Math.floor(h / (knob + extra)));
         cols = Math.ceil(n / rows);
+        rows = Math.ceil(n / cols);        // even columns: 2 and 2 rather than 3 and 1
       } else {
         // Across a row, then the next row; smaller knobs where the rows don't fit
         cols = Math.max(1, Math.floor(w / cellW));
@@ -237,21 +236,20 @@
         cellW = w / cols;
       }
       var cellH = knob + extra;
-      cellW = Math.min(cellW, 104);
+      cellW = Math.min(cellW, big ? knob + 52 : 104);
       for (i = 0; i < n; i++) {
         var k = used[i];
-        var col = big ? Math.floor(i / rows) : i % cols;
-        var row = big ? i % rows : Math.floor(i / cols);
+        var col = i % cols, row = Math.floor(i / cols);      // in reading order
         host.place(k.root, 4 + col * cellW, top + 4 + row * cellH, cellW, cellH);
         host.place(k.vpot, (cellW - knob) / 2, 0, knob, knob);
-        k.vpot.style.lineHeight = (knob - 4) + 'px';
-        k.vpot.style.fontSize = Math.round(knob * 0.55) + 'px';
-        host.place(k.value, 0, knob + 4, cellW, LEVEL_H);
-        k.value.style.lineHeight = LEVEL_H + 'px';
+        k.plus.style.lineHeight = (knob - 4) + 'px';
+        k.plus.style.fontSize = Math.round(knob * 0.5) + 'px';
+        host.place(k.value, 0, knob + 4, cellW, levelH);
+        k.value.style.lineHeight = levelH + 'px';
         var busW = cellW - 8;
-        host.place(k.name, 4, knob + 4 + LEVEL_H + 4, busW, BUS_H);
-        k.name.style.lineHeight = BUS_H + 'px';
-        k.value.style.fontSize = k.name.style.fontSize = cellW < 80 ? '11px' : '';
+        host.place(k.name, 4, knob + 4 + levelH + 4, busW, busH);
+        k.name.style.lineHeight = busH + 'px';
+        k.value.style.fontSize = k.name.style.fontSize = big ? '13px' : cellW < 80 ? '11px' : '';
       }
     }
 
@@ -285,8 +283,8 @@
           knobs[i].exact = null;
           changed = true;
         }
-        knobs[i].root.className = 'send-knob' + (buses[i].off ? ' off' : '');
-        host.setText(knobs[i].name, busLabel(buses[i].bus));
+        knobs[i].root.className = 'send-knob' + (!buses[i].bus ? ' empty' : buses[i].off ? ' off' : '');
+        host.setText(knobs[i].name, buses[i].bus ? busLabel(buses[i].bus) : 'No Send');
       }
       if (buses && !known) {
         known = changed = true;

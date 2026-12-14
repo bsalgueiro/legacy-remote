@@ -47,6 +47,7 @@ html.dark, .dark body { background: #262626; }
 .dark .name { background: #171717; }
 .dark .meter { background: #171717; }
 .dark .vpot, .dark .send-knob .vpot { background: #171717; border-color: #4f4f4f; }
+.dark .send-knob.empty .vpot { background: transparent; }
 .dark .track { background: #080808; border-color: #404040; }
 .dark .grip { background-color: #262626; }
 .dark .more { background: #373737; }
@@ -396,8 +397,10 @@ html.dark, .dark body { background: #262626; }
   content: ''; display: inline-block; margin-left: 4px; vertical-align: middle;
   border: 3px solid transparent; border-top-color: #b0b0b0; border-bottom-width: 0;
 }
-.send-add .vpot { border-style: dashed; color: #b0b0b0; text-align: center; }
-.send-add .send-level { color: #b0b0b0; }
+/* No send here: a placeholder to pick one */
+.send-plus { display: none; position: absolute; left: 0; top: 0; width: 100%; text-align: center; color: #9a9a9a; }
+.send-knob.empty .vpot { border-style: dashed; background: transparent; cursor: pointer; }
+.send-knob.empty .send-bus { color: #9a9a9a; background: transparent; border: 1px dashed #6a6a6a; box-sizing: border-box; }
 .send-knob.walking .vpot, .send-knob.walking .send-level { opacity: 0.35; }
 .send-knobs { overflow: hidden; }
 .send-knob { position: absolute; text-align: center; }
