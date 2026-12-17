@@ -2215,17 +2215,17 @@
       place(s.vpot, (SW - d.knob) / 2, d.knobTop, d.knob, d.knob);
       if (s.ring && s.ringSize !== d.knob) {
         var ratio = window.devicePixelRatio || 1;
-        var ringW = Math.max(2, Math.round(d.knob / 9));
+        var ringW = Math.max(3, Math.round(d.knob / 7));
         s.ringSize = d.knob;
         s.ringW = ringW;
         s.ring.width = Math.round(d.knob * ratio);
         s.ring.height = Math.round(d.knob * ratio);
         place(s.ring, 0, 0, d.knob, d.knob);
-        var inset = ringW + Math.max(1, Math.round(ringW / 2));   // a gap between ring and face
+        var inset = ringW - 1;     // the face meets the ring, no gap (it covers the ring's inner edge)
         place(s.face, inset, inset, d.knob - 2 * inset, d.knob - 2 * inset);
         // the pointer from the middle to the face's edge
-        s.pointer.style.top = (inset + 1) + 'px';
-        s.pointer.style.height = (d.knob / 2 - inset - 1) + 'px';
+        s.pointer.style.top = inset + 'px';
+        s.pointer.style.height = (d.knob / 2 - inset) + 'px';
         s.vpotDrawn = null;
         renderVpot(s);
       }
