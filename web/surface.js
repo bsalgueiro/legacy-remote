@@ -177,9 +177,10 @@
   var STRIP_LEDS = ['mute', 'solo', 'rec', 'select'];
 
   // Above the master, for all the tracks. Not Mackie Control buttons: the bridge clears every
-  // Mute, and clears the solos or brings them back. Unmute, not Mute: it never mutes the master.
+  // Mute, and clears the solos or brings them back. Reset (it unmutes), not Mute: it never mutes
+  // the master.
   var ALL_BUTTONS = [
-    { name: 'unmute_all', label: 'UNMUTE', short: 'UN' },
+    { name: 'unmute_all', label: 'RESET', short: 'RST' },
     { name: 'solo_any', label: 'SOLO', short: 'S' }
   ];
 
