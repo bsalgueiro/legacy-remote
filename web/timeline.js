@@ -21,6 +21,7 @@
   var HEIGHT = 84;          // the ruler's height, on a big screen...
   var HEIGHT_SMALL = 60;    // ...and on a phone
   var FOLLOW_WAIT = 1500;   // ms after a touch before the ruler follows the playhead again
+  var SCROLL_WAIT = 4000;   // and after a scroll, to look around and tap a bar
   var STEP_WAIT = 300;      // ms for Logic to show the new position after a jog
   var BURST = 4;            // jog messages at once, at most
   var SETTLE = 60;          // ms the position must stay the same before it's read
@@ -89,6 +90,8 @@
     var pos = null;           // where the playhead is, in bars (barsOf), or null if not known
     var view = 1;             // the bar under the middle line
     var touchedAt = 0;
+    var waitFor = FOLLOW_WAIT;
+    var backTimer = null;
     var dragging = false;
     var speed = 0;            // a flick: bars a frame
     var flickTimer = null;
@@ -294,9 +297,19 @@
       }
     }
 
-    // Let go: to the bar nearest the middle line.
+    // Scrolling only looks around: the playhead moves only on a tap. Let go after a scroll
+    // (or once a flick has stopped), the ruler stays there for a while, so a bar can be tapped,
     function settle() {
-      slideTo(Math.max(1, Math.round(view)));
+      touchedAt = now();
+      waitFor = SCROLL_WAIT;
+      // then slides back to the playhead (while stopped, nothing else would wake it)
+      clearTimeout(backTimer);
+      backTimer = setTimeout(function () {
+        if (open && !glideTimer) {
+          glideAt = now();
+          glide();
+        }
+      }, SCROLL_WAIT + 50);
     }
 
     function flick() {
@@ -341,6 +354,7 @@
         end: function () {
           dragging = false;
           touchedAt = now();
+          waitFor = moved ? SCROLL_WAIT : FOLLOW_WAIT;
           if (!moved) {
             // a tap: the bar it's in
             var r = cv.getBoundingClientRect();
@@ -433,7 +447,7 @@
     }
 
     function following() {
-      return !dragging && !flickTimer && !slideTimer && !seek && now() - touchedAt > FOLLOW_WAIT;
+      return !dragging && !flickTimer && !slideTimer && !seek && now() - touchedAt > waitFor;
     }
 
     // Where the playhead is now: the last position, and while playing, as far on as the song
@@ -495,8 +509,9 @@
       }
       if (following()) {
         // with the playhead: exactly, once it has caught up (else it would trail behind)
+        // (back from a scroll, it slides there)
         var gap = Math.abs(head - view);
-        view = gap > 2 || gap < 0.1 ? head : view + (head - view) * Math.min(1, dt / 60);
+        view = gap < 0.1 ? head : view + (head - view) * Math.min(1, dt / 80);
       }
       draw();
       if (playing || Math.abs(est - head) > 1e-4 || (following() && Math.abs(head - view) > 1e-4)) {
