@@ -2,7 +2,8 @@
  * Choosing where a send goes, in the Sends view:
  *
  * - createSendPicker: a pop-up over the sends with the buses in a list that
- *   scrolls: first those that go to a track, and behind "Other…" the rest. The
+ *   scrolls: first those that go to a track, and behind "Other…" the rest, in
+ *   groups of 32 (Buses 1–32, 33–64...) so there's never a long list. The
  *   list scrolls in script, as the strips do: the page stops the browser's own
  *   scrolling, and old browsers (iOS 6) can't scroll part of a page well.
  * - createSendWalk: gets Logic to the bus. A Mackie Control can't name one: its
@@ -15,7 +16,8 @@
 
   var BUSES = 256;
   var HEAD_H = 40;
-  var SWITCH = 0;      // in the list of buses: the row for the other ones
+  var SWITCH = 0;      // in the list of buses: the row for the other ones, or back
+  var GROUP = 32;      // buses in a group of the others (rows -1, -2...: groups 1, 2...)
   var MOVED = 8;       // px a finger moves before a tap becomes a scroll
   var MOST_W = 250;    // px, the pop-up's widest
 
@@ -35,8 +37,9 @@
     var rowH = 40, listW = 0, clipH = 0, offset = 0;
     var send = null, current = '';
     var anchor = null;     // { x, y, w, h }: the bus tapped, which the pop-up drops down from
-    var order = [];        // bus numbers and SWITCH
-    var others = false;    // showing the buses without a track
+    var order = [];        // bus numbers, SWITCH and groups
+    var level = 0;         // 0: the buses with a track; 1: the groups of the others; 2: one group
+    var group = 0;         // the group shown at level 2 (0: buses 1-32)
 
     function button(parentEl, text, onTap) {
       var b = host.el('div', 'btn', parentEl);
@@ -127,7 +130,9 @@
 
     function tapRow(n) {
       if (n === SWITCH) {
-        list(!others);
+        list(level === 1 ? 0 : 1);
+      } else if (n < 0) {
+        list(2, -n - 1);
       } else {
         choose('Bus ' + n);
       }
@@ -218,41 +223,73 @@
           continue;
         }
         host.place(b, gap, i * rowH, listW - 2 * gap, rowH - gap);
-        var bus = 'Bus ' + n, name = label(bus), named = name !== bus;
+        var bus = 'Bus ' + n, name, named = false, here = current === bus;
         if (n === SWITCH) {
-          name = others ? '‹ Back' : 'Other Buses…';
-          named = false;
+          name = level === 0 ? 'Other Buses…' : '‹ Back';
+        } else if (n < 0) {
+          name = 'Buses ' + ((-n - 1) * GROUP + 1) + '–' + (-n * GROUP);
+          here = groupOf(current) === -n - 1;     // the group the send is in
+        } else {
+          name = label(bus);
+          named = name !== bus;
         }
         host.setText(rows[i].name, name);
         host.setText(rows[i].bus, named ? bus : '');
         rows[i].name.style.lineHeight = (named ? Math.ceil((rowH - gap) * 0.56) : rowH - gap - 2) + 'px';
         rows[i].bus.style.lineHeight = named ? Math.floor((rowH - gap) * 0.3) + 'px' : '0';
-        b.className = 'btn' + (current === bus ? ' here' : '');
+        b.className = 'btn' + (here ? ' here' : '');
       }
+    }
+
+    // The group (0: buses 1-32) bus ('Bus 40') is in among the others, or -1 (one with a
+    // track is in none).
+    function groupOf(bus) {
+      var m = /^Bus (\d+)$/.exec(bus);
+      return m && label(bus) === bus ? Math.floor((+m[1] - 1) / GROUP) : -1;
     }
 
     // The row in use in sight, else the top.
     function scrollToCurrent() {
       var y = 0;
       for (var i = 0; i < order.length; i++) {
-        if ('Bus ' + order[i] === current) {
+        if ('Bus ' + order[i] === current || (order[i] < 0 && groupOf(current) === -order[i] - 1)) {
           y = clipH / 2 - (i + 0.5) * rowH;
         }
       }
       scrollTo(y);
     }
 
-    // The buses with a track (and the one in use), or the others. Without any known, all of them.
-    function list(showOthers) {
-      var named = [], rest = [];
-      for (var n = 1; n <= BUSES; n++) {
+    // The buses with a track (and the one in use); or the others in groups of 32; or the
+    // buses of one group. Without any with a track, the groups, or the group of the one in use.
+    function list(to, g) {
+      var named = [], rest = [], n;
+      for (n = 1; n <= BUSES; n++) {
         (label('Bus ' + n) === 'Bus ' + n ? rest : named).push(n);
       }
-      others = showOthers;
-      if (!named.length) {
-        order = rest;
-      } else if (others) {
-        order = [SWITCH].concat(rest);
+      level = to;
+      if (level === 0 && !named.length) {
+        group = groupOf(current);
+        level = group >= 0 ? 2 : 1;
+      } else if (level === 2) {
+        group = g === undefined ? group : g;
+      }
+      if (level === 1) {
+        order = named.length ? [SWITCH] : [];
+        for (n = 0; n < BUSES / GROUP; n++) {
+          for (var k = 0; k < rest.length; k++) {
+            if (Math.floor((rest[k] - 1) / GROUP) === n) {
+              order.push(-n - 1);
+              break;
+            }
+          }
+        }
+      } else if (level === 2) {
+        order = [SWITCH];
+        for (n = 0; n < rest.length; n++) {
+          if (Math.floor((rest[n] - 1) / GROUP) === group) {
+            order.push(rest[n]);
+          }
+        }
       } else {
         var m = /^Bus (\d+)$/.exec(current);
         if (m && label(current) === current) {
@@ -278,7 +315,7 @@
         current = bus;
         anchor = from || null;
         root.style.display = 'block';
-        list(false);
+        list(0);
       },
 
       close: close,
