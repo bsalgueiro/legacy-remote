@@ -2220,7 +2220,13 @@
     ui.displays.style.width = 'auto';
     var gap = 8;
     var displaysW = ui.displays.offsetWidth;
-    var statusW = Math.min(170, W * 0.2);
+    // room for the status with the latency ("Logic · 888 ms") in full, as it's measured: on an
+    // upright phone the display moves right to make it
+    var statusText = ui.statusText.firstChild ? ui.statusText.firstChild.nodeValue : '';
+    setText(ui.statusText, 'Logic · 888 ms');
+    ui.status.style.width = 'auto';
+    var statusW = Math.max(Math.min(170, W * 0.2), ui.status.offsetWidth + 14);
+    setText(ui.statusText, statusText);
     var tb = ui.transport.childNodes;
     var n = 0;     // the buttons shown (Low Lat only while macOS lets it)
     var nLeft = 0; // ...of which before the display: up to Cycle
