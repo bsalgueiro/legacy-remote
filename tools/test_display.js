@@ -858,6 +858,21 @@ test('timeline: bars and beats, not SMPTE time', function () {
   assert.strictEqual(timeline.barsOf(timeline.parse(' 17. 1. 1.  0')), 17);
   assert.strictEqual(timeline.barsOf(timeline.parse(' 17. 3. 1.  0')), 17.5);
   assert.strictEqual(timeline.barsOf(timeline.parse(' 17. 2. 3.  0')), 17.375);
+  // Logic's ticks start at 1; with an eighth's division (two a beat, 480 ticks each)
+  var m = { beats: 4, divs: 2, ticks: 480 };
+  assert.strictEqual(timeline.barsOf(timeline.parse('179 3 2  1'), m), 179 + 2.5 / 4);
+  assert.strictEqual(timeline.barsOf(timeline.parse('179 3 1241'), m), 179 + 2.25 / 4);
+});
+
+test('timeline: learns the division and the beats in a bar from the position', function () {
+  var m = { beats: 4, divs: 1, ticks: 240 };
+  timeline.learn(m, timeline.parse('179 3 1332'));
+  assert.deepStrictEqual(m, { beats: 4, divs: 1, ticks: 480 });
+  timeline.learn(m, timeline.parse('179 3 2 46'));
+  assert.deepStrictEqual(m, { beats: 4, divs: 2, ticks: 480 });
+  // 3/4: a bar goes by after beat 3
+  timeline.learn(m, timeline.parse(' 12 1 1  5'), timeline.parse(' 11 3 2470'));
+  assert.strictEqual(m.beats, 3);
 });
 
 var failed = 0;

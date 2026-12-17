@@ -3,10 +3,15 @@
  * Drag or flick the ruler to another bar, or tap a bar, and the playhead goes there.
  *
  * Mackie Control has no "go to bar": the ruler turns the jog wheel and watches the bar
- * position Logic shows until it gets there, as the Sends picker does for a bus. How far a
- * tick of the jog wheel moves isn't known (it may follow Logic's settings), so it learns it
- * from what Logic shows. Logic doesn't tell a controller the time signature or where the
- * song ends: the ruler shows bars from 1 on, with four beats each.
+ * position Logic shows until it gets there, as the Sends picker does for a bus. In Logic a jog
+ * message moves the playhead to the start of a bar: one bar for 1-4 ticks, two for 5-8, up
+ * to four for 13-15 (measured with Logic 11). Messages closer than about 0.1 s apart go
+ * further (Logic speeds up a fast-turned wheel), and ones sent at the same moment get lost:
+ * so the ruler sends one at a time and checks where Logic got to before the next.
+ *
+ * Logic doesn't tell a controller the time signature, the division (a sixteenth, an eighth...)
+ * or where the song ends: the ruler learns the beats in a bar and the division from the
+ * position as it goes, and shows bars from 1 on.
  *
  * It works only while the position shows bars and beats, not SMPTE time.
  *
@@ -15,7 +20,7 @@
 (function (root) {
   'use strict';
 
-  var BEATS = 4;            // beats drawn a bar (Logic doesn't say)
+  var BEATS = 4;            // beats a bar until the ruler has seen a bar go by
   var BAR_PX = 120;         // a bar's width, on a big screen...
   var BAR_PX_SMALL = 76;    // ...and on a phone
   var HEIGHT = 84;          // the ruler's height, on a big screen...
@@ -23,7 +28,8 @@
   var FOLLOW_WAIT = 1500;   // ms after a touch before the ruler follows the playhead again
   var SCROLL_WAIT = 4000;   // and after a scroll, to look around and tap a bar
   var STEP_WAIT = 300;      // ms for Logic to show the new position after a jog
-  var BURST = 4;            // jog messages at once, at most
+  var JOG_GAP = 130;        // ms between jogs near the bar, slower than Logic's speed-up
+  var FAR = 12;             // bars away: further than this, jogs as fast as Logic answers
   var SETTLE = 60;          // ms the position must stay the same before it's read
   var SEEK_MAX = 20000;     // ms at most to get to a bar
   var STILL_MAX = 4;        // jogs in a row that move nothing: give up
@@ -82,8 +88,31 @@
 
   // A position as bars from the start of bar 1: 17.25 is beat 2 of bar 17 (four beats,
   // four divisions a beat, 240 ticks a division: Logic's usual).
-  function barsOf(p) {
-    return p.bar + ((p.beat - 1) + ((p.div - 1) + Math.min(p.tick, 239) / 240) / 4) / BEATS;
+  // The position in bars (17.5: halfway through bar 17). m: the beats in a bar, divisions in
+  // a beat and ticks in a division (Logic: a quarter has 960 ticks, a sixteenth 240).
+  function barsOf(p, m) {
+    m = m || { beats: BEATS, divs: 4, ticks: 240 };
+    var tick = clamp(p.tick - 1, 0, m.ticks - 1);      // Logic's ticks start at 1
+    var div = clamp(p.div - 1, 0, m.divs - 1);
+    var beat = clamp(p.beat - 1, 0, m.beats - 1);
+    return p.bar + (beat + (div + tick / m.ticks) / m.divs) / m.beats;
+  }
+
+  // Learn the meter from a position (and the one before it, while playing).
+  function learn(m, p, prev) {
+    if (p.div > m.divs) {
+      m.divs = p.div;
+    }
+    while (p.tick > m.ticks && m.ticks < 3840) {
+      m.ticks *= 2;
+    }
+    if (p.beat > m.beats) {
+      m.beats = p.beat;
+    }
+    // a bar went by while playing: its last beat says how many it has
+    if (prev && p.bar === prev.bar + 1 && p.beat === 1 && prev.beat > 1) {
+      m.beats = prev.beat;
+    }
   }
 
   /*
@@ -123,7 +152,8 @@
     var speed = 0;            // a flick: bars a frame
     var flickTimer = null;
     var seek = null;          // going to a bar: { bar, since, timer, sent, from, still }
-    var perBar = 16;          // jog ticks a bar (learnt)
+    var meter = { beats: BEATS, divs: 1, ticks: 240 };   // learnt as positions come
+    var lastP = null;
     var noteText = '';
     var reveal = 0;           // how far the ruler is down (0-1), while it slides
     var openTimer = null;
@@ -201,8 +231,8 @@
         c.fillStyle = '#d8d8d8';
         c.fillText(String(b), x + 5, small ? 6 : 8);
         c.fillStyle = '#6a6a6a';
-        for (var k = 1; k < BEATS; k++) {
-          var bx = snap(x + k * barPx / BEATS);
+        for (var k = 1; k < meter.beats; k++) {
+          var bx = snap(x + k * barPx / meter.beats);
           c.fillRect(bx, H - (small ? 10 : 14), 1, small ? 10 : 14);
         }
       }
@@ -242,7 +272,7 @@
         return;
       }
       bar = Math.max(1, bar);
-      seek = { bar: bar, since: now(), timer: null, sent: 0, from: pos, still: 0 };
+      seek = { bar: bar, since: now(), timer: null, sent: 0, from: pos, still: 0, at: 0 };
       setNote('Going to bar ' + bar + '…');
       seekStep();
     }
@@ -254,42 +284,40 @@
       clearTimeout(seek.timer);
       var p = read();
       if (!p) {
-        stopSeek('Show the position in bars and beats to use the timeline.');
+        stopSeek('The timeline needs the position in bars and beats.');
         return;
       }
-      var at = barsOf(p);
-      // learn how far a tick goes, from the last jog (not while playing: the song moves too)
-      if (seek.sent && !host.playing()) {
-        var moved = at - seek.from;
-        if (Math.abs(moved) > 1e-6) {
+      var at = barsOf(p, meter);
+      if (seek.sent) {
+        if (Math.abs(at - seek.from) > 1e-6) {
           seek.still = 0;
-          if (Math.abs(seek.sent) >= 4) {
-            perBar = clamp(Math.abs(seek.sent / moved), 1, 960);
-          }
         } else if (++seek.still >= STILL_MAX) {
           stopSeek('Logic didn’t move the playhead.');
           return;
         }
       }
-      var there = p.bar === seek.bar && (host.playing() || (p.beat === 1 && p.div === 1));
+      // there: in the bar while playing (the song goes on), at its start while stopped
+      var there = p.bar === seek.bar && (host.playing() || (p.beat === 1 && p.div === 1 && p.tick <= 1));
       if (there || now() - seek.since > SEEK_MAX) {
         stopSeek(there ? '' : 'Couldn’t get to bar ' + seek.bar + '.');
         return;
       }
-      var need = (seek.bar - at) * perBar;
-      var n = Math.round(need);
-      if (!n) {
-        n = need > 0 ? 1 : -1;
+      var away = seek.bar - p.bar;
+      // near the bar, the jogs go no faster than Logic takes them one by one
+      var wait = Math.abs(away) > FAR ? 0 : JOG_GAP - (now() - seek.at);
+      if (seek.sent && wait > 0) {
+        seek.timer = setTimeout(seekStep, wait);
+        return;
       }
-      // a jog message turns 15 ticks at most: far away, a few at once
-      n = clamp(n, -15 * BURST, 15 * BURST);
+      // in the bar, but not at its start: back to it
+      var bars = away === 0 ? -1 : away;
+      // 2, 6, 10 or 14 ticks: 1, 2, 3 or 4 bars, in the middle of Logic's steps
+      var d = Math.min(Math.abs(bars), 4) * 4 - 2;
+      d = bars < 0 ? -d : d;
       seek.from = at;
-      seek.sent = n;
-      for (var left = n; left; ) {
-        var d = clamp(left, -15, 15);
-        host.send({ t: 'jog', d: d });
-        left -= d;
-      }
+      seek.sent = d;
+      seek.at = now();
+      host.send({ t: 'jog', d: d });
       seek.timer = setTimeout(seekStep, STEP_WAIT);   // or sooner, when the position changes
     }
 
@@ -495,7 +523,9 @@
         draw();
         return;
       }
-      var at = barsOf(p);
+      learn(meter, p, host.playing() ? lastP : null);
+      lastP = p;
+      var at = barsOf(p, meter);
       if (host.playing() && lastPos !== null && t > lastAt) {
         var r = (at - lastPos) / (t - lastAt);
         // a jump (a locate, a cycle back) isn't the song's pace
@@ -549,7 +579,7 @@
     // The position changed (or the page laid out again).
     function update() {
       var p = read();
-      pos = p ? barsOf(p) : null;
+      pos = p ? barsOf(p, meter) : null;
       if (!open) {
         return;
       }
@@ -584,7 +614,7 @@
     };
   }
 
-  var api = { createTimeline: createTimeline, parse: parse, barsOf: barsOf };
+  var api = { createTimeline: createTimeline, parse: parse, barsOf: barsOf, learn: learn };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
   } else {

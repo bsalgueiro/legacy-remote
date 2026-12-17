@@ -24,6 +24,7 @@ import math
 import os
 import sys
 import tempfile
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "bridge"))
@@ -79,16 +80,29 @@ SOLO_TEXT = [0]
 
 TRANSPORT_ON = {0x5E}     # Play, as set up at the start
 POSITION = [32.0]         # the playhead, in seconds from bar 1 (120 BPM, 4/4: 2 s a bar): bar 17
-JOG_STEP = 0.125          # a jog wheel tick moves it a sixteenth (a guess at Logic's)
+LAST_JOG = [0.0]          # when the jog wheel last moved (Logic speeds up a fast wheel)
 
 
 def jog(bridge, unit, msg):
-    """The jog wheel moves the playhead, as in Logic, never before bar 1."""
+    """The jog wheel moves the playhead to the start of a bar, as in Logic 11 (measured): one
+    bar for 1-4 ticks, two for 5-8, three for 9-12, four for 13-15, back to the start of the
+    bar it's in first; messages less than 0.1 s apart go twice as far. Never before bar 1."""
     if msg[0] != 0xB0 or msg[1] != 0x3C or unit != 0:
         return
     steps = msg[2] & 0x0F
-    d = -steps if msg[2] & 0x40 else steps
-    POSITION[0] = max(0.0, POSITION[0] + d * JOG_STEP)
+    if not steps:
+        return
+    bars = (steps + 3) // 4
+    if time.monotonic() - LAST_JOG[0] < 0.1:
+        bars *= 2
+    LAST_JOG[0] = time.monotonic()
+    start = int(POSITION[0] / 2 + 1e-6)          # the bar it's in (from 0)
+    inside = POSITION[0] - start * 2 > 1e-6
+    if msg[2] & 0x40:
+        start -= bars - 1 if inside else bars
+    else:
+        start += bars
+    POSITION[0] = max(0, start) * 2.0
     timecode(bridge, POSITION[0])
 
 
@@ -1222,11 +1236,10 @@ def timecode(bridge, t):
     bar = 1 + int(t / 2)
     beat = int(t * 2) % 4 + 1
     sub = int(t * 8) % 4 + 1
-    ticks = int(t * 240) % 240
+    ticks = int(t * 240) % 240 + 1            # Logic's ticks start at 1
     digits = "%3d%2d%2d%3d" % (bar, beat, sub, ticks)
-    dots = {2, 4, 6}
-    for i, char in enumerate(digits):
-        bridge.handle_midi([0xB0, 0x49 - i, ord(char) | (0x40 if i in dots else 0)], 0)
+    for i, char in enumerate(digits):       # no dots between them, as Logic sends it
+        bridge.handle_midi([0xB0, 0x49 - i, ord(char)], 0)
 
 
 # Bass has volume automation: while playing in Read (or Touch or Latch, untouched) Logic moves
