@@ -157,6 +157,7 @@ class Bridge(object):
         self.web_dir = os.path.realpath(web_dir)
         self.theme = THEMES[0]       # the pages' colors, see set_theme
         self.paused = False          # True: the pages can't control Logic, see set_paused
+        self.beta = False            # True in Legacy Remote Beta Features: its pages say so
         self.pairing = pairing
         self.allow_any_address = allow_any_address
         self._warned = {}
@@ -274,6 +275,24 @@ class Bridge(object):
         return {"t": "state", "logic": main["logic"], "tc": main["tc"], "assign": main["assign"],
                 "tempo": self.tempo, "inputs": self.inputs, "names": self._names, "units": units, "theme": self.theme,
                 "paused": self.paused, "menu": self.menu_ok(), "version": __version__}
+
+    def _mark_page(self, body):
+        """index.html as served: the theme, and in the beta its name, icon and Beta stamp.
+
+        Done on the server, from the start, so that the page doesn't flash, the pairing screen has
+        them too, and old browsers need no script for it.
+        """
+        if self.theme != THEMES[0]:
+            body = body.replace(b"<html>", b'<html class="%s">' % self.theme.encode(), 1)
+        if self.beta:
+            # On <body>: the page sets <html>'s class to the theme alone, and the plug-in views
+            # read it as exactly "dark".
+            body = body.replace(b"<body>", b'<body class="beta">', 1)
+            body = body.replace(b"<title>Legacy Remote</title>", b"<title>%s</title>" % BETA_NAME, 1)
+            body = body.replace(b'name="apple-mobile-web-app-title" content="Legacy Remote"',
+                                b'name="apple-mobile-web-app-title" content="%s"' % BETA_HOME_SCREEN_NAME, 1)
+            body = body.replace(b'href="icon.png"', b'href="icon-beta.png"')
+        return body
 
     def set_theme(self, name):
         """The colors of every page, one of THEMES (web/style.css has them)."""
@@ -1110,13 +1129,16 @@ class Bridge(object):
             else:
                 await self._respond(writer, "404 Not Found", b"Not found", head_only=head_only)
             return
-        if self.theme != THEMES[0] and full == os.path.join(self.web_dir, "index.html"):
-            # From the start, so that the page doesn't flash, and the pairing screen has them too.
-            body = body.replace(b"<html>", b'<html class="%s">' % self.theme.encode(), 1)
+        if full == os.path.join(self.web_dir, "index.html"):
+            body = self._mark_page(body)
         guessed = mimetypes.guess_type(full)[0] or "application/octet-stream"
         ctype = guessed + ("; charset=utf-8" if guessed.startswith("text/") or
                            guessed.endswith("javascript") else "")
         await self._respond(writer, "200 OK", body, ctype, head_only=head_only)
+
+
+BETA_NAME = b"Legacy Remote Beta Features"
+BETA_HOME_SCREEN_NAME = b"Legacy Beta"     # short enough not to be cut off under the icon
 
 
 def _no_constants(name):
