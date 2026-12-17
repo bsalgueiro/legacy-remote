@@ -1,6 +1,6 @@
 ---
 name: track-task
-description: Create and move Legacy Remote tickets on the GitHub project board (issue per fix or feature, Status from Ideas to Released, Release field, Docs Out of Date and Website labels). Use when starting a fix or feature, when its branch is merged into next (after it was tested on dev), at a release, when the user asks to note an idea, or to see what's open.
+description: Create and move Legacy Remote tickets on the GitHub project board (issue per fix or feature, Status from Ideas through On dev, In next and In Beta to Released, Release field, Docs Out of Date and Website labels). Use when starting a fix or feature, when its branch is merged into next (after it was tested on dev), at a release, when the user asks to note an idea, or to see what's open.
 ---
 
 # Track a task on the board
@@ -24,8 +24,10 @@ Status options:
 |-------------|------------|--------------------------------------------------|
 | Ideas       | `f470fbcb` | The user mentions something for later            |
 | To Do       | `87896000` | Decided, not started                             |
-| In Progress | `2931156b` | Work started on its branch, or tried on `dev`    |
-| In next     | `d06eb126` | The branch is merged into `next`                 |
+| In Progress | `2931156b` | Work started on its branch                       |
+| On dev      | `ae334ff4` | The branch is merged into `dev`, being tried     |
+| In next     | `d06eb126` | The branch is merged into `next`, not in a beta  |
+| In Beta     | `e6b9b4cc` | In a published beta, waiting for the release     |
 | Released    | `93133c46` | In `main` and out in a release (or live on site) |
 
 If an id stops working, look them up again:
@@ -36,7 +38,7 @@ If an id stops working, look them up again:
 1. Look for an existing issue first (`gh issue list --search "<words>"`), so there's no
    duplicate. If there is one, use it and move it to In Progress.
 2. Otherwise create it. The title is in the style of a commit message ("Strips: the master
-   fader keeps its size in every view"). The body names the branch, then says what it does in
+   fader keeps its size in every view"). Every commit for it starts with its number: "#N Strips: …". The body names the branch, then says what it does in
    plain words:
 
    ```bash
@@ -60,8 +62,9 @@ id=$(gh project item-list 1 --owner bsalgueiro --limit 200 --format json \
 gh project item-edit --project-id $P --id $id --field-id $STATUS --single-select-option-id <option id>
 ```
 
-- Merged into `dev` to be tried: stays **In Progress**.
+- Merged into `dev` to be tried: **On dev**.
 - Merged into `next` (once it works on `dev`): **In next**.
+- A beta is published from `next`: every card in In next goes to **In Beta**.
 - Its change leaves the guide, a README, the protocol or a picture behind: add the label
   `gh issue edit N --add-label "Docs Out of Date"`. Remove it when the docs catch up.
 
@@ -78,7 +81,7 @@ gh project item-list 1 --owner bsalgueiro --limit 200 --format json \
 while read id; do gh project item-archive 1 --owner bsalgueiro --id "$id"; done
 ```
 
-Then, for each card in In next that went out: set Release, close the issue, then move it to
+Then, for each card in In Beta or In next that went out: set Release, close the issue, then move it to
 Released (in that order, so closing doesn't change its column):
 
 ```bash
@@ -87,7 +90,8 @@ gh issue close N --reason completed
 gh project item-edit --project-id $P --id $id --field-id $STATUS --single-select-option-id 93133c46
 ```
 
-The cards in In next are also the list for the release notes. Website-only cards go to
+The cards in In Beta and In next are also the list for the release notes, and their numbers
+go in the release commit ("Tickets: #…"). Website-only cards go to
 Released when `update-site` has put them live (no Release value).
 
 So Released only ever shows the latest release (and website work live since): older cards are
