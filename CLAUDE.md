@@ -30,7 +30,7 @@ iOS 6, Android 4.4 or IE10.
 
 ### Branches and releases
 The flow is `feature/<name>` → `dev` → `next` → `main` (written up for people in
-`docs/developers.md`; keep the two in step).
+`CONTRIBUTING.md`; keep the two in step).
 - Every fix and every feature gets its own branch, made from `next` (or from `main` for a fix
   that can't wait). Don't work or commit directly on `main`, `next` or `dev`.
 - Feature branches are named `feature/<name>`, in lowercase words with hyphens
@@ -62,9 +62,10 @@ The flow is `feature/<name>` → `dev` → `next` → `main` (written up for peo
 Every fix and feature is tracked on the GitHub project board **Legacy Remote**
 (https://github.com/users/bsalgueiro/projects/1). Use the `track-task` skill.
 - When work starts, find or create its issue and move it to In Progress. The branch is named
-  after it, and the issue body names the branch. It stays In Progress while it's tried on `dev`.
-- When its branch is merged into `next`, move it to In next. At a release, set its Release
-  field, close it and move it to Released.
+  after it, and the issue body names the branch.
+- When its branch is merged into `dev` to be tried, move it to On dev. When it's merged into
+  `next`, move it to In next. When a beta is published with it, move it to In Beta. At a
+  release, set its Release field, close it and move it to Released.
 - Released shows only the latest release: at each release, archive the cards already there
   first, so old ones leave the board (archived, not deleted).
 - When a change leaves the guide, a README, the protocol or a picture behind, add the label
@@ -93,9 +94,15 @@ Every fix and feature is tracked on the GitHub project board **Legacy Remote**
 - Stop only the processes you started.
 
 ### Commits
-- Commit messages: a short plain-English summary ("Website: show the tempo keypad on the
-  sideways phone"), then the co-author line Claude Code asks for.
-- Release commits are titled "Version X.Y.Z: <what's new>".
+- Commit messages start with the ticket's identifier on the board (its issue number), then a
+  short plain-English summary ("#42 Website: show the tempo keypad on the sideways phone"), then
+  the co-author line Claude Code asks for. A commit for several tickets starts with each:
+  "#42 #45 Strips: …". Always commit with `-m` (or `--cleanup=whitespace` when amending or
+  rebasing): in an editor git strips lines starting with `#` as comments.
+- Every commit names its ticket. If there's none for the work, ask the user which one it is, or
+  whether to open one, before committing.
+- Release commits are titled "Version X.Y.Z: <what's new>" and list the tickets they include in
+  the body ("Tickets: #42, #45, #51").
 
 ## Checks
 
