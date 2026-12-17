@@ -99,11 +99,15 @@ phone size (320×480) and tablet sizes. Then on real old devices, from `dev` (be
 ## Branches: from a change to a release
 
 ```
-feature/<name>  ──▶  dev  ──▶  next  ──▶  main
- one change         tried     tested,    released,
-                    on the    in the     and the
-                    devices   beta       website
+feature/<name>  ──▶  dev  ──▶  next  ──▶  beta build  ──▶  main
+ one change         tried     tested     tried by         released,
+                    on the    on the     testers          and the
+                    devices   devices                     website
 ```
+
+The arrows show the order a change is tried in, not the direction of the merges: `dev` is never
+merged into `next`, and the beta build is never merged into `main`. A feature branch is merged
+into `dev` and later into `next`, the beta is built from `next`, and `next` is merged into `main`.
 
 | Branch | What's in it |
 |---|---|
@@ -155,7 +159,7 @@ Each fix and feature is an issue on the
 | Ideas | Kept for later |
 | To Do | Planned, with a size: my guess at the effort |
 | In Progress | Being worked on, on its branch, including while it's tried on `dev` |
-| In next | Merged into `next`, waiting for the release |
+| In next | Merged into `next`, being tested in the beta build and waiting for the release |
 | Released | In the latest release |
 
 The label **Docs Out of Date** marks changes the guide, a README, the protocol or a picture
