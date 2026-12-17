@@ -2422,7 +2422,8 @@
     view.compact = d.compact;
     d.meterW = Math.round(clamp(SW * 0.1, 5, 12));
     d.stripBottom = SH;
-    pluginView.root.className = 'plugins' + (side ? ' side' : '');
+    var pluginFull = pluginView.isFull();
+    pluginView.root.className = 'plugins' + (side ? ' side' : '') + (pluginFull ? ' full' : '');
     if (side) {
       pluginView.layout(view.viewW, 0, W - view.viewW, boxH);
     }
@@ -2432,6 +2433,10 @@
       d.stripBottom = panelTop;
       pluginView.layout(0, view.ovH + panelTop, view.viewW, SH - panelTop);
       sendKnobs.layout(0, panelTop, view.viewW, SH - panelTop);
+    }
+    if (pluginFull) {
+      // Full Screen: over the strips, the overview and the master
+      pluginView.layout(0, 0, W, boxH);
     }
     for (i = 0; i < ui.strips.length; i++) {
       layoutStrip(ui.strips[i], SW, SH, d);
@@ -2577,7 +2582,10 @@
       trackName: selectedTrackName,
       meter: selectedMeter,
       shown: showPanels,
-      hold: holdStill
+      hold: holdStill,
+      fullScreen: function () {
+        layout();
+      }
     }, ui.stripsBox);     // over the strips, or beside them (see layout)
     ui.eq = window.LR.createEqView({
       parent: pluginView.root, send: send, bindPointer: bindPointer,

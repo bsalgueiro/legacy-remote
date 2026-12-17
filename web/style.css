@@ -376,6 +376,17 @@ html.dark, .dark body { background: #262626; }
 /* a phone on its side: the strips beside the plug-ins, without their knobs */
 .side-view .strip .vpot { display: none; }
 .plugins.side { border-top: 0; border-left: 1px solid #1c1c1c; }
+.plugins.full { z-index: 8; border-top: 0; border-left: 0; }
+/* Full Screen: four corners pointing out, or in while full screen */
+.plugins-full i { position: absolute; width: 6px; height: 6px; border: 0 solid #e0e0e0; }
+.plugins-full .c0 { left: 9px; top: 9px; border-width: 2px 0 0 2px; }
+.plugins-full .c1 { right: 9px; top: 9px; border-width: 2px 2px 0 0; }
+.plugins-full .c2 { left: 9px; bottom: 9px; border-width: 0 0 2px 2px; }
+.plugins-full .c3 { right: 9px; bottom: 9px; border-width: 0 2px 2px 0; }
+.plugins-full.is-full .c0 { left: 6px; top: 6px; border-width: 0 2px 2px 0; }
+.plugins-full.is-full .c1 { right: 6px; top: 6px; border-width: 0 0 2px 2px; }
+.plugins-full.is-full .c2 { left: 6px; bottom: 6px; border-width: 2px 2px 0 0; }
+.plugins-full.is-full .c3 { right: 6px; bottom: 6px; border-width: 2px 0 0 2px; }
 .plugins-head, .plugins-body { position: absolute; }
 .plugins-back { font-size: 15px; }
 .plugins-back { padding-left: 18px; }
