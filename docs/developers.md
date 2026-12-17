@@ -58,6 +58,10 @@ macos/build.sh                           # builds dist/Legacy Remote.app
 open "dist/Legacy Remote.app"
 ```
 
+The app always goes to the project folder's `dist/`, also when I build in a worktree (as Claude
+Code does, under `.claude/worktrees/`), so every build is in one place: the app from `dev`, the
+beta and the release downloads. `DIST=<folder>` puts it somewhere else.
+
 `build.sh` signs the app with the self-signed "Legacy Remote" certificate if the Mac has it, so
 macOS keeps the Accessibility permission from one build to the next. The certificate is never in
 the repository.

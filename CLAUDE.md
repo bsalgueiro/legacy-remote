@@ -6,6 +6,8 @@ so old iPads, tablets and phones can be used as control surfaces.
 - `bridge/legacy_remote/`: the bridge (Python 3, standard library only). Version in `__init__.py`.
 - `web/`: the page the devices open (see `web/README.md`).
 - `macos/`: the Mac app (`main.swift`, built by `macos/build.sh` into `dist/Legacy Remote.app`).
+  `dist/` is always the project folder's, also when building in a worktree: start the app from
+  there.
 - `docs/`: the website (GitHub Pages from `main`), the guide and the protocol.
 - `tools/`: the demo (simulated Logic), screenshots, release and JS tests.
 
