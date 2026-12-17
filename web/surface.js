@@ -224,7 +224,7 @@
 
   // Scrolling of the rail. visible = strips shown: the empty ones at the end
   // (no track in Logic) are hidden.
-  var view = { stripW: 100, viewW: 0, ovH: 30, switched: 0, growTimer: null, offset: 0, visible: 0, compact: false, hideTimer: null, emptyTimer: null,
+  var view = { stripW: 100, viewW: 0, ovW: 0, ovH: 30, switched: 0, growTimer: null, offset: 0, visible: 0, compact: false, hideTimer: null, emptyTimer: null,
               lost: false, lostTimer: null };
 
   // ---------- helpers ----------
@@ -1215,22 +1215,23 @@
       ui.ovShadeL.style.display = ui.ovShadeR.style.display = 'none';
       return;
     }
-    var w = view.viewW / total * view.viewW;
-    var left = Math.round(-clamp(view.offset, minOffset(), 0) / total * view.viewW);
+    // The overview is wider than the strips (it goes on over the master): it scales them.
+    var w = view.viewW / total * view.ovW;
+    var left = Math.round(-clamp(view.offset, minOffset(), 0) / total * view.ovW);
     var right = Math.round(left + w);
     ui.ovShadeL.style.display = left > 0 ? 'block' : 'none';
-    ui.ovShadeR.style.display = right < view.viewW ? 'block' : 'none';
+    ui.ovShadeR.style.display = right < view.ovW ? 'block' : 'none';
     place(ui.ovShadeL, 0, 0, left, view.ovH);
-    place(ui.ovShadeR, right, 0, view.viewW - right, view.ovH);
+    place(ui.ovShadeR, right, 0, view.ovW - right, view.ovH);
   }
 
-  // The overview: every strip with a track, side by side across the width of the strips,
+  // The overview: every strip with a track, side by side across the whole width,
   // as a thin meter with its number below. Where the numbers don't fit side by side, only
   // every 2nd, 4th or 8th has one (1, 9, 17: the first strip of each unit of 8).
   var MINI_NUM_W = 16;   // px a number needs
   function layoutOverview() {
     var n = Math.max(1, view.visible);
-    var slot = view.viewW / n;
+    var slot = view.ovW / n;
     var numH = view.ovNumH;
     var barW = clamp(Math.round(slot * 0.3), 2, 6);
     var step = 1;
@@ -1268,10 +1269,10 @@
         if (total <= view.viewW + 1) {
           return;
         }
-        var frameW = view.viewW / total * view.viewW;
+        var frameW = view.viewW / total * view.ovW;
         var left = x - ui.overview.getBoundingClientRect().left - grab * frameW;
         stopGlide();
-        moveRail(elastic(-left * total / view.viewW));
+        moveRail(elastic(-left * total / view.ovW));
         // The strips' own movement gives the flick's speed (the frame moves less than they do).
         track.push({ x: view.offset, t: now() });
         if (track.length > 20) {
@@ -1282,8 +1283,8 @@
         start: function (x) {
           stopGlide();
           var total = railWidth();
-          var frameW = view.viewW / total * view.viewW;
-          var frameLeft = -view.offset / total * view.viewW;
+          var frameW = view.viewW / total * view.ovW;
+          var frameLeft = -view.offset / total * view.ovW;
           var at = x - ui.overview.getBoundingClientRect().left;
           // Grabbed where the finger is on the frame; outside it, the frame centres on the finger.
           grab = at >= frameLeft && at <= frameLeft + frameW ? (at - frameLeft) / frameW : 0.5;
@@ -2587,11 +2588,13 @@
     // strips (without the master) go on the left, the plug-ins beside them.
     var side = pluginView.isShown() && W > H && SH < SIDE_MAX_H;
     view.viewW = side ? Math.max(2, Math.floor(W * SIDE_STRIPS / SW)) * SW : W - SW;
-    place(ui.overview, 0, 0, view.viewW, view.ovH);
+    // The overview goes all the way across, over the master too (not beside the plug-ins).
+    view.ovW = side ? view.viewW : W;
+    place(ui.overview, 0, 0, view.ovW, view.ovH);
     place(ui.viewport, 0, view.ovH, view.viewW, SH);
     place(ui.masterBox, view.viewW, view.ovH, SW, SH);
     place(ui.ovCorner, view.viewW, 0, side ? 0 : SW, view.ovH);
-    ui.ovCorner.style.display = side ? 'none' : 'block';
+    ui.ovCorner.style.display = 'none';
     ui.masterBox.style.display = side ? 'none' : 'block';
 
     var d = { p: 4 };
