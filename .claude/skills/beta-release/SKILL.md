@@ -26,7 +26,8 @@ tools/make_beta.sh            # the local next branch, with beta-builds merged i
 ```
 
 It merges and builds in a temporary worktree (no checkout is switched) and writes
-`dist/Legacy Remote Beta Features.app` and `dist/Legacy-Remote-Beta-Features.zip`.
+`dist/Legacy Remote Beta Features.app` and `dist/Legacy-Remote-Beta-Features.zip` in the project
+folder's `dist/` (the main checkout's, also when run from a worktree): use that path below.
 `dist/Legacy Remote.app` is never touched. If it says beta-builds doesn't merge cleanly, merge
 `next` into `beta-builds` (on beta-builds, never the other way), fix the conflicts, run the checks,
 and try again.

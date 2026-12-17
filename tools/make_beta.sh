@@ -11,9 +11,13 @@
 # temporary worktree: the checkout here isn't switched or touched, and dist/Legacy Remote.app is never
 # built or replaced. The merge is kept as a commit that's on no branch: tag it to publish (BETA_COMMIT
 # below). Its build number is next's commit count, which only goes up.
+#
+# dist/ is the project folder's, also when this runs in a worktree under .claude/worktrees, so the
+# beta sits next to the other builds. DIST=<folder> puts it somewhere else.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
+DIST=${DIST:-$(cd "$(git rev-parse --git-common-dir)/.." && pwd)/dist}
 ref=${1:-next}
 next_commit=$(git rev-parse --verify "$ref^{commit}")
 beta_commit=$(git rev-parse --verify "beta-builds^{commit}")
@@ -34,12 +38,12 @@ if ! git -C "$tree" merge --quiet --no-ff --no-edit -m "Beta Features build $bui
   exit 1
 fi
 merged=$(git -C "$tree" rev-parse HEAD)
-(cd "$tree" && BETA_BUILD=$build ./macos/build.sh --beta)
+(cd "$tree" && DIST="$tree/dist" BETA_BUILD=$build ./macos/build.sh --beta)
 
-mkdir -p dist
-rm -rf "dist/$name.app" dist/Legacy-Remote-Beta-Features.zip
-cp -R "$tree/dist/$name.app" dist/
-(cd dist && zip -qr -X -y Legacy-Remote-Beta-Features.zip "$name.app")
-echo "Built dist/$name.app and dist/Legacy-Remote-Beta-Features.zip"
+mkdir -p "$DIST"
+rm -rf "$DIST/$name.app" "$DIST/Legacy-Remote-Beta-Features.zip"
+cp -R "$tree/dist/$name.app" "$DIST/"
+(cd "$DIST" && zip -qr -X -y Legacy-Remote-Beta-Features.zip "$name.app")
+echo "Built $DIST/$name.app and $DIST/Legacy-Remote-Beta-Features.zip"
 echo "Build $build from $ref ($(git rev-parse --short "$next_commit")) with beta-builds ($(git rev-parse --short "$beta_commit"))"
 echo "BETA_COMMIT=$merged"
