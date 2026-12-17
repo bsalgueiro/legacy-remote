@@ -83,6 +83,10 @@
   // iOS 5, Android 3 and IE9): lines, and shapes filled. Cycle's loop, the metronome (an
   // equal-sided triangle with rounded corners and its arm) and Low Latency Mode's gauge.
   var SVG_ICONS = {
+    // a track's automation, as Logic draws it: a line between two points
+    auto: { lines: ['M2.5 16H6', 'M9.2 14.8L14.3 9.7', 'M17.5 8.5H21.5',
+                    'M5.9 16a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0 -3.5 0',
+                    'M14.1 8.5a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0 -3.5 0'] },
     cycle: { lines: ['M4.5 12.5V10a3.5 3.5 0 0 1 3.5-3.5h11', 'M16.5 4l2.5 2.5-2.5 2.5',
       'M19.5 11.5V14a3.5 3.5 0 0 1-3.5 3.5H5', 'M7.5 20l-2.5-2.5 2.5-2.5'] },
     click: { lines: ['M10.9 6.4Q12 4.5 13.1 6.4L19.9 18.2Q21 20.1 18.8 20.1H5.2Q3 20.1 4.1 18.2Z', 'M6.6 15.5h10.8', 'M12 15.5L18.5 5.5'] },
@@ -160,12 +164,12 @@
   // AUTO isn't a Mackie Control button: it selects the track and opens the pop-up of its
   // automation modes (automation.js). A tap on a track's name selects it.
   var STRIP_BUTTONS = [
-    { name: 'mute', label: 'MUTE', short: 'M' },
-    { name: 'solo', label: 'SOLO', short: 'S' },
-    { name: 'rec', label: 'REC', short: 'R' },
+    { name: 'mute', label: 'M', short: 'M' },
+    { name: 'solo', label: 'S', short: 'S' },
     { name: 'auto', label: 'AUTO', short: 'Aut', press: function (address, b) {
       automation.open(address.g, b);
-    } }
+    } },
+    { name: 'rec', label: 'R', short: 'R' }
   ];
 
   // The strips' lights from Logic: SEL has no button here, but shows as the selected strip.
@@ -481,10 +485,31 @@
         if (b.className !== cls) {
           b.className = cls;
         }
-        fitLabel(b, look.text, look.short, b.fitW);
+        if (look.cls === '' || look.cls === ' m-off') {
+          autoIcon(b);         // no mode to show: Logic's automation icon
+        } else {
+          fitLabel(b, look.text, look.short, b.fitW);
+        }
       }
     }
     automation.update();
+  }
+
+  // The automation icon on an AUTO button, as big as the button allows.
+  function autoIcon(b) {
+    var size = Math.round(clamp(Math.min(b.fitW || 24, b.fitH || 24) - 6, 12, 24));
+    if (!b.firstChild || b.firstChild.nodeName.toLowerCase() !== 'svg') {
+      while (b.firstChild) {
+        b.removeChild(b.firstChild);
+      }
+      svgIcon(b, 'auto');
+      b.iconSize = 0;
+    }
+    if (b.iconSize !== size) {
+      b.iconSize = size;
+      b.firstChild.setAttribute('width', String(size));
+      b.firstChild.setAttribute('height', String(size));
+    }
   }
 
   function applyLedClass(b, value) {
@@ -618,6 +643,13 @@
       }
       s.meter = el('div', 'meter', s.root);
       s.level = el('div', 'level', s.meter);
+      // The highest level since the last reset, over the meter (orange at 0 dB: Mackie
+      // Control's top step). A tap resets every track's, as in Logic.
+      s.peakBox = el('div', 'peak', s.root);
+      s.peak = 0;
+      bindPointer(s.peakBox, function () {
+        return { start: resetPeaks, move: function () {}, end: function () {} };
+      });
       // Its place in the overview above the strips: a small meter, lit like its Mute and Solo.
       s.mini = el('div', 'mini', ui.ovStrips);
       s.miniBar = el('div', 'mini-bar', s.mini);
@@ -1496,6 +1528,27 @@
   var meterLoop = false;
   var meterLast = 0;
 
+  // Mackie Control's meter steps (1-12) in dB, as Logic sends them; 12 is 0 dB or more.
+  var STEP_DB = [null, -60, -50, -40, -30, -20, -14, -10, -8, -6, -4, -2, 0];
+
+  function renderPeak(s) {
+    var db = STEP_DB[clamp(s.peak, 0, 12)];
+    setText(s.peakBox, db === null || !s.peakText ? '' : String(db));
+    var cls = 'peak' + (s.peak >= 12 ? ' over' : '');
+    if (s.peakBox.className !== cls) {
+      s.peakBox.className = cls;
+    }
+  }
+
+  function resetPeaks() {
+    for (var g = 0; g < ui.strips.length; g++) {
+      if (ui.strips[g].peakBox) {
+        ui.strips[g].peak = 0;
+        renderPeak(ui.strips[g]);
+      }
+    }
+  }
+
   function renderMeter(s) {
     if (s.level && !meterLoop) {
       meterLoop = true;
@@ -1938,6 +1991,10 @@
           s.state.meterIn = ev.v;
           s.state.meterInTime = s.state.meterTime;
           renderMeter(s);
+          if (s.peakBox && ev.v > s.peak) {
+            s.peak = ev.v;
+            renderPeak(s);
+          }
         }
         break;
       case 'tc':
@@ -2053,7 +2110,7 @@
     // Labels only if they fit beside the fader cap.
     var labels = width - capHalf >= 15;
     c.font = '10px "Helvetica Neue", Helvetica, Arial, sans-serif';
-    c.textAlign = 'right';
+    c.textAlign = 'left';       // just past the fader cap, close to the fader
     c.textBaseline = 'middle';
     var lastY = -100;
     for (var i = 0; i < RULER_MARKS.length; i++) {
@@ -2068,7 +2125,7 @@
       c.stroke();
       if (labels && y - lastY >= 10) {
         c.fillStyle = zero ? '#ffffff' : '#d0d0d0';
-        c.fillText(dbLabel(db), width - 1, y);
+        c.fillText(dbLabel(db), Math.round(capHalf) + 3, y);
         lastY = y;
       }
     }
@@ -2109,6 +2166,7 @@
       place(buttons[i], d.p + col * (btnW + d.p), btnTop + row * (d.btnH + d.p), btnW, d.btnH);
       buttons[i].style.lineHeight = (d.btnH - 2) + 'px';
       buttons[i].fitW = btnW;
+      buttons[i].fitH = d.btnH;
       fitLabel(buttons[i], defs[i].label, defs[i].short, btnW);
     }
     renderAutos();
@@ -2130,8 +2188,14 @@
 
   function layoutStrip(s, SW, SH, d) {
     var master = s.g === null;
-    // The master fader lines up with the strip faders (same length), so it doesn't dominate
-    var top = d.faderTop;
+    // The master fader lines up with the strip faders (same length), so it doesn't dominate.
+    // The peak box sits just over the meter, which starts level with the cap's middle at the
+    // top of its travel: the faders move down only as far as the box needs (the master's too,
+    // to line up).
+    // Smaller on narrow strips (phones), where it would crowd the fader.
+    var narrow = SW < 60;
+    var peakH = narrow ? 10 : Math.round(clamp(d.capH * 0.45, 11, 15));
+    var top = d.faderTop + Math.max(0, peakH + 2 - Math.floor(d.capH / 2));
     // Each strip ends where the next begins: rounding its left and its width apart would put
     // every few strips 1px over the line on the right of the one before (SW isn't whole).
     var left = master ? 0 : Math.round(s.g * SW);
@@ -2187,7 +2251,33 @@
     place(s.zone, 0, top, SW, d.bottomEdge - top);
     place(s.cap, cx - d.capW / 2, 0, d.capW, d.capH);
     if (!master) {
-      place(s.meter, cx - d.capW / 2 - 4 - d.meterW, trackTop, d.meterW, trackH);
+      // The peak box just over the meter: on big screens centred on top of it, as in Logic,
+      // the same margin on each side; on narrow strips (phones) centred on the strip, where
+      // its number fits. The fader cap passes over it at the very top of its travel. The
+      // meter beside the fader, its gradient as tall as the meter.
+      var meterX = Math.round(cx - d.capW / 2 - 4 - d.meterW);
+      var peakW, peakX;
+      if (!narrow) {
+        var side = Math.max(6, Math.ceil((26 - d.meterW) / 2));
+        side = Math.min(side, meterX - 1);
+        peakW = d.meterW + 2 * side;
+        peakX = meterX - side;
+      } else {
+        peakW = Math.round(Math.min(SW - 10, 20));
+        peakX = Math.round((SW - peakW) / 2);
+      }
+      place(s.peakBox, peakX, trackTop - peakH - 2, peakW, peakH);
+      s.peakBox.style.lineHeight = peakH + 'px';
+      s.peakBox.style.fontSize = (narrow ? 8 : Math.round(peakH * 0.72)) + 'px';
+      s.peakText = peakW >= 14;     // a number only where one fits
+      renderPeak(s);
+      var meterH = trackH;
+      place(s.meter, meterX, trackTop, d.meterW, meterH);
+      if (s.meterPx !== meterH) {
+        s.meterPx = meterH;
+        s.level.style.webkitBackgroundSize = '100% ' + Math.round(meterH) + 'px';
+        s.level.style.backgroundSize = '100% ' + Math.round(meterH) + 'px';
+      }
     }
     s.geo = { trackTop: trackTop, trackH: trackH, capH: d.capH };
   }

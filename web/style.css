@@ -367,7 +367,8 @@ html.dark, .dark body { background: #262626; }
 .panel-view .strip .ruler,
 .panel-view .strip .zone,
 .panel-view .strip .cap,
-.panel-view .strip .meter { display: none; }
+.panel-view .strip .meter,
+.panel-view .strip .peak { display: none; }
 .panel-view .master .track,
 .panel-view .master .ruler,
 .panel-view .master .zone,
@@ -516,11 +517,41 @@ html.dark, .dark body { background: #262626; }
   height: 0;
   background: #4bd963;
 }
-.meter .level.hot { background: #f0c330; }
-.meter .level.clip { background: #e5413b; }
+/* the colours stay where they are on the meter, as in Logic: the level only uncovers them.
+   Mackie Control's steps put -20 dB at 42% (all green), -4 and -2 dB at 83% and 92%
+   (yellow at the top), and 0 dB at the top (the red tip). The gradient is as tall as the
+   meter (its size is set in surface.js). The overview's small meters colour the whole bar. */
+.meter .level, .meter .level.hot, .meter .level.clip {
+  background-color: #4bd963;
+  background-image: -webkit-gradient(linear, 0 100%, 0 0, color-stop(0, #4bd963), color-stop(0.74, #4bd963),
+                                     color-stop(0.8, #e6d23a), color-stop(0.93, #e6d23a), color-stop(0.96, #e5413b));
+  background-image: -webkit-linear-gradient(bottom, #4bd963 0%, #4bd963 74%, #e6d23a 80%, #e6d23a 93%, #e5413b 96%);
+  background-image: linear-gradient(to top, #4bd963 0%, #4bd963 74%, #e6d23a 80%, #e6d23a 93%, #e5413b 96%);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+}
+
+/* the highest level since the last reset, just over the meter (green, red at 0 dB); under
+   the fader cap, which passes over it at the top of its travel on phones */
+.peak {
+  position: absolute;
+  z-index: 2;
+  background: #1c1c1c;
+  border-radius: 2px;
+  color: #d0d0d0;
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.peak { color: #4bd963; font-weight: bold; }
+.peak.over { color: #e5413b; }
+.strip.empty .peak { opacity: 0.3; }
+.btn.b-auto .svg-icon { display: inline-block; vertical-align: middle; }
 
 .cap {
   position: absolute;
+  z-index: 3;
   /* The color shows through the two images, so that .touched can change it: ridges (a dark and a
      light line every 4px), and light from above on two rounded halves with a groove between. */
   background-color: #b4b4b4;

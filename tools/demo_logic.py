@@ -1210,12 +1210,17 @@ def automation_play(bridge, t):
         bridge.handle_midi([0xE0 | ch, FADERS[g] & 0x7F, FADERS[g] >> 7], unit)
 
 
+CLIP = [False]   # --clip: OH (track 3) reaches 0 dB now and then
+
+
 def meters(bridge, t):
     for g in range(len(TRACKS)):
         unit, ch = divmod(g, 8)
         if g == 11:   # muted
             continue
         level = int(7 + 4 * abs(math.sin(t * 2.3 + g * 0.9)))
+        if CLIP[0] and g == 2:
+            level = min(12, int(7 + 5.5 * abs(math.sin(t * 1.1))))   # Mackie's top step: 0 dB
         bridge.handle_midi([0xD0, (ch << 4) | level], unit)
 
 
@@ -1253,12 +1258,15 @@ async def main():
                         help="start in the simulated Gain plug-in of the selected track")
     parser.add_argument("--gain-mono", action="store_true",
                         help="the Gain plug-in is on a mono track (with --gain)")
+    parser.add_argument("--clip", action="store_true",
+                        help="OH (track 3) reaches 0 dB now and then: the red meter tip and peak")
     parser.add_argument("--reverb", type=float, metavar="SECONDS",
                         help="add a plug-in that takes this long to open")
     args = parser.parse_args()
     if args.gain_mono:
         GAIN_PARAMS[:] = [list(p) for p in GAIN_MONO]
     LAG[0] = max(0.0, args.lag)
+    CLIP[0] = args.clip
     if args.reverb is not None:
         INSERTS[2], INSERTS_ON[2], SLOW["delay"] = "SpacD", True, args.reverb
     if args.no_tracks:
