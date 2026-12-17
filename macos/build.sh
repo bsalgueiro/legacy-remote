@@ -1,8 +1,8 @@
 #!/bin/bash
 # Build dist/Legacy Remote.app (Apple silicon and Intel, macOS 11 or later).
 #
-# dist/ is the project folder's, also when this runs in a worktree under .claude/worktrees, so
-# every build is in one place. DIST=<folder> puts it somewhere else.
+# dist/ is the project folder's, also when this runs in a worktree, so every build is in one
+# place. DIST=<folder> puts it somewhere else.
 #
 # macOS ties the Accessibility permission to the signature. Signed with the same certificate,
 # a new version keeps it; signed "ad hoc", every build has to be allowed again. So it uses
