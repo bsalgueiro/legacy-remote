@@ -2070,6 +2070,9 @@
         if (s) {
           s.state.vpot = ev.v;
           renderVpot(s);
+          if (pluginView) {
+            pluginView.rings();      // a plug-in's knobs show Logic's rings
+          }
         }
         break;
       case 'meter':
@@ -2815,6 +2818,11 @@
       },
       trackName: selectedTrackName,
       meter: selectedMeter,
+      // Logic's ring on a knob (unit u, strip ch): its position and mode, as Mackie sends it
+      vpot: function (u, ch) {
+        var st = state.strips[u * PER_UNIT + ch];
+        return st ? st.vpot : 0;
+      },
       shown: showPanels,
       hold: holdStill,
       fullScreen: function () {

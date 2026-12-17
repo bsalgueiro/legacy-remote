@@ -431,10 +431,11 @@ WIDE_PLUGINS = ("Compressor", "Noise Gate", "DeEsser 2", "Adaptive Limiter",
 
 
 # --reverb adds a plug-in that is slow to open and has "--" as the value of some settings.
-REVERB_PARAMS = [["Dry", 0.0, "%.1f dB", 0.5], ["Wet", -6.0, "%.1f dB", 0.5],
-                 ["PreDly", 0.0, "%.0f ms", 1], ["Length", 100.0, "%.0f%%", 1],
-                 ["Size", 1.0, "%.1f", 0.1], ["LoShel", 0.0, "--", 0], ["HiShel", 0.0, "--", 0],
-                 ["FltOff", 0.0, "--", 0], ["Density", 50.0, "%.0f%%", 1]]
+REVERB_PARAMS = [["Dry", 0.0, "%.1f dB", 0.5, -60, 0], ["Wet", -6.0, "%.1f dB", 0.5, -60, 0],
+                 ["PreDly", 0.0, "%.0f ms", 1, 0, 500], ["Length", 100.0, "%.0f%%", 1, 10, 200],
+                 ["Size", 1.0, "%.1f", 0.1, 0.1, 2], ["LoShel", 0.0, "--", 0], ["HiShel", 0.0, "--", 0],
+                 ["FltOff", 0.0, "--", 0], ["Density", 50.0, "%.0f%%", 1, 0, 100],
+                 ["Rev", 0, ("Off", "On"), 1, 0, 1], ["Width", 0.0, "%.0f", 1, -100, 100]]
 COMP_ONLY = list(COMP_PARAMS)
 OPENS = {"Comprs": (COMP_ONLY, "Compressor"), "NoiGat": (GATE_PARAMS, "Noise Gate"),
          "DeEss2": (DEESS_PARAMS, "DeEsser 2"), "AdLimt": (LIMIT_PARAMS, "Adaptive Limiter"),
@@ -758,6 +759,8 @@ def _draw_plugins(self):
             else:
                 line1 = 'Track 12 "Lead Vocal 1" Ins.%d "%s (s/s)" Page 1/ ' % (self.slot, SLOW["name"])
                 line2 = "".join(n.ljust(7) for n in names)
+            for ch in range(8):   # each knob's ring, as Logic shows it
+                self.bridge.handle_midi([0xB0, 0x30 + ch, comp_ring(params[ch]) if ch < len(params) else 0], unit)
         lcd(self.bridge, unit, 0, line1.ljust(56)[:56])
         lcd(self.bridge, unit, 56, line2.ljust(56)[:56])
     text = "P%d" % self.across if self.mode == "p1" else "PL" if self.mode == "pl" else "P%d" % self.slot
@@ -774,6 +777,20 @@ def comp_text(p, v, wide=False):
     if isinstance(fmt, tuple):
         return fmt[int(v)]
     return fmt % v if "%" in fmt else fmt
+
+
+def comp_ring(p):
+    """A plug-in setting's V-Pot ring, as Logic shows it: 0 without ends; from the middle
+    for one that goes both ways, else filled from the left."""
+    if len(p) < 6 or isinstance(p[2], tuple) or p[5] <= p[4]:
+        return 0
+    lo, hi, v = p[4], p[5], p[1]
+    if isinstance(p[3], str) and lo > 0:
+        f = math.log(max(v, lo) / lo) / math.log(hi / lo)
+    else:
+        f = (v - lo) / (hi - lo)
+    pos = 1 + int(round(min(1.0, max(0.0, f)) * 10))
+    return (0x10 if lo < 0 < hi else 0x20) | pos
 
 
 def comp_turn(p, d):

@@ -44,6 +44,9 @@
   var HEAD_H = 40;
   var TILE_W = 150;
   var TILE_H = 58;
+  var KNOB_W = 104;         // a setting as a knob (a plug-in without a view of its own)
+  var KNOB_W_SHORT = 84;    // ...on a short panel (a phone), narrower
+  var KNOB_H = 120;         // ...as tall as this, or less on a short screen
   var GAP = 6;
   var SWITCH_W = 54;        // the On/Off switch at the left of a plug-in slot
   var SLOT_H = 40;          // the list of plug-ins: one under the other, as in Logic's strip
@@ -90,6 +93,15 @@
     var note = host.el('div', 'plugins-note', body);
     var spinner = host.el('div', 'plugins-spinner', body);   // while Logic gets there
     var tiles = [];
+    // A plug-in without a view of its own: its settings as the plug-in views' knobs
+    // (plugui.js), navy as they are, instead of tiles. A setting that is On or Off is a
+    // button. A browser without a canvas keeps the tiles.
+    var ui = window.LR.plugUI && document.createElement('canvas').getContext ?
+      window.LR.plugUI.create({ el: host.el, place: host.place, setText: host.setText,
+        bindPointer: host.bindPointer, dragging: function (on) { dragging = on; } }) : null;
+    var knobsRoot = ui ? host.el('div', 'pu grid pu-generic', body) : null;
+    var cells = [];           // a knob and a button for each place on the page
+    var cell = { w: KNOB_W, h: KNOB_H, cols: 1 };
     var shown = false;
     var view = null;          // 'plugin', 'eq' or 'instrument'
     var assigned = '';        // Logic's two characters
@@ -350,6 +362,82 @@
         };
       });
       return t;
+    }
+
+    function makeCell(i) {
+      var c = { item: null, was: '' };
+      function turnIt(steps) {
+        if (c.item && kind === 'settings' && !waiting) {
+          turn(c.item);
+          host.send({ t: 'vpot', u: c.item.u, ch: c.item.ch, d: Math.max(-15, Math.min(15, steps)) });
+        }
+      }
+      function pressIt() {
+        if (c.item && kind === 'settings' && !waiting) {
+          turn(c.item);
+          knob(c.item, true);
+          knob(c.item, false);
+        }
+      }
+      c.knob = ui.knob(knobsRoot, { label: '', onTurn: turnIt, onTap: pressIt });
+      c.toggle = ui.toggle(knobsRoot, { label: ' ', onTurn: turnIt, onTap: pressIt });
+      cells[i] = c;
+      return c;
+    }
+
+    // Logic's ring for a setting: where it is (0-1, or null where Logic shows none) and
+    // where the ring starts (the middle, for a setting that goes both ways).
+    function ringOf(item) {
+      var v = host.vpot ? host.vpot(item.u, item.ch) : 0;
+      var pos = v & 0x0F;
+      return { f: pos ? (Math.min(pos, 11) - 1) / 10 : null, from: ((v >> 4) & 3) === 1 ? 0.5 : 0 };
+    }
+
+    function isSwitch(text) {
+      return /^\s*(on|off)\s*$/i.test(text || '');
+    }
+
+    // The settings of this page as knobs and buttons; false: tiles instead.
+    function renderKnobs(first, per, on) {
+      if (!knobsRoot) {
+        return false;
+      }
+      knobsRoot.style.display = on ? 'block' : 'none';
+      if (!on) {
+        return false;
+      }
+      for (var i = 0; i < per || i < cells.length; i++) {
+        var item = i < per ? items[first + i] : null;
+        if (!item && i >= cells.length) {
+          break;
+        }
+        var c = cells[i] || makeCell(i);
+        c.item = item || null;
+        var sw = !!item && isSwitch(item.value);
+        c.knob.show(!!item && !sw);
+        c.toggle.show(sw);
+        if (!item) {
+          continue;
+        }
+        var x = GAP + (i % cell.cols) * (cell.w + GAP), y = GAP + Math.floor(i / cell.cols) * (cell.h + GAP);
+        var at = x + ':' + y + ':' + cell.w + ':' + cell.h + ':' + sw;
+        if (c.at !== at) {
+          c.at = at;
+          (sw ? c.toggle : c.knob).layout(x, y, cell.w, cell.h);
+        }
+        if (sw) {
+          host.setText(c.toggle.label, item.label);
+          c.toggle.set(item.value, /on/i.test(item.value));
+        } else {
+          var r = ringOf(item);
+          var was = item.label + '|' + item.value + '|' + r.f + '|' + r.from;
+          if (c.was !== was) {
+            c.was = was;
+            c.knob.set({ label: item.label, text: item.value || '–', f: r.f, from: r.from });
+          }
+        }
+      }
+      return true;
     }
 
     // Open a slot's plug-in from the list: the Channel EQ with EQ, any other by
@@ -939,6 +1027,8 @@
         items.length ? '' : list ? 'No plug-ins on this track. Tap another track\u2019s name.' : 'Nothing to show');
       setVisible(spinner, busy);
       var first = page * per;
+      var knobs = renderKnobs(first, per, kind === 'settings' && !graph && !curve && !waiting &&
+        !problem && items.length > 0);
       for (var i = 0; i < per || i < tiles.length; i++) {
         var item = items[first + i];
         if (i >= tiles.length) {
@@ -949,7 +1039,7 @@
         }
         var tile = tiles[i];
         tile.item = item || null;
-        setVisible(tile.root, !!item && i < per && !curve);
+        setVisible(tile.root, !!item && i < per && !curve && !(knobs && !item.slot));
         if (item) {
           host.setText(tile.label, item.slot ? String(item.slot) : item.label);   // a slot: its number
           host.setText(tile.value, item.value || '–');
@@ -1158,6 +1248,13 @@
       },
 
       // Logic's displays changed.
+      // Logic turned a knob's ring: the knobs show it.
+      rings: function () {
+        if (shown && knobsRoot && knobsRoot.style.display === 'block') {
+          render();
+        }
+      },
+
       update: function () {
         if (shown && !walk && trackChanged()) {
           if (kind === 'list' && read && acrossSlot() && inSlots[host.trackName()]) {
@@ -1209,6 +1306,16 @@
         var cols = Math.max(1, Math.floor((size.w + GAP) / (TILE_W + GAP)));
         var rows = Math.max(1, Math.floor((size.h - GAP) / (TILE_H + GAP)));
         perPage = cols * rows;
+        if (knobsRoot) {
+          // the knobs: as many across as fit, the rows as tall as fits (one at least)
+          host.place(knobsRoot, 0, 0, size.w, size.h);
+          // (on a short panel, one row: narrower, so more fit across)
+          cell.cols = Math.max(1, Math.floor((size.w - GAP) / ((size.h < 200 ? KNOB_W_SHORT : KNOB_W) + GAP)));
+          var krows = Math.max(1, Math.floor((size.h - GAP) / (KNOB_H + GAP)));
+          cell.w = Math.floor((size.w - GAP) / cell.cols - GAP);
+          cell.h = Math.min(KNOB_H + 30, Math.floor((size.h - GAP) / krows - GAP));
+          perPage = cell.cols * krows;
+        }
         // the list: one column, or (a short screen) more side by side
         slot.h = size.h < 200 ? 30 : SLOT_H;
         slot.rows = Math.max(1, Math.floor((size.h - SLOT_PAD) / (slot.h + GAP / 2)));
