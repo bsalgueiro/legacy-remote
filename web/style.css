@@ -479,6 +479,11 @@ html.dark, .dark body { background: #262626; }
 .send-knob .pointer { width: 3px; margin-left: -1px; }
 .send-knob.off .send-bus, .send-knob.off .send-level { color: #8c8c8c; }
 .send-knob.off .pointer { background: #8c8c8c; }
+/* with a ring, as the pan knobs; an empty one keeps its dashed circle and its + */
+.send-knob .vpot.ringed, .dark .send-knob .vpot.ringed { background: transparent; border: 0; }
+.send-knob.empty .vpot.ringed, .dark .send-knob.empty .vpot.ringed { border: 2px dashed #4a4a4a; }
+.dark .send-knob.empty .vpot.ringed { border-color: #4f4f4f; }
+.send-knob.empty .vpot-ring, .send-knob.empty .vpot-face { display: none; }
 /* a track's automation mode (automation.js): the AUTO button, lit in Logic's colour for the
    selected track's mode, and its pop-up */
 .btn.b-auto.m-read { background: #4bd963; border-color: #4bd963; color: #0c1f10; }

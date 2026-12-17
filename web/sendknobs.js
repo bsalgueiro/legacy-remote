@@ -46,9 +46,21 @@
     }
 
     function makeKnob(i) {
-      var k = { root: host.el('div', 'send-knob', root), bus: '', off: false, touched: false, until: 0, exact: null };
+      var k = { index: i, root: host.el('div', 'send-knob', root), bus: '', off: false, touched: false, until: 0, exact: null };
       k.name = host.el('div', 'send-bus', k.root);
       k.vpot = host.el('div', 'vpot', k.root);
+      // As the pan knobs: a ring (drawn on a canvas) round a grey face; a browser without a
+      // canvas keeps the plain knob.
+      var canvas = document.createElement('canvas');
+      k.cls = 'vpot';
+      if (canvas.getContext) {
+        k.ring = canvas;
+        canvas.className = 'vpot-ring';
+        k.vpot.appendChild(canvas);
+        k.face = host.el('div', 'vpot-face', k.vpot);
+        k.cls = 'vpot ringed';
+        k.vpot.className = k.cls;
+      }
       k.pointer = host.el('div', 'pointer', k.vpot);
       // shown while there's no send here: a + of two bars (a "+" in a font sits off centre)
       k.plus = host.el('div', 'send-plus', k.vpot);
@@ -78,7 +90,7 @@
             startValue = host.fader(i);
             k.touched = true;
             host.touched(i, true);
-            k.vpot.className = 'vpot pressed';
+            k.vpot.className = k.cls + ' pressed';
             message({ t: 'touch', down: true });
           },
           move: function (x, y) {
@@ -107,7 +119,7 @@
             k.touched = false;
             host.touched(i, false);
             k.until = now() + EXACT_WAIT;
-            k.vpot.className = 'vpot';
+            k.vpot.className = k.cls;
             message({ t: 'touch', down: false });
           }
         };
@@ -185,10 +197,46 @@
       var v = empty(i) ? null : host.fader(i);
       k.pointer.style.display = v === null ? 'none' : 'block';
       k.plus.style.display = empty(i) ? 'block' : 'none';
+      var angle = v === null ? null : Math.round(-135 + Math.min(v, FULL) / FULL * 270);
       if (v !== null) {
-        host.setTransform(k.pointer, 'rotate(' + Math.round(-135 + Math.min(v, FULL) / FULL * 270) + 'deg)');
+        host.setTransform(k.pointer, 'rotate(' + angle + 'deg)');
       }
+      drawRing(k, angle);
       host.setText(k.value, v === null ? '' : k.exact || levelText(v));
+    }
+
+    // The ring: dark with a gap at the bottom, blue from the start to the level (angle,
+    // degrees from the top; null: none), grey while the send is off.
+    function drawRing(k, angle) {
+      if (!k.ring || !k.ringSize) {
+        return;
+      }
+      var off = / off/.test(k.root.className);
+      var dark = document.documentElement.className === 'dark';
+      var key = angle + (off ? 'o' : '') + (dark ? 'd' : '') + k.ringSize;
+      if (k.drawn === key) {
+        return;
+      }
+      k.drawn = key;
+      var ratio = window.devicePixelRatio || 1;
+      var size = k.ringSize, w = k.ringW;
+      var c = k.ring.getContext('2d');
+      c.setTransform(ratio, 0, 0, ratio, 0, 0);
+      c.clearRect(0, 0, size, size);
+      var mid = size / 2, r = size / 2 - w / 2;
+      var top = -Math.PI / 2, deg = Math.PI / 180;
+      c.lineWidth = w;
+      c.strokeStyle = dark ? '#3a3a3a' : '#1c1c1c';
+      c.beginPath();
+      c.arc(mid, mid, r, top - 135 * deg, top + 135 * deg, false);
+      c.stroke();
+      if (angle === null || angle <= -135) {
+        return;
+      }
+      c.strokeStyle = off ? '#8c8c8c' : '#3d9bf0';
+      c.beginPath();
+      c.arc(mid, mid, r, top - 135 * deg, top + angle * deg, false);
+      c.stroke();
     }
 
     function layoutKnobs() {
@@ -238,6 +286,21 @@
         var col = i % cols, row = Math.floor(i / cols);      // in reading order
         host.place(k.root, 4 + col * cellW, top + 4 + row * cellH, cellW, cellH);
         host.place(k.vpot, (cellW - knob) / 2, 0, knob, knob);
+        if (k.ring && k.ringSize !== knob) {
+          var ratio = window.devicePixelRatio || 1;
+          var ringW = Math.max(3, Math.round(knob / 7));
+          k.ringSize = knob;
+          k.ringW = ringW;
+          k.ring.width = Math.round(knob * ratio);
+          k.ring.height = Math.round(knob * ratio);
+          host.place(k.ring, 0, 0, knob, knob);
+          var inset = ringW - 1;      // the face meets the ring, no gap
+          host.place(k.face, inset, inset, knob - 2 * inset, knob - 2 * inset);
+          k.pointer.style.top = inset + 'px';
+          k.pointer.style.height = (knob / 2 - inset) + 'px';
+          k.drawn = null;
+          renderKnob(k.index);
+        }
         // In whole pixels, the same odd or even as the inside of the ring, so it's exactly centred
         var inner = knob - 4, bar = inner % 2 ? 3 : 2;            // the ring's border is 2px
         var cross = Math.round(inner * 0.36);
