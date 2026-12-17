@@ -67,7 +67,10 @@
     var head = host.el('div', 'plugins-head', root);
     var back = host.el('div', 'btn plugins-back', head);
     host.el('span', 'plugins-back-arrow', back);   // a chevron, drawn in style.css
-    host.setText(host.el('span', '', back), 'Plug-ins');
+    var backText = host.el('span', '', back);
+    host.setText(backText, 'Plug-ins');
+    var BACK_W = 116, BACK_SHORT = 40;   // px; only the arrow where the head is narrow
+    var NARROW = 480;
     var power = host.el('div', 'btn plugins-power', head);   // the open plug-in on or off
     host.el('span', 'plugins-power-ring', power);           // a power symbol, drawn in style.css
     host.el('span', 'plugins-power-bar', power);
@@ -905,6 +908,7 @@
       var what = waiting === 'list' || list ? 'Plug-ins' : graph ? 'EQ' :
         plugin || (view === 'instrument' ? 'Instrument' : 'Settings');
       host.setText(title, (name ? name + ' · ' : '') + what);
+      scrollTitle();
       var withBack = !list && waiting !== 'list';
       setVisible(back, withBack);
       // the open plug-in's power button: lit when it's on (as it will be, while switching)
@@ -998,12 +1002,49 @@
         host.place(modeBtn, right - (64 + GAP), 4, 64, bh);
         right -= 64 + GAP;
       }
-      var left = withBack ? 116 + 3 * GAP : 2 * GAP;
+      // A narrow head (a phone) keeps only the arrow of ‹ Plug-ins, so the title has room
+      var backW = w < NARROW ? BACK_SHORT : BACK_W;
+      host.place(back, GAP, 4, backW, bh);
+      backText.style.display = backW === BACK_W ? '' : 'none';
+      var left = withBack ? backW + 3 * GAP : 2 * GAP;
       if (withPower) {
         host.place(power, left - GAP, 4, bh, bh);
         left += bh + GAP;
       }
       host.place(title, left, 0, Math.max(0, right - left - GAP), HEAD_H);
+      scrollTitle();
+    }
+
+    // A title too long for the head (a small screen) scrolls slowly to its end, rests,
+    // goes back to the start and rests, over and over, so all of it can be read.
+    var TITLE_STEP = 40;      // ms a pixel
+    var TITLE_REST = 1500;    // ms at each end
+    var titleTimer = null, titleKey = '';
+    function scrollTitle() {
+      var key = title.textContent + ':' + title.offsetWidth + ':' + shown;
+      if (key === titleKey) {
+        return;
+      }
+      titleKey = key;
+      clearTimeout(titleTimer);
+      titleTimer = null;
+      title.scrollLeft = 0;
+      if (!shown || title.scrollWidth <= title.clientWidth + 1) {
+        return;
+      }
+      function step() {
+        var end = title.scrollWidth - title.clientWidth;
+        if (title.scrollLeft >= end) {
+          titleTimer = setTimeout(function () {
+            title.scrollLeft = 0;
+            titleTimer = setTimeout(step, TITLE_REST);
+          }, TITLE_REST);
+          return;
+        }
+        title.scrollLeft += 1;
+        titleTimer = setTimeout(step, TITLE_STEP);
+      }
+      titleTimer = setTimeout(step, TITLE_REST);
     }
 
     // Another track was selected since the list (or a plug-in) was shown, by this device
@@ -1023,6 +1064,7 @@
         return;
       }
       shown = on;
+      scrollTitle();
       page = 0;
       items = [];
       kind = plugin = problem = '';
@@ -1152,7 +1194,7 @@
         host.place(root, x, y, w, h);
         host.place(head, 0, 0, w, HEAD_H);
         var bh = HEAD_H - 8;
-        host.place(back, GAP, 4, 116, bh);
+        host.place(back, GAP, 4, w < NARROW ? BACK_SHORT : BACK_W, bh);
         back.style.lineHeight = (bh - 2) + 'px';
         title.style.lineHeight = HEAD_H + 'px';
         prev.style.lineHeight = next.style.lineHeight = modeBtn.style.lineHeight = (bh - 2) + 'px';
