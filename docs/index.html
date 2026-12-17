@@ -413,19 +413,30 @@
                     -webkit-animation: ring 3s ease-out infinite; animation: ring 3s ease-out infinite; }
   @-webkit-keyframes ring { 0% { opacity: .6; -webkit-transform: scale(1); } 100% { opacity: 0; -webkit-transform: scale(1.6); } }
   @keyframes ring { 0% { opacity: .6; transform: scale(1); } 100% { opacity: 0; transform: scale(1.6); } }
-  /* Logic Pro: level meters going up and down (not its icon) */
+  /* Logic Pro: level meters going up and down (not its icon). The colours stay where they
+     are on the meter, as in Logic: the level only uncovers them. Around -20 dB it's all
+     green, close to 0 dB yellow shows at the top, and only 0 dB lights the red tip. */
   .meters { width: 58px; height: 42px; }
-  .meters i { position: absolute; bottom: 0; width: 7px; height: 100%; border-radius: 2px;
-              background: #3ec46d; background: linear-gradient(0deg, #3ec46d 55%, #e6c84a 80%, #ff9a2e);
-              -webkit-transform-origin: 50% 100%; transform-origin: 50% 100%;
-              -webkit-animation: level 1.6s ease-in-out infinite; animation: level 1.6s ease-in-out infinite; }
+  .meters i { position: absolute; bottom: 0; width: 7px; height: 30%; border-radius: 1px;
+              background-color: #3ec46d;
+              background-image: -webkit-linear-gradient(bottom, #3ec46d 0%, #3ec46d 74%, #e6c84a 82%, #e6c84a 93%, #e5413b 97%);
+              background-image: linear-gradient(to top, #3ec46d 0%, #3ec46d 74%, #e6c84a 82%, #e6c84a 93%, #e5413b 97%);
+              background-size: 7px 42px; background-repeat: no-repeat; background-position: 0 100%;
+              -webkit-animation: calm 1.7s ease-in-out infinite; animation: calm 1.7s ease-in-out infinite; }
   .meters i:nth-child(1) { left: 4px; }
-  .meters i:nth-child(2) { left: 15px; -webkit-animation-delay: -.5s; animation-delay: -.5s; -webkit-animation-duration: 1.3s; animation-duration: 1.3s; }
-  .meters i:nth-child(3) { left: 26px; -webkit-animation-delay: -1.1s; animation-delay: -1.1s; }
-  .meters i:nth-child(4) { left: 37px; -webkit-animation-delay: -.2s; animation-delay: -.2s; -webkit-animation-duration: 1.9s; animation-duration: 1.9s; }
-  .meters i:nth-child(5) { left: 48px; -webkit-animation-delay: -.8s; animation-delay: -.8s; -webkit-animation-duration: 1.4s; animation-duration: 1.4s; }
-  @-webkit-keyframes level { 0%, 100% { -webkit-transform: scaleY(.25); } 35% { -webkit-transform: scaleY(.9); } 60% { -webkit-transform: scaleY(.5); } }
-  @keyframes level { 0%, 100% { transform: scaleY(.25); } 35% { transform: scaleY(.9); } 60% { transform: scaleY(.5); } }
+  .meters i:nth-child(2) { left: 15px; -webkit-animation: hot 2.1s ease-in-out -.6s infinite; animation: hot 2.1s ease-in-out -.6s infinite; }
+  .meters i:nth-child(3) { left: 26px; -webkit-animation-delay: -1.1s; animation-delay: -1.1s; -webkit-animation-duration: 1.4s; animation-duration: 1.4s; }
+  .meters i:nth-child(4) { left: 37px; -webkit-animation: peak 3.2s ease-in-out -.3s infinite; animation: peak 3.2s ease-in-out -.3s infinite; }
+  .meters i:nth-child(5) { left: 48px; -webkit-animation-delay: -.4s; animation-delay: -.4s; -webkit-animation-duration: 2s; animation-duration: 2s; }
+  /* around -20 dB: all green */
+  @-webkit-keyframes calm { 0%, 100% { height: 30%; } 30% { height: 62%; } 55% { height: 44%; } 80% { height: 68%; } }
+  @keyframes calm { 0%, 100% { height: 30%; } 30% { height: 62%; } 55% { height: 44%; } 80% { height: 68%; } }
+  /* close to 0 dB: yellow at the top */
+  @-webkit-keyframes hot { 0%, 100% { height: 40%; } 35% { height: 90%; } 60% { height: 60%; } 85% { height: 80%; } }
+  @keyframes hot { 0%, 100% { height: 40%; } 35% { height: 90%; } 60% { height: 60%; } 85% { height: 80%; } }
+  /* now and then 0 dB: the red tip, for a moment */
+  @-webkit-keyframes peak { 0%, 100% { height: 45%; } 25% { height: 72%; } 40% { height: 100%; } 48% { height: 86%; } 75% { height: 58%; } }
+  @keyframes peak { 0%, 100% { height: 45%; } 25% { height: 72%; } 40% { height: 100%; } 48% { height: 86%; } 75% { height: 58%; } }
   /* the links: a faint line that runs, under the signals */
   .wire { height: 2px; background: #1f4566;
           background: repeating-linear-gradient(90deg, #67c1ff 0, #67c1ff 6px, rgba(103, 193, 255, 0.2) 6px, rgba(103, 193, 255, 0.2) 12px);
