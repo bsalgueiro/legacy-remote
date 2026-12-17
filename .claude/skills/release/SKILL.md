@@ -42,7 +42,8 @@ GitHub also lists its own "Source code" files on every release; they can't be re
 
    Also check doc links, and that the web diff since the last tag has no ES6 or flexbox.
 6. **Build.** `tools/make_release.sh` builds `dist/Legacy-Remote.zip` (the app alone) and
-   `dist/Legacy-Remote-Full.zip`. Unzip both in the scratchpad: the first holds only
+   `dist/Legacy-Remote-Full.zip`, in the project folder's `dist/` (also when run from a worktree:
+   use that path below). Unzip both in the scratchpad: the first holds only
    `Legacy Remote.app`, the second a `Legacy Remote` folder with the app and
    `Start Legacy Remote.command`. Check each app is signed "Legacy Remote" (identifier
    io.github.bsalgueiro.legacy-remote, x86_64 and arm64): `codesign -dvv`, `codesign --verify
