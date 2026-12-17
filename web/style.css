@@ -345,10 +345,11 @@ html.dark, .dark body { background: #262626; }
    ring says where the pan is, centred too */
 .vpot.ringed, .dark .vpot.ringed { background: transparent; border: 0; }
 .vpot-ring { position: absolute; pointer-events: none; }
-.vpot-face { position: absolute; border-radius: 50%; background: #2d2d2d; pointer-events: none; }
-.dark .vpot-face { background: #171717; }
-.vpot.pressed .vpot-face { background: #565656; }
-.vpot.ringed .pointer, .vpot.ringed.center .pointer { min-height: 0; background: #d8d8d8; width: 2px; margin-left: -1px; }
+.vpot-face { position: absolute; border-radius: 50%; background: #747474; pointer-events: none; }
+.dark .vpot-face { background: #555; }
+.vpot.pressed .vpot-face { background: #8c8c8c; }
+.dark .vpot.pressed .vpot-face { background: #6a6a6a; }
+.vpot.ringed .pointer, .vpot.ringed.center .pointer { min-height: 0; background: #1c1c1c; width: 2px; margin-left: -1px; }
 /* the held knob's value (the pan), above it where a finger doesn't cover it; in a layer over
    the page (placed by surface.js), so the strips never clip it under the overview */
 .tip-layer { position: absolute; left: 0; top: 0; z-index: 15; }
