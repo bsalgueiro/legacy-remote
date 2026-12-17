@@ -22,6 +22,7 @@ import argparse
 import asyncio
 import math
 import os
+import random
 import sys
 import tempfile
 import time
@@ -1231,15 +1232,51 @@ def setup(bridge):
         bridge.handle_midi([0xB0, 0x4B - i, code], 0)
 
 
-def timecode(bridge, t):
+SHOWN = [""] * 10            # the position display's digits as last sent
+
+
+def digits_at(t):
     t += 1e-6                 # a position on a sixteenth stays on it
     bar = 1 + int(t / 2)
     beat = int(t * 2) % 4 + 1
     sub = int(t * 8) % 4 + 1
     ticks = int(t * 240) % 240 + 1            # Logic's ticks start at 1
-    digits = "%3d%2d%2d%3d" % (bar, beat, sub, ticks)
-    for i, char in enumerate(digits):       # no dots between them, as Logic sends it
-        bridge.handle_midi([0xB0, 0x49 - i, ord(char)], 0)
+    return "%3d%2d%2d%3d" % (bar, beat, sub, ticks)
+
+
+def changed_digits(t):
+    """The digits that differ from what's shown, left to right, as Logic sends them (no dots
+    between the groups, only the digits that changed)."""
+    out = []
+    for i, char in enumerate(digits_at(t)):
+        if SHOWN[i] != char:
+            SHOWN[i] = char
+            out.append([0xB0, 0x49 - i, ord(char)])
+    return out
+
+
+def timecode(bridge, t):
+    for msg in changed_digits(t):
+        bridge.handle_midi(msg, 0)
+
+
+async def position_loop(bridge):
+    """Like Logic while playing (measured with Logic 11): the position every 25 or 50 ms,
+    and now and then its digits split across two moments, so a page can see a position that
+    is half old, half new."""
+    loop = asyncio.get_event_loop()
+    last = loop.time()
+    while True:
+        if 0x5E in TRANSPORT_ON:      # the playhead moves only while playing
+            POSITION[0] += loop.time() - last
+        last = loop.time()
+        msgs = changed_digits(POSITION[0])
+        cut = random.randint(1, len(msgs) - 1) if len(msgs) > 1 and random.random() < 0.3 else 0
+        for n, msg in enumerate(msgs):
+            if n and n == cut:
+                await asyncio.sleep(0.004)
+            bridge.handle_midi(msg, 0)
+        await asyncio.sleep(0.025 if random.random() < 0.7 else 0.05)
 
 
 # Bass has volume automation: while playing in Read (or Touch or Latch, untouched) Logic moves
@@ -1355,13 +1392,10 @@ async def main():
     if pairing:
         print("Pairing code: %s" % format_code(pairing.code))
     loop = asyncio.get_event_loop()
-    start = last = loop.time()
+    start = loop.time()
+    asyncio.ensure_future(position_loop(bridge))
     while True:
         t = loop.time() - start
-        if 0x5E in TRANSPORT_ON:      # the playhead moves only while playing
-            POSITION[0] += loop.time() - last
-        last = loop.time()
-        timecode(bridge, POSITION[0])
         meters(bridge, t)
         automation_play(bridge, t)
         await asyncio.sleep(0.1)

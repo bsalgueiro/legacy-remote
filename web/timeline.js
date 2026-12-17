@@ -37,6 +37,8 @@
   var FRAME = 16;           // ms
   var GLIDE = 33;           // ms a frame while the ruler glides with the song (30 a second)
   var SAMPLE_WAIT = 40;     // ms after the display changed before it's read for the glide
+  var PACE_MS = 1500;       // the song's pace is worked out from this long of positions
+  var ODD = 0.1;            // bars off the expected place: an odd reading, unless the next agrees
   var OPEN_MS = 180;        // the ruler slides down from under the top bar this fast
   var SLIDE_MS = 260;       // and along to a bar at most this long
 
@@ -178,6 +180,8 @@
     var glideTimer = null;
     var glideAt = 0;          // when the last frame was drawn
     var sampleTimer = null;
+    var hist = [];            // [ms, bars] of the last positions while playing
+    var odd = null;           // how far off an odd reading was, waiting for the next
     var changedAt = 0;        // when the display last changed (its digits come within a few ms)
     // the browser's own frames where it has them (smoother), else a timer
     var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame;
@@ -210,6 +214,10 @@
 
     function shift(el, x) {
       x = Math.round(x * ratio) / ratio;      // on the screen's own pixels
+      if (el.shiftedTo === x) {
+        return;                               // nothing to do: old devices feel every change
+      }
+      el.shiftedTo = x;
       el.style.webkitTransform = 'translate3d(' + x + 'px,0,0)';
       el.style.msTransform = 'translate(' + x + 'px,0)';
       el.style.transform = 'translate3d(' + x + 'px,0,0)';
@@ -486,6 +494,8 @@
         shade.style.display = box.style.display = 'block';
         view = pos === null ? 1 : pos;
         lastPos = head = pos;
+        hist = [];
+        odd = null;
         lastAt = now();
         touchedAt = 0;
         layout();
@@ -545,33 +555,78 @@
       return host.playing() ? lastPos + rate * Math.min(now() - lastAt, 500) : lastPos;
     }
 
-    // A new position from Logic: how fast the song goes, from the one before.
+    // A new position from Logic. While playing, the song's pace is the straight line through
+    // the last positions (one pair alone is too uneven: they come every 25 or 50 ms, a few ms
+    // late or early). A reading far from that line is odd (Logic sends a position digit by
+    // digit, and one read halfway is half old, half new): it counts only when the next agrees.
     function sample() {
       var p = read(), t = changedAt;
       if (!p) {
         lastPos = head = null;
         rate = 0;
+        hist = [];
         draw();
         return;
       }
-      learn(meter, p, host.playing() ? lastP : null);
+      var playing = host.playing();
+      learn(meter, p, playing ? lastP : null);
       lastP = p;
       var at = barsOf(p, meter);
-      if (host.playing() && lastPos !== null && t > lastAt) {
-        var r = (at - lastPos) / (t - lastAt);
-        // a jump (a locate, a cycle back) isn't the song's pace
-        if (r >= 0 && at - lastPos < 2) {
-          rate = rate ? 0.85 * rate + 0.15 * r : r;
-        }
-      } else if (!host.playing()) {
+      if (!playing) {
+        hist = [];
+        odd = null;
         rate = 0;
+        lastPos = at;
+        lastAt = t;
+      } else {
+        var est = estimate();
+        var err = est === null ? 0 : at - est;
+        if (Math.abs(err) > ODD && Math.abs(err) <= 1 && !(odd && (odd > 0) === (err > 0))) {
+          odd = err;                      // wait for the next
+          return;
+        }
+        if (Math.abs(err) > ODD) {
+          hist = [];                      // somewhere else now (a locate, a cycle going back)
+        }
+        odd = null;
+        hist.push([t, at]);
+        while (hist.length > 2 && t - hist[0][0] > PACE_MS) {
+          hist.shift();
+        }
+        fit(t, at);
       }
-      lastPos = at;
-      lastAt = t;
       if (!glideTimer) {
         glideAt = now();
         glide();
       }
+    }
+
+    // The straight line through the positions kept: the pace (bars a ms) and where it puts
+    // the playhead now. With too few, the pace stays as it was.
+    function fit(t, at) {
+      var n = hist.length;
+      if (n < 3 || t - hist[0][0] < 150) {
+        lastPos = at;
+        lastAt = t;
+        return;
+      }
+      var mt = 0, ma = 0, i;
+      for (i = 0; i < n; i++) {
+        mt += hist[i][0];
+        ma += hist[i][1];
+      }
+      mt /= n;
+      ma /= n;
+      var num = 0, den = 0;
+      for (i = 0; i < n; i++) {
+        num += (hist[i][0] - mt) * (hist[i][1] - ma);
+        den += (hist[i][0] - mt) * (hist[i][0] - mt);
+      }
+      if (den > 0 && num >= 0) {
+        rate = num / den;
+      }
+      lastPos = ma + rate * (t - mt);
+      lastAt = t;
     }
 
     // One frame: the playhead (and, following it, the ruler) moves on at the song's pace,
@@ -593,7 +648,7 @@
       if (head === null || Math.abs(est - head) > 1) {
         head = est;                                   // a jump (a locate): there at once
       } else {
-        head += (playing ? rate * dt : 0) + (est - head) * Math.min(1, dt / (playing ? 250 : 80));
+        head += (playing ? rate * dt : 0) + (est - head) * Math.min(1, dt / (playing ? 400 : 80));
       }
       if (following()) {
         // with the playhead: exactly, once it has caught up (else it would trail behind)
