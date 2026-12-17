@@ -417,6 +417,15 @@ test('Compressor values are read and tidied', function () {
   assert.strictEqual(comp.tidy(R.rel, '1.20 s'), '1.20 s');
   assert.strictEqual(comp.tidy(R.ratio, 'Inf:1'), '\u221e:1');
   assert.strictEqual(comp.tidy(null, 'Platin'), 'Platin');
+  assert.strictEqual(comp.tidy(R.out, '-3.5'), '-3.5 dB');
+});
+
+test('the Compressor\u2019s Output Gain, by its long or short name, is not the side chain\u2019s Gain', function () {
+  var found = comp.match([{ label: 'Output Gain', value: '0.0' }, { label: 'Gain', value: '2.0' }]);
+  assert.strictEqual(found.out.value, '0.0');
+  assert.strictEqual(found.others[0].label, 'Gain');
+  assert.strictEqual(comp.match([{ label: 'OutGai', value: '0.0 dB' }]).out.value, '0.0 dB');
+  assert.ok(!comp.match([{ label: 'Out Ceiling', value: '0.0' }]).out);
 });
 
 test('the Compressor\u2019s curve and gain reduction', function () {
