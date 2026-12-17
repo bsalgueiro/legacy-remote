@@ -212,10 +212,28 @@
   // Threshold, Reduction and Hysteresis; Attack, Hold, Release and Lookahead; the
   // side chain filter and Monitor. No graph: Logic's has none either.
   function createGateView(opts) {
-    return window.LR.plugUI.panel(opts, {
+    // Open and Close, as Logic's lights: Mackie Control sends no gate state, so they
+    // follow the selected track's meter against Threshold and Hysteresis. That meter is
+    // after the gate, so it's a guide, not a reading. Off for the Ducker (its side
+    // chain is another track).
+    var open = false, view = { mode: false };
+    function lit(get, inDb) {
+      if (inDb === null || inDb === undefined || view.mode) {
+        return -1;
+      }
+      var thr = get('thr');
+      open = triggered(open, inDb, thr === null ? -50 : thr, get('hyst'));
+      return open ? 0 : 1;
+    }
+    var panel = window.LR.plugUI.panel(opts, {
       cls: 'pu-gate',
-      match: match,
+      match: function (items) {
+        var found = match(items);
+        view.mode = found.mode ? isDucking(found.mode.value) : false;
+        return found;
+      },
       minH: 250,
+      maxH: 330,          // close together, as in Logic's window
       number: function (id, text) {
         return parseValue(roleOf(id), text);
       },
@@ -234,7 +252,7 @@
           [{ type: 'slider', id: 'hyst', label: 'Hysteresis', min: -20, max: 0 }]
         ] },
         { w: 1.25, h: [0.55, 1.6, 0.85], rows: [
-          [{ type: 'gap' }],
+          [{ type: 'lights', labels: ['Open', 'Close'], lit: lit }],
           [knob('att', '0', '100', { max: 100, log: false }), knob('hold', '0', '1 k', { max: 1000 }),
            knob('rel', '0', '10 k', { min: 0, log: false })],
           [{ type: 'slider', id: 'look', label: 'Lookahead', min: 0, max: 10 }]
@@ -248,6 +266,7 @@
         ] }
       ]
     });
+    return panel;
   }
 
   var api = {
