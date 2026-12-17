@@ -123,8 +123,18 @@
   function createTimeline(host, display) {
     var shade = host.el('div', 'timeline-shade', document.body);
     var box = host.el('div', 'timeline', document.body);
-    var cv = host.el('canvas', 'timeline-ruler', box);
+    // The ruler is drawn once, wider than the screen, and slid along (a transform, which even
+    // an old iPad's graphics chip moves smoothly); drawn again only when it runs out. The
+    // playhead and the middle line are elements of their own above it.
+    var track = host.el('div', 'timeline-track', box);
+    var cv = host.el('canvas', 'timeline-ruler', track);
     var ctx = cv.getContext ? cv.getContext('2d') : null;
+    var headEl = host.el('div', 'timeline-head', track);
+    var midEl = host.el('div', 'timeline-mid', track);
+    var tipEl = host.el('div', 'timeline-tip', track);
+    var margin = 0;           // px of ruler drawn beyond each side of the screen
+    var drawnAt = null;       // the bar under the middle line when the ruler was drawn
+    var drawnKey = '';        // and what else it was drawn for (size, beats)
     var note = host.el('div', 'timeline-note', document.body);
     var SMPTE_NOTE = 'The position shows SMPTE time. Tap here to show bars and beats.';
     // Logic's SMPTE/BEATS button, from the note that asks for it
@@ -198,20 +208,48 @@
       }
     }
 
+    function shift(el, x) {
+      x = Math.round(x * ratio) / ratio;      // on the screen's own pixels
+      el.style.webkitTransform = 'translate3d(' + x + 'px,0,0)';
+      el.style.msTransform = 'translate(' + x + 'px,0)';
+      el.style.transform = 'translate3d(' + x + 'px,0,0)';
+    }
+
+    // Where things are now: cheap, every frame.
     function draw() {
       if (!ctx || !open) {
         return;
       }
+      var key = W + 'x' + H + ':' + meter.beats;
+      if (drawnAt === null || key !== drawnKey || Math.abs(view - drawnAt) * barPx > margin - 4) {
+        paint(key);
+      }
+      var mid = Math.round(W / 2);
+      shift(cv, (drawnAt - view) * barPx - margin);
+      // where the playhead is (white), when it isn't under the middle line
+      var px = head === null ? -10 : mid + (head - view) * barPx - 1;
+      shift(headEl, px > -4 && px < W + 4 ? px : -10);
+      // the middle line: where the playhead goes (amber while it's on its way)
+      var cls = seek ? ' seeking' : '';
+      if (midEl.className !== 'timeline-mid' + cls) {
+        midEl.className = 'timeline-mid' + cls;
+        tipEl.className = 'timeline-tip' + cls;
+      }
+    }
+
+    // Draw the ruler around the bar under the middle line, a margin beyond each side.
+    function paint(key) {
+      drawnAt = view;
+      drawnKey = key;
       var c = ctx;
-      // on the screen's own pixels (a Retina screen's are half as big), so a gliding ruler
-      // moves in small even steps
+      var full = W + 2 * margin;
       var snap = function (v) {
         return Math.round(v * ratio) / ratio;
       };
       c.setTransform(ratio, 0, 0, ratio, 0, 0);
-      c.clearRect(0, 0, W, H);
-      var mid = Math.round(W / 2);
-      var left = view - mid / barPx, right = view + (W - mid) / barPx;
+      c.clearRect(0, 0, full, H);
+      var mid = margin + Math.round(W / 2);
+      var left = view - mid / barPx, right = view + (full - mid) / barPx;
       // before bar 1: nothing there
       if (left < 1) {
         c.fillStyle = 'rgba(0,0,0,0.35)';
@@ -221,9 +259,8 @@
       c.font = (small ? 13 : 16) + 'px "Helvetica Neue", Helvetica, Arial, sans-serif';
       c.textBaseline = 'top';
       c.textAlign = 'left';
-      var lineY = Math.round(H * 0.45);
       c.fillStyle = '#3a3a3a';
-      c.fillRect(0, lineY, W, 1);
+      c.fillRect(0, Math.round(H * 0.45), full, 1);
       for (var b = Math.max(1, Math.floor(left)); b <= Math.ceil(right); b++) {
         var x = snap(mid + (b - view) * barPx);
         c.fillStyle = '#8a8a8a';
@@ -236,23 +273,6 @@
           c.fillRect(bx, H - (small ? 10 : 14), 1, small ? 10 : 14);
         }
       }
-      // where the playhead is (white), when it isn't under the middle line
-      if (head !== null) {
-        var px = snap(mid + (head - view) * barPx);
-        if (px > -2 && px < W + 2) {
-          c.fillStyle = '#ffffff';
-          c.fillRect(px - 1, 0, 2, H);
-        }
-      }
-      // the middle line: where the playhead goes (amber while it's on its way)
-      c.fillStyle = seek ? '#f0a030' : '#ffffff';
-      c.fillRect(mid - 1, 0, 2, H);
-      c.beginPath();
-      c.moveTo(mid - 7, 0);
-      c.lineTo(mid + 7, 0);
-      c.lineTo(mid, 8);
-      c.closePath();
-      c.fill();
     }
 
     // ----- going to a bar: the jog wheel, until Logic shows that bar -----
@@ -282,6 +302,7 @@
         return;
       }
       clearTimeout(seek.timer);
+      seek.settling = false;
       var p = read();
       if (!p) {
         stopSeek('The timeline needs the position in bars and beats.');
@@ -309,8 +330,10 @@
         seek.timer = setTimeout(seekStep, wait);
         return;
       }
-      // in the bar, but not at its start: back to it
-      var bars = away === 0 ? -1 : away;
+      // going back, the first step only gets to the start of the bar it's in (and while
+      // playing the playhead is always past it)
+      var inside = !(p.beat === 1 && p.div === 1 && p.tick <= 1);
+      var bars = away > 0 ? away : away - (inside ? 1 : 0);
       // 2, 6, 10 or 14 ticks: 1, 2, 3 or 4 bars, in the middle of Logic's steps
       var d = Math.min(Math.abs(bars), 4) * 4 - 2;
       d = bars < 0 ? -d : d;
@@ -379,7 +402,7 @@
       flickTimer = setTimeout(flick, FRAME);
     }
 
-    host.bindPointer(cv, function () {
+    host.bindPointer(track, function () {
       var startX, lastX, lastT, moved, v = 0;
       return {
         start: function (x) {
@@ -412,7 +435,7 @@
           waitFor = moved ? SCROLL_WAIT : FOLLOW_WAIT;
           if (!moved) {
             // a tap: the bar it's in
-            var r = cv.getBoundingClientRect();
+            var r = track.getBoundingClientRect();
             var bar = Math.floor(view + (startX - r.left - W / 2) / barPx);
             slideTo(Math.max(1, bar));
             return;
@@ -432,7 +455,7 @@
     function placeReveal() {
       var h = Math.round(H * reveal);
       host.place(box, 0, area.top, W, h);
-      host.place(cv, 0, h - H, W, H);
+      host.place(track, 0, h - H, W, H);
       host.place(shade, 0, area.top + h, area.w, Math.max(0, area.h - h));
       shade.style.opacity = String(reveal);
       host.place(note, 0, area.top + h, W, 26);
@@ -494,8 +517,16 @@
       H = small ? HEIGHT_SMALL : HEIGHT;
       W = a.w;
       barPx = small ? BAR_PX_SMALL : BAR_PX;
-      cv.width = Math.round(W * ratio);
+      // half a screen each side, within what an old iPad's canvas can be (4096 pixels wide)
+      margin = Math.max(0, Math.min(Math.round(W / 2), Math.floor((4096 / ratio - W) / 2)));
+      var full = W + 2 * margin;
+      cv.width = Math.round(full * ratio);
       cv.height = Math.round(H * ratio);
+      host.place(cv, 0, 0, full, H);
+      host.place(headEl, 0, 0, 2, H);
+      host.place(midEl, Math.round(W / 2) - 1, 0, 2, H);
+      host.place(tipEl, Math.round(W / 2) - 7, 0, 0, 0);
+      drawnAt = null;
       placeReveal();
       note.style.lineHeight = '26px';
       draw();
@@ -589,13 +620,20 @@
         setNote('');
       }
       // read it once its digits have all come (see below), for the glide
+      // Not at once, and not put off again by the next digit: while playing they change all
+      // the time, and on a slow device the reading would never come.
       changedAt = now();
-      clearTimeout(sampleTimer);
-      sampleTimer = setTimeout(sample, SAMPLE_WAIT);
-      if (seek && seek.timer) {
+      if (!sampleTimer) {
+        sampleTimer = setTimeout(function () {
+          sampleTimer = null;
+          sample();
+        }, SAMPLE_WAIT);
+      }
+      if (seek && seek.timer && !seek.settling) {
         // Logic moved: the next step soon. Not at once: the display's digits come one by
         // one, and halfway through they make a position that isn't there.
         clearTimeout(seek.timer);
+        seek.settling = true;
         seek.timer = setTimeout(seekStep, SETTLE);
       }
     }

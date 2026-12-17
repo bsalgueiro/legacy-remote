@@ -962,6 +962,13 @@ html.dark, .dark body { background: #262626; }
 .timeline-shade { position: absolute; z-index: 15; background: rgba(0, 0, 0, 0.35); }
 .timeline { position: absolute; z-index: 16; overflow: hidden; background: #1e1e1e; border-bottom: 1px solid #000;
   -webkit-box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5); }
-.timeline-ruler { position: absolute; cursor: pointer; }
+.timeline-track { position: absolute; overflow: hidden; cursor: pointer; }
+.timeline-ruler { position: absolute; -webkit-transform: translate3d(0, 0, 0); }
+.timeline-head { position: absolute; background: #ffffff; -webkit-transform: translate3d(0, 0, 0); }
+.timeline-mid { position: absolute; background: #ffffff; }
+.timeline-tip { position: absolute; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent;
+  border-top: 8px solid #ffffff; }
+.timeline-mid.seeking { background: #f0a030; }
+.timeline-tip.seeking { border-top-color: #f0a030; }
 .timeline-note { position: absolute; z-index: 16; display: none; background: rgba(30, 30, 30, 0.92); color: #e0e0e0;
   font-size: 13px; text-align: center; white-space: nowrap; overflow: hidden; }
