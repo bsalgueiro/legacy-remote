@@ -38,6 +38,8 @@
     { id: 'make', label: 'Make Up', re: /^make ?up/i, min: -30, max: 30 },
     { id: 'knee', label: 'Knee', re: /^knee/i, min: 0, max: 1 },
     { id: 'mix', label: 'Mix', re: /^mix/i, min: 0, max: 100 },
+    // after the compression and Mix ("Output Gain"; "OutGai" with one unit, guessed)
+    { id: 'out', label: 'Output Gain', re: /^out\w*\s*gai/i, min: -30, max: 30 },
     // switches and choices, as Logic 11 names them ("CirTyp", "AutRel", "AutGai", "PkRMS",
     // "LimOn", "LimThr", "Distor" with one unit: the short ones partly guessed)
     { id: 'circuit', label: 'Circuit Type', re: /^cir/i, sw: true },
@@ -152,6 +154,7 @@
     switch (role.id) {
       case 'thr':
       case 'make':
+      case 'out':
         return m[0] + ' dB';
       case 'ratio':
         return m[0] + ':1';
@@ -233,7 +236,7 @@
 
   // Laid out like Logic's window (plugui.js): Circuit Type on top, the
   // meter, then Threshold, Ratio, Make Up and Auto Gain, and Knee, Attack, Release and
-  // Auto Release; on the right Peak/RMS, the Limiter, Distortion and Mix. The side
+  // Auto Release; on the right Peak/RMS, the Limiter, Distortion, Mix and Output Gain. The side
   // chain's settings are in "Tiles". Mackie Control sends no gain reduction: the
   // meter is the selected track's level run through the curve (see above).
   function createCompView(opts) {
@@ -314,7 +317,8 @@
             }
             return i / 3;
           } }))],
-          [knob('mix', 'Mix', 0, 100, 'Input', 'Output')]
+          [knob('mix', 'Mix', 0, 100, 'Input', 'Output'),
+           knob('out', 'Output Gain', -30, 30, '-30', '30', { from: 0, home: 0, step: 0.5 })]
         ] }
       ]
     });

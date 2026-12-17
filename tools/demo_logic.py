@@ -351,6 +351,7 @@ COMPRESSOR = [
     ["LimThr", -0.4, "%.1f", 0.1, -30, 0, "Limiter Thrs", "%.1f"],
     ["Distor", 1, ("Off", "Soft", "Hard", "Clip"), 1, 0, 3, "Distortion", ("Off", "Soft", "Hard", "Clip")],
     ["Mix", 100.0, "%.0f%%", 1, 0, 100, "Mix", "%.1f"],
+    ["OutGai", 0.0, "%.1f dB", 0.5, -30, 30, "Output Gain", "%.1f"],
     ["SCDet", 0, ("Max", "Sum", "Left", "Right"), 1, 0, 3, "SidChinDetcto", ("Max", "Sum", "Left", "Right")],
     ["State", 0, ("Off", "On"), 1, 0, 1, "State", ("Off", "On")],
     ["Mode", 0, ("LP", "BP", "HP", "ParEQ", "HShelf"), 1, 0, 4, "Mode", ("LP", "BP", "HP", "ParEQ", "HShelf")],
