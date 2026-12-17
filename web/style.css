@@ -387,7 +387,13 @@ html.dark, .dark body { background: #262626; }
 .side-view .strip .vpot { display: none; }
 .plugins.side { border-top: 0; border-left: 1px solid #1c1c1c; }
 .plugins.full { z-index: 8; border-top: 0; border-left: 0; }
-/* Full Screen: four corners pointing out, or in while full screen */
+/* Full Screen: only four corners, no button around them, pointing out, or in while full
+   screen; dimmed while pressed */
+.btn.plugins-full, .dark .btn.plugins-full, .btn.plugins-full.pressed {
+  background: transparent;
+  border-color: transparent;
+}
+.btn.plugins-full.pressed i { opacity: 0.5; }
 .plugins-full i { position: absolute; width: 6px; height: 6px; border: 0 solid #e0e0e0; }
 .plugins-full .c0 { left: 9px; top: 9px; border-width: 2px 0 0 2px; }
 .plugins-full .c1 { right: 9px; top: 9px; border-width: 2px 2px 0 0; }
