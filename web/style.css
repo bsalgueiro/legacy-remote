@@ -524,6 +524,8 @@ html.dark, .dark body { background: #262626; }
 .send-picker .btn { position: absolute; font-size: 12px; border-radius: 10px; }
 .send-picker .btn div { overflow: hidden; white-space: nowrap; }
 .send-sub { font-size: 9px; font-weight: normal; color: #b0b0b0; }
+/* the arrow of a row that opens more buses */
+.send-arrow { position: absolute; top: 0; right: 10px; font-size: 20px; font-weight: normal; }
 .send-picker .here .send-sub { color: #0c1f10; }
 .send-picker .btn.here { background: #4bd963; border-color: #4bd963; color: #0c1f10; }
 

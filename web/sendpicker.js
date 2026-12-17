@@ -172,7 +172,8 @@
 
     function makeRow() {
       var b = host.el('div', 'btn', items);
-      return { button: b, name: host.el('div', null, b), bus: host.el('div', 'send-sub', b) };
+      return { button: b, name: host.el('div', null, b), bus: host.el('div', 'send-sub', b),
+        arrow: host.el('div', 'send-arrow', b) };
     }
 
     function render() {
@@ -229,8 +230,10 @@
         }
         host.place(b, gap, i * rowH, listW - 2 * gap, rowH - gap);
         var bus = 'Bus ' + n, name, named = false, here = current === bus;
+        // a row that opens more buses (Other Buses, a group) has an arrow at its right
+        var opens = n < 0 || (n === SWITCH && level === 0);
         if (n === SWITCH) {
-          name = level === 0 ? 'Other Buses…' : '‹ Back';
+          name = level === 0 ? 'Other Buses' : '‹ Back';
         } else if (n < 0) {
           name = 'Buses ' + ((-n - 1) * GROUP + 1) + '–' + (-n * GROUP);
           here = groupOf(current) === -n - 1;     // the group the send is in
@@ -240,6 +243,8 @@
         }
         host.setText(rows[i].name, name);
         host.setText(rows[i].bus, named ? bus : '');
+        host.setText(rows[i].arrow, opens ? '›' : '');
+        rows[i].arrow.style.lineHeight = (rowH - gap - 2) + 'px';
         rows[i].name.style.lineHeight = (named ? Math.ceil((rowH - gap) * 0.56) : rowH - gap - 2) + 'px';
         rows[i].bus.style.lineHeight = named ? Math.floor((rowH - gap) * 0.3) + 'px' : '0';
         b.className = 'btn' + (here ? ' here' : '');
