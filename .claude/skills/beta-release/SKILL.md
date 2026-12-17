@@ -68,7 +68,20 @@ same "Legacy Remote" certificate keep it.
 6. **Confirm:** `gh release view beta-N --json isPrerelease,isDraft` (pre-release, not a draft),
    `gh release view --json tagName` still names the stable `vX.Y.Z` as latest, and the download's
    sha256 matches `dist/Legacy-Remote-Beta-Features.zip`.
-7. Tell the user it's out, with the link.
+7. **Board:** move every card in In next whose change is in this beta to **In Beta** (the
+   `track-task` skill has the ids; In Beta is `e6b9b4cc`). A card's change is in it when its
+   branch, or the merge of its branch into `next`, is an ancestor of `BETA_COMMIT`
+   (`git merge-base --is-ancestor <commit> <BETA_COMMIT>`). A card merged into `next` after the
+   build stays in In next. This needs no extra ask.
+
+   ```bash
+   gh project item-list 1 --owner bsalgueiro --limit 300 --format json \
+     --jq '.items[] | select(.status=="In next") | "\(.id)\t#\(.content.number)\t\(.title)"'
+   gh project item-edit --project-id PVT_kwHOAAuM-84AbLTG --id <item id> \
+     --field-id PVTSSF_lAHOAAuM-84AbLTGzgReaOA --single-select-option-id e6b9b4cc
+   ```
+
+8. Tell the user it's out, with the link, and which cards moved to In Beta.
 
 Never bump `__version__` for a beta: the beta shows the stable version it's based on plus its build
 number.
