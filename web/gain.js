@@ -2,7 +2,7 @@
  * Legacy Remote: a view for Logic's Gain plug-in.
  *
  * Opened from the Plug-ins view (plugins.js) when the open plug-in is Gain, in
- * place of its tiles ("Tiles" shows those). plugins.js reads the settings from
+ * place of its tiles ("Controls" shows them as plain knobs). plugins.js reads the settings from
  * Logic's displays (display.readPlugin) and keeps them current; this view finds
  * them by name and lays them out as Logic's window does (plugui.js), close
  * together in the middle: a Gain knob, Phase Invert (Φ L and Φ R), a Balance knob,

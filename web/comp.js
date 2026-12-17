@@ -2,7 +2,7 @@
  * Legacy Remote: a view for Logic's Compressor.
  *
  * Opened from the Plug-ins view (plugins.js) when the open plug-in is the
- * Compressor, in place of its tiles ("Tiles" shows those). Its Circuit Types are
+ * Compressor, in place of its tiles ("Controls" shows them as plain knobs). Its Circuit Types are
  * buttons; each has its colours and only the controls Logic shows for it. It finds the
  * settings it knows by their long and short names (Thresh, Ratio, Knee,
  * Attack...) and lays them out as Logic's window does (plugui.js). A drag turns
@@ -237,7 +237,7 @@
   // Laid out like Logic's window (plugui.js): Circuit Type on top, the
   // meter, then Threshold, Ratio, Make Up and Auto Gain, and Knee, Attack, Release and
   // Auto Release; on the right Peak/RMS, the Limiter, Distortion, Mix and Output Gain. The side
-  // chain's settings are in "Tiles". Mackie Control sends no gain reduction: the
+  // chain's settings are in "Controls". Mackie Control sends no gain reduction: the
   // meter is the selected track's level run through the curve (see above).
   function createCompView(opts) {
     function settings(get) {
