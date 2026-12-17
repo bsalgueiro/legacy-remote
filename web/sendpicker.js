@@ -2,7 +2,7 @@
  * Choosing where a send goes, in the Sends view:
  *
  * - createSendPicker: a pop-up over the sends with the buses in a list that
- *   scrolls: first those that go to a track, and behind "Other…" the rest, in
+ *   scrolls: first those that go to a track, and behind "Other…" all of them, in
  *   groups of 32 (Buses 1–32, 33–64...) so there's never a long list. The
  *   list scrolls in script, as the strips do: the page stops the browser's own
  *   scrolling, and old browsers (iOS 6) can't scroll part of a page well.
@@ -181,9 +181,14 @@
       }
       var gap = 5;
       var w = Math.min(MOST_W, size.w - 16);
-      // As tall as the list needs, up to the panel's height
+      // As tall as the list needs, up to the panel's height. A list that scrolls ends half
+      // way through a row, so it shows there's more.
       var listH = order.length * rowH;
       var h = Math.min(size.h - 16, HEAD_H + listH + gap);
+      if (h < HEAD_H + listH + gap) {
+        var whole = Math.floor((h - HEAD_H - gap) / rowH - 0.5);
+        h = HEAD_H + gap + Math.max(1, whole + 0.5) * rowH;
+      }
       var bx = (size.w - w) / 2, by = (size.h - h) / 2;
       if (anchor) {
         // Under the bus tapped, or over it where there's no room below
@@ -241,11 +246,10 @@
       }
     }
 
-    // The group (0: buses 1-32) bus ('Bus 40') is in among the others, or -1 (one with a
-    // track is in none).
+    // The group (0: buses 1-32) bus ('Bus 40') is in, or -1.
     function groupOf(bus) {
       var m = /^Bus (\d+)$/.exec(bus);
-      return m && label(bus) === bus ? Math.floor((+m[1] - 1) / GROUP) : -1;
+      return m ? Math.floor((+m[1] - 1) / GROUP) : -1;
     }
 
     // The row in use in sight, else the top.
@@ -259,8 +263,9 @@
       scrollTo(y);
     }
 
-    // The buses with a track (and the one in use); or the others in groups of 32; or the
-    // buses of one group. Without any with a track, the groups, or the group of the one in use.
+    // The buses with a track (and the one in use); or all the buses in groups of 32; or
+    // every bus of one group, with its track's name where it has one. Without any with a
+    // track, the groups, or the group of the one in use.
     function list(to, g) {
       var named = [], rest = [], n;
       for (n = 1; n <= BUSES; n++) {
@@ -276,19 +281,12 @@
       if (level === 1) {
         order = named.length ? [SWITCH] : [];
         for (n = 0; n < BUSES / GROUP; n++) {
-          for (var k = 0; k < rest.length; k++) {
-            if (Math.floor((rest[k] - 1) / GROUP) === n) {
-              order.push(-n - 1);
-              break;
-            }
-          }
+          order.push(-n - 1);
         }
       } else if (level === 2) {
         order = [SWITCH];
-        for (n = 0; n < rest.length; n++) {
-          if (Math.floor((rest[n] - 1) / GROUP) === group) {
-            order.push(rest[n]);
-          }
+        for (n = group * GROUP + 1; n <= Math.min(BUSES, (group + 1) * GROUP); n++) {
+          order.push(n);
         }
       } else {
         var m = /^Bus (\d+)$/.exec(current);
