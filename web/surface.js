@@ -2818,6 +2818,10 @@
         return state.raw;
       },
       trackName: selectedTrackName,
+      // The first display's track names, as the bridge remembers them from Volume.
+      names: function () {
+        return typeof trackNames[0] === 'string' ? trackNames[0] : '';
+      },
       meter: selectedMeter,
       // Logic's ring on a knob (unit u, strip ch): its position and mode, as Mackie sends it
       vpot: function (u, ch) {

@@ -172,6 +172,15 @@ test('"P1" with inserts under the names is every track', function () {
   assert.strictEqual(display.readPlugin(lcd, 'P1', NAMES1, true).kind, 'across');
 });
 
+// A page just loaded in the Plug-in view (plugins.js readNow): the track names from the
+// Volume view tell every track's plug-ins ("P5") from a plug-in open in slot 5.
+test('a page just loaded tells "P5" apart by the track names from Volume', function () {
+  var names = 'Kick   Snare  OH     Bass   Keys   Piano  Lead V BV     ';
+  var across = [[names, 'DeEss2 Gain   NoiGat Comprs Cha EQ AdLimt DeEss2 Gain   ']];
+  assert.strictEqual(display.readPlugin(across, 'P5', names, false).kind, 'across');
+  assert.strictEqual(display.readPlugin(DEESS_WIDE, 'P5', names, false).kind, 'settings');
+});
+
 var lcdAcross = [['Click  Guia   DMB41- DMB41- DMB41- DMB41- DMB41- DMB41- ', '--     --     --     --     --     --     --     --     '],
              ['DMB41- RefrnT DRUMSP EZDrm3 SamplP KICK S SNARES OH BUS ', '--     *Gain         Cha EQ --     --     *H-Com *Ch EQ ']];
 

@@ -63,7 +63,8 @@
   /*
    * host.el, host.place, host.setText, host.bindPointer, host.send(msg),
    * host.tap(name): press and release a button, host.lcd(): Logic's displays as
-   * sent ([unit][line]), host.trackName(): the selected track, host.shown(on).
+   * sent ([unit][line]), host.trackName(): the selected track, host.names(): the first display's
+   * track names from the Volume view ('' if not known), host.shown(on).
    */
   function createPluginView(host, parent) {
     var root = host.el('div', 'plugins', parent);
@@ -666,7 +667,7 @@
         }
         turned = null;
       }
-      var now = display.readPlugin(host.lcd(), assigned, acrossLine, waiting === 'list' || !acrossLine);
+      var now = readNow(host.lcd(), waiting === 'list');
       var graph = !!eq && eq.isOpen();
       if (switching) {
         stepSwitch(now);
@@ -765,10 +766,20 @@
 
     // ----- the list, read where Logic shows every track's plug-ins (see the top) -----
 
+    // What the displays hold (display.readPlugin). Every track's plug-ins have the track
+    // names over them: as last seen here, or (a page just loaded) as the bridge remembers
+    // them from the Volume view. Only without either, go by how the display looks: else
+    // a plug-in open in slot 5 ("P5") is taken for every track's fifth, and from then on
+    // every track's plug-ins for a plug-in's settings. listAsked: the list was asked for.
+    function readNow(lcd, listAsked) {
+      var known = acrossLine || (host.names ? host.names() : '') || '';
+      return display.readPlugin(lcd, assigned, known, listAsked || !known);
+    }
+
     // The slot Logic shows for every track ("P2": each track's second), or 0 if it isn't.
     function acrossSlot() {
       var m = /^P([1-8])$/.exec(assigned || ''), lcd = host.lcd();
-      if (!m || !lcd || !lcd[0] || display.readPlugin(lcd, assigned, acrossLine, !acrossLine).kind !== 'across') {
+      if (!m || !lcd || !lcd[0] || readNow(lcd, false).kind !== 'across') {
         return 0;
       }
       return +m[1];
