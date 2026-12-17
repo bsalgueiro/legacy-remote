@@ -47,19 +47,32 @@
     return new Date().getTime();
   }
 
-  // "17. 2. 3.120" (bar, beat, division, tick) -> { bar, beat, div, tick }, or null when the
-  // display shows SMPTE time ("01.00.05.12": minutes and seconds start at 0, beats at 1).
+  // The position display's ten digits, as a Mackie Control lays them out: bar (3), beat (2),
+  // division (2), ticks (3), with or without dots between them (" 17 2 3120" or
+  // " 17. 2. 3.120") -> { bar, beat, div, tick }, or null when it isn't bars and beats (SMPTE
+  // time: "01.00.05.12", where minutes and seconds start at 0, beats at 1).
+  var FIELDS = [3, 2, 2, 3];
   function parse(text) {
-    var parts = String(text || '').replace(/\s+/g, '').split('.');
+    text = String(text || '');
+    var chars = text.replace(/\./g, '');
+    var parts = [];
+    if (chars.length === 10) {
+      for (var i = 0, at = 0; i < FIELDS.length; at += FIELDS[i], i++) {
+        parts.push(chars.substr(at, FIELDS[i]));
+      }
+    } else {
+      parts = text.split('.');
+    }
     if (parts.length !== 4) {
       return null;
     }
     var n = [];
-    for (var i = 0; i < 4; i++) {
-      if (!/^\d+$/.test(parts[i])) {
+    for (var j = 0; j < 4; j++) {
+      var part = parts[j].replace(/\s+/g, '');
+      if (!/^\d+$/.test(part)) {
         return null;
       }
-      n.push(parseInt(parts[i], 10));
+      n.push(parseInt(part, 10));
     }
     if (n[0] < 1 || n[1] < 1 || n[1] > 32 || n[2] < 1 || n[2] > 16) {
       return null;
@@ -84,6 +97,20 @@
     var cv = host.el('canvas', 'timeline-ruler', box);
     var ctx = cv.getContext ? cv.getContext('2d') : null;
     var note = host.el('div', 'timeline-note', document.body);
+    var SMPTE_NOTE = 'The position shows SMPTE time. Tap here to show bars and beats.';
+    // Logic's SMPTE/BEATS button, from the note that asks for it
+    host.bindPointer(note, function () {
+      return {
+        start: function () {
+          if (noteText === SMPTE_NOTE) {
+            host.send({ t: 'btn', name: 'smpte_beats', down: true });
+            host.send({ t: 'btn', name: 'smpte_beats', down: false });
+          }
+        },
+        move: function () {},
+        end: function () {}
+      };
+    });
     var ratio = window.devicePixelRatio || 1;
     var open = false;
     var W = 0, H = 0, barPx = BAR_PX;
@@ -527,8 +554,8 @@
         return;
       }
       if (!p && !seek) {
-        setNote('Show the position in bars and beats to use the timeline.');
-      } else if (p && noteText.indexOf('Show the position') === 0) {
+        setNote(host.smpte() ? SMPTE_NOTE : 'The timeline needs the position in bars and beats.');
+      } else if (p && noteText.indexOf('position') >= 0 && noteText.indexOf('bars and beats') >= 0) {
         setNote('');
       }
       // read it once its digits have all come (see below), for the glide

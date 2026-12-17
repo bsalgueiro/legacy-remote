@@ -845,6 +845,12 @@ test('timeline: bars and beats, not SMPTE time', function () {
   assert.deepStrictEqual(timeline.parse(' 17. 2. 3.120'), { bar: 17, beat: 2, div: 3, tick: 120 });
   assert.deepStrictEqual(timeline.parse('  1. 1. 1.  0'), { bar: 1, beat: 1, div: 1, tick: 0 });
   assert.deepStrictEqual(timeline.parse('102. 4. 1.  1'), { bar: 102, beat: 4, div: 1, tick: 1 });
+  // without dots, as the digits come in their places (3, 2, 2, 3)
+  assert.deepStrictEqual(timeline.parse(' 17 2 3120'), { bar: 17, beat: 2, div: 3, tick: 120 });
+  assert.deepStrictEqual(timeline.parse('  1 1 1  0'), { bar: 1, beat: 1, div: 1, tick: 0 });
+  assert.deepStrictEqual(timeline.parse('102 4 1  1'), { bar: 102, beat: 4, div: 1, tick: 1 });
+  assert.deepStrictEqual(timeline.parse('0010101001'), { bar: 1, beat: 1, div: 1, tick: 1 });
+  assert.strictEqual(timeline.parse(' 01000512 '), null);         // SMPTE, without dots
   assert.strictEqual(timeline.parse(' 01.00.05.12'), null);     // SMPTE: minutes and seconds from 0
   assert.strictEqual(timeline.parse(' 00.01.45.20'), null);
   assert.strictEqual(timeline.parse(''), null);
