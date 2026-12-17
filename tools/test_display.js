@@ -10,6 +10,7 @@ var gate = require(path.join(__dirname, '..', 'web', 'gate.js'));
 var deess = require(path.join(__dirname, '..', 'web', 'deess.js'));
 var limit = require(path.join(__dirname, '..', 'web', 'limit.js'));
 var gain = require(path.join(__dirname, '..', 'web', 'gain.js'));
+var timeline = require(path.join(__dirname, '..', 'web', 'timeline.js'));
 
 var clock = 0;
 var touched = {};
@@ -170,6 +171,15 @@ test('"P1" with inserts under the names is every track', function () {
   assert.strictEqual(display.readPlugin(lcd, 'P1', '', true).kind, 'across');
   // Its names moved along since: by its looks, but only when asked to guess.
   assert.strictEqual(display.readPlugin(lcd, 'P1', NAMES1, true).kind, 'across');
+});
+
+// A page just loaded in the Plug-in view (plugins.js readNow): the track names from the
+// Volume view tell every track's plug-ins ("P5") from a plug-in open in slot 5.
+test('a page just loaded tells "P5" apart by the track names from Volume', function () {
+  var names = 'Kick   Snare  OH     Bass   Keys   Piano  Lead V BV     ';
+  var across = [[names, 'DeEss2 Gain   NoiGat Comprs Cha EQ AdLimt DeEss2 Gain   ']];
+  assert.strictEqual(display.readPlugin(across, 'P5', names, false).kind, 'across');
+  assert.strictEqual(display.readPlugin(DEESS_WIDE, 'P5', names, false).kind, 'settings');
 });
 
 var lcdAcross = [['Click  Guia   DMB41- DMB41- DMB41- DMB41- DMB41- DMB41- ', '--     --     --     --     --     --     --     --     '],
@@ -417,6 +427,15 @@ test('Compressor values are read and tidied', function () {
   assert.strictEqual(comp.tidy(R.rel, '1.20 s'), '1.20 s');
   assert.strictEqual(comp.tidy(R.ratio, 'Inf:1'), '\u221e:1');
   assert.strictEqual(comp.tidy(null, 'Platin'), 'Platin');
+  assert.strictEqual(comp.tidy(R.out, '-3.5'), '-3.5 dB');
+});
+
+test('the Compressor\u2019s Output Gain, by its long or short name, is not the side chain\u2019s Gain', function () {
+  var found = comp.match([{ label: 'Output Gain', value: '0.0' }, { label: 'Gain', value: '2.0' }]);
+  assert.strictEqual(found.out.value, '0.0');
+  assert.strictEqual(found.others[0].label, 'Gain');
+  assert.strictEqual(comp.match([{ label: 'OutGai', value: '0.0 dB' }]).out.value, '0.0 dB');
+  assert.ok(!comp.match([{ label: 'Out Ceiling', value: '0.0' }]).out);
 });
 
 test('the Compressor\u2019s curve and gain reduction', function () {
@@ -819,6 +838,41 @@ test('Gain’s values are read and tidied', function () {
   // The fader's ends widen when Logic shows more than the guess.
   assert.deepStrictEqual(gain.range(gain.ROLES[0], 0), { lo: -50, hi: 50 });
   assert.deepStrictEqual(gain.range(gain.ROLES[0], -72.5), { lo: -80, hi: 50 });
+});
+
+// The timeline reads the bar position as the page shows it (mackie.py: a dot after a digit).
+test('timeline: bars and beats, not SMPTE time', function () {
+  assert.deepStrictEqual(timeline.parse(' 17. 2. 3.120'), { bar: 17, beat: 2, div: 3, tick: 120 });
+  assert.deepStrictEqual(timeline.parse('  1. 1. 1.  0'), { bar: 1, beat: 1, div: 1, tick: 0 });
+  assert.deepStrictEqual(timeline.parse('102. 4. 1.  1'), { bar: 102, beat: 4, div: 1, tick: 1 });
+  // without dots, as the digits come in their places (3, 2, 2, 3)
+  assert.deepStrictEqual(timeline.parse(' 17 2 3120'), { bar: 17, beat: 2, div: 3, tick: 120 });
+  assert.deepStrictEqual(timeline.parse('  1 1 1  0'), { bar: 1, beat: 1, div: 1, tick: 0 });
+  assert.deepStrictEqual(timeline.parse('102 4 1  1'), { bar: 102, beat: 4, div: 1, tick: 1 });
+  assert.deepStrictEqual(timeline.parse('0010101001'), { bar: 1, beat: 1, div: 1, tick: 1 });
+  assert.strictEqual(timeline.parse(' 01000512 '), null);         // SMPTE, without dots
+  assert.strictEqual(timeline.parse(' 01.00.05.12'), null);     // SMPTE: minutes and seconds from 0
+  assert.strictEqual(timeline.parse(' 00.01.45.20'), null);
+  assert.strictEqual(timeline.parse(''), null);
+  assert.strictEqual(timeline.parse('    .  .  .   '), null);
+  assert.strictEqual(timeline.barsOf(timeline.parse(' 17. 1. 1.  0')), 17);
+  assert.strictEqual(timeline.barsOf(timeline.parse(' 17. 3. 1.  0')), 17.5);
+  assert.strictEqual(timeline.barsOf(timeline.parse(' 17. 2. 3.  0')), 17.375);
+  // Logic's ticks start at 1; with an eighth's division (two a beat, 480 ticks each)
+  var m = { beats: 4, divs: 2, ticks: 480 };
+  assert.strictEqual(timeline.barsOf(timeline.parse('179 3 2  1'), m), 179 + 2.5 / 4);
+  assert.strictEqual(timeline.barsOf(timeline.parse('179 3 1241'), m), 179 + 2.25 / 4);
+});
+
+test('timeline: learns the division and the beats in a bar from the position', function () {
+  var m = { beats: 4, divs: 1, ticks: 240 };
+  timeline.learn(m, timeline.parse('179 3 1332'));
+  assert.deepStrictEqual(m, { beats: 4, divs: 1, ticks: 480 });
+  timeline.learn(m, timeline.parse('179 3 2 46'));
+  assert.deepStrictEqual(m, { beats: 4, divs: 2, ticks: 480 });
+  // 3/4: a bar goes by after beat 3
+  timeline.learn(m, timeline.parse(' 12 1 1  5'), timeline.parse(' 11 3 2470'));
+  assert.strictEqual(m.beats, 3);
 });
 
 var failed = 0;

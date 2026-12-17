@@ -6,7 +6,8 @@ menu bar, and lets macOS give its permissions to Legacy Remote alone instead of 
 - `main.swift`: the whole app. It runs `python3 -m legacy_remote --app` from its Resources and
   talks to it in JSON lines (see `bridge/legacy_remote/app_link.py`). It needs Python 3, like
   the `.command` file. When the app quits or crashes, the bridge stops too.
-- `build.sh`: builds `dist/Legacy Remote.app` for Apple silicon and Intel (Command Line Tools
+- `build.sh`: builds `dist/Legacy Remote.app` (in the project folder's `dist/`, also from a
+  worktree) for Apple silicon and Intel (Command Line Tools
   are enough).
 - `make_icon.sh`: rebuilds `AppIcon.icns` from `tools/icon.svg`.
 

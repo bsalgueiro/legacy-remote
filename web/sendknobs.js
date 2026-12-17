@@ -1,7 +1,8 @@
 /*
- * The Sends view's panel: a knob for each send of the selected
- * track, with its bus and level. Tapping the bus opens a list to pick another
- * (sendpicker.js), and so does "Add send".
+ * The Sends view's panel: a knob for each send of the selected track, with its
+ * level and, under it, its bus. Tapping the bus opens a pop-up to pick another
+ * (sendpicker.js), and so does "Add Send". On big screens the knobs go down in
+ * columns, on small ones across in rows.
  *
  * Logic's "All Sends" layout (it shows "DL") puts the sends' buses on the
  * displays, and their levels on the faders of the first eight strips. So a knob
@@ -18,8 +19,12 @@
   var SEND_INTERVAL = 30;   // ms between messages while dragging
   var EXACT_WAIT = 1000;    // ms after letting go in which Logic's own reading still counts
   var HEAD_H = 28;
-  var NAME_H = 26;
-  var BIGGEST = 116;        // px, a knob
+  var BUS_H = 22;           // the bus's dropdown, under the knob
+  var LEVEL_H = 16;
+  var KNOB_BIG = 64;        // px, a knob on a big screen
+  var KNOB_SMALL = 38;      // on a small one, at most
+  var SLOTS = 4;            // sends always shown, a placeholder where there's none
+  var BIG_W = 600;          // px of panel from which a screen counts as big
 
   /*
    * host: el, place, setText, bindPointer, send, setTransform as in sends.js;
@@ -41,10 +46,26 @@
     }
 
     function makeKnob(i) {
-      var k = { root: host.el('div', 'send-knob', root), bus: '', off: false, touched: false, until: 0, exact: null };
+      var k = { index: i, root: host.el('div', 'send-knob', root), bus: '', off: false, touched: false, until: 0, exact: null };
       k.name = host.el('div', 'send-bus', k.root);
       k.vpot = host.el('div', 'vpot', k.root);
+      // As the pan knobs: a ring (drawn on a canvas) round a grey face; a browser without a
+      // canvas keeps the plain knob.
+      var canvas = document.createElement('canvas');
+      k.cls = 'vpot';
+      if (canvas.getContext) {
+        k.ring = canvas;
+        canvas.className = 'vpot-ring';
+        k.vpot.appendChild(canvas);
+        k.face = host.el('div', 'vpot-face', k.vpot);
+        k.cls = 'vpot ringed';
+        k.vpot.className = k.cls;
+      }
       k.pointer = host.el('div', 'pointer', k.vpot);
+      // shown while there's no send here: a + of two bars (a "+" in a font sits off centre)
+      k.plus = host.el('div', 'send-plus', k.vpot);
+      k.plusH = host.el('div', 'send-plus-bar', k.plus);
+      k.plusV = host.el('div', 'send-plus-bar', k.plus);
       k.value = host.el('div', 'send-level', k.root);
       var startY, startValue, lastSent = 0, timer = null;
 
@@ -69,7 +90,7 @@
             startValue = host.fader(i);
             k.touched = true;
             host.touched(i, true);
-            k.vpot.className = 'vpot pressed';
+            k.vpot.className = k.cls + ' pressed';
             message({ t: 'touch', down: true });
           },
           move: function (x, y) {
@@ -98,14 +119,18 @@
             k.touched = false;
             host.touched(i, false);
             k.until = now() + EXACT_WAIT;
-            k.vpot.className = 'vpot';
+            k.vpot.className = k.cls;
             message({ t: 'touch', down: false });
           }
         };
       }
 
-      host.bindPointer(k.vpot, drag);
-      host.bindPointer(k.value, drag);
+      // An empty one is a placeholder: a tap anywhere on it picks a bus
+      function dragOrPick() {
+        return empty(i) ? tap(function () { pick(i); })() : drag();
+      }
+      host.bindPointer(k.vpot, dragOrPick);
+      host.bindPointer(k.value, dragOrPick);
       host.bindPointer(k.name, tap(function () { pick(i); }));
       return k;
     }
@@ -119,27 +144,17 @@
     function pick(i) {
       if (!walk.busy()) {
         walkText = '';
-        picker.open(i, knobs[i].bus, host.trackName());
+        // The pop-up drops down from the bus
+        var r = knobs[i].root, e = knobs[i].name;
+        picker.open(i, knobs[i].bus, {
+          x: r.offsetLeft + e.offsetLeft, y: r.offsetTop + e.offsetTop, w: e.offsetWidth, h: e.offsetHeight
+        });
       }
     }
 
     for (var n = 0; n < COUNT; n++) {
       knobs.push(makeKnob(n));
     }
-
-    // "Add send": the first free one.
-    var add = { root: host.el('div', 'send-knob send-add', root) };
-    add.name = host.el('div', 'send-add-space', add.root);
-    add.vpot = host.el('div', 'vpot', add.root);
-    add.value = host.el('div', 'send-level', add.root);
-    host.setText(add.vpot, '+');
-    host.setText(add.value, 'Add send');
-    host.bindPointer(add.root, tap(function () {
-      var i = freeSend();
-      if (i >= 0) {
-        pick(i);
-      }
-    }));
 
     // The track the bus goes to, if Logic has told (see the bridge's inputs.py).
     function busLabel(bus) {
@@ -148,13 +163,9 @@
       return tracks && tracks.length ? tracks[0] + (tracks.length > 1 ? ' +' + (tracks.length - 1) : '') : bus;
     }
 
-    function freeSend() {
-      for (var i = 0; i < COUNT; i++) {
-        if (!knobs[i].bus) {
-          return i;
-        }
-      }
-      return -1;
+    // No send here, and none on its way
+    function empty(i) {
+      return !knobs[i].bus && !walk.target(i);
     }
 
     var walk = window.LR.createSendWalk({
@@ -183,54 +194,127 @@
 
     function renderKnob(i) {
       var k = knobs[i];
-      var v = host.fader(i);
+      var v = empty(i) ? null : host.fader(i);
       k.pointer.style.display = v === null ? 'none' : 'block';
+      k.plus.style.display = empty(i) ? 'block' : 'none';
+      var angle = v === null ? null : Math.round(-135 + Math.min(v, FULL) / FULL * 270);
       if (v !== null) {
-        host.setTransform(k.pointer, 'rotate(' + Math.round(-135 + Math.min(v, FULL) / FULL * 270) + 'deg)');
+        host.setTransform(k.pointer, 'rotate(' + angle + 'deg)');
       }
+      drawRing(k, angle);
       host.setText(k.value, v === null ? '' : k.exact || levelText(v));
     }
 
+    // The ring: dark with a gap at the bottom, blue from the start to the level (angle,
+    // degrees from the top; null: none), grey while the send is off.
+    function drawRing(k, angle) {
+      if (!k.ring || !k.ringSize) {
+        return;
+      }
+      var off = / off/.test(k.root.className);
+      var dark = document.documentElement.className === 'dark';
+      var key = angle + (off ? 'o' : '') + (dark ? 'd' : '') + k.ringSize;
+      if (k.drawn === key) {
+        return;
+      }
+      k.drawn = key;
+      var ratio = window.devicePixelRatio || 1;
+      var size = k.ringSize, w = k.ringW;
+      var c = k.ring.getContext('2d');
+      c.setTransform(ratio, 0, 0, ratio, 0, 0);
+      c.clearRect(0, 0, size, size);
+      var mid = size / 2, r = size / 2 - w / 2;
+      var top = -Math.PI / 2, deg = Math.PI / 180;
+      c.lineWidth = w;
+      c.strokeStyle = dark ? '#3a3a3a' : '#1c1c1c';
+      c.beginPath();
+      c.arc(mid, mid, r, top - 135 * deg, top + 135 * deg, false);
+      c.stroke();
+      if (angle === null || angle <= -135) {
+        return;
+      }
+      c.strokeStyle = off ? '#8c8c8c' : '#3d9bf0';
+      c.beginPath();
+      c.arc(mid, mid, r, top - 135 * deg, top + angle * deg, false);
+      c.stroke();
+    }
+
     function layoutKnobs() {
-      var used = [], i;
+      // Sends 1 to 4 always (in their places, as in Logic), more up to the last there is,
+      // and one more where those are all taken, so there's always one to add.
+      var used = [], i, last = -1, full = true;
       for (i = 0; i < COUNT; i++) {
-        var there = knobs[i].bus || walk.target(i);
-        knobs[i].root.style.display = there ? 'block' : 'none';
-        if (there) {
-          used.push(knobs[i]);
+        if (!empty(i)) {
+          last = i;
         }
       }
-      var canAdd = known && !walk.busy() && freeSend() >= 0;
-      add.root.style.display = canAdd ? 'block' : 'none';
-      if (canAdd) {
-        used.push(add);
+      var slots = known ? Math.max(SLOTS, last + 1) : 0;
+      for (i = 0; i < slots; i++) {
+        full = full && !empty(i);
+      }
+      if (known && full && slots < COUNT && !walk.busy()) {
+        slots++;
+      }
+      for (i = 0; i < COUNT; i++) {
+        knobs[i].root.style.display = i < slots ? 'block' : 'none';
+        if (i < slots) {
+          used.push(knobs[i]);
+        }
       }
       if (!used.length) {
         return;
       }
       var top = size.h > 150 ? HEAD_H : 0;
       title.style.display = top ? 'block' : 'none';
-      var h = size.h - top, cols = 1, best = 0, c;
-      for (c = 1; c <= used.length; c++) {        // the columns that leave the biggest knobs
-        var fits = Math.min(BIGGEST, size.w / c - 12, h / Math.ceil(used.length / c) - NAME_H - 28);
-        if (fits > best - 16) {                   // or about as big, in fewer rows
-          best = fits;
-          cols = c;
-        }
+      var h = size.h - top - 4, w = size.w - 8, n = used.length;
+      var big = size.w >= BIG_W;
+      var knob = big ? KNOB_BIG : KNOB_SMALL;
+      var busH = big ? BUS_H + 4 : BUS_H, levelH = big ? LEVEL_H + 2 : LEVEL_H;
+      var extra = 4 + levelH + 4 + busH + 10;          // under the knob: level, then bus
+      var cellW = big ? knob + 52 : Math.max(64, Math.min(92, w / Math.min(n, 4)));
+      // Across a row, then the next row; smaller knobs where the rows don't fit
+      var cols = Math.max(1, Math.floor(w / cellW));
+      var rows = Math.ceil(n / cols);
+      knob = Math.max(24, Math.min(knob, Math.floor(h / rows) - extra));
+      if (!big) {
+        cellW = w / cols;
       }
-      var knob = Math.max(24, best);
-      var cellW = Math.min(size.w / cols, knob + 56);
-      var cellH = Math.min(h / Math.ceil(used.length / cols), knob + 80);
-      for (i = 0; i < used.length; i++) {
+      var cellH = knob + extra;
+      cellW = Math.min(cellW, big ? knob + 52 : 104);
+      for (i = 0; i < n; i++) {
         var k = used[i];
-        host.place(k.root, (i % cols) * cellW + 2, top + Math.floor(i / cols) * cellH, cellW - 4, cellH);
-        var y = (cellH - knob - NAME_H - 24) / 2;
-        var nameW = Math.min(cellW - 6, 96);
-        k.name.style.fontSize = k.value.style.fontSize = cellW < 72 ? '11px' : '';
-        host.place(k.name, (cellW - 4 - nameW) / 2, y, nameW, NAME_H);
-        host.place(k.vpot, (cellW - 4 - knob) / 2, y + NAME_H + 4, knob, knob);
-        k.vpot.style.lineHeight = (knob - 4) + 'px';
-        host.place(k.value, 0, y + NAME_H + 6 + knob, cellW - 4, 18);
+        var col = i % cols, row = Math.floor(i / cols);      // in reading order
+        host.place(k.root, 4 + col * cellW, top + 4 + row * cellH, cellW, cellH);
+        host.place(k.vpot, (cellW - knob) / 2, 0, knob, knob);
+        if (k.ring && k.ringSize !== knob) {
+          var ratio = window.devicePixelRatio || 1;
+          var ringW = Math.max(3, Math.round(knob / 7));
+          k.ringSize = knob;
+          k.ringW = ringW;
+          k.ring.width = Math.round(knob * ratio);
+          k.ring.height = Math.round(knob * ratio);
+          host.place(k.ring, 0, 0, knob, knob);
+          var inset = ringW - 1;      // the face meets the ring, no gap
+          host.place(k.face, inset, inset, knob - 2 * inset, knob - 2 * inset);
+          k.pointer.style.top = inset + 'px';
+          k.pointer.style.height = (knob / 2 - inset) + 'px';
+          k.drawn = null;
+          renderKnob(k.index);
+        }
+        // In whole pixels, the same odd or even as the inside of the ring, so it's exactly centred
+        var inner = knob - 4, bar = inner % 2 ? 3 : 2;            // the ring's border is 2px
+        var cross = Math.round(inner * 0.36);
+        cross += (inner - cross) % 2;
+        var at = (inner - cross) / 2, mid = (cross - bar) / 2;
+        host.place(k.plus, at, at, cross, cross);
+        host.place(k.plusH, 0, mid, cross, bar);
+        host.place(k.plusV, mid, 0, bar, cross);
+        host.place(k.value, 0, knob + 4, cellW, levelH);
+        k.value.style.lineHeight = levelH + 'px';
+        var busW = cellW - 8;
+        host.place(k.name, 4, knob + 4 + levelH + 4, busW, busH);
+        k.name.style.lineHeight = busH + 'px';
+        k.value.style.fontSize = k.name.style.fontSize = big ? '13px' : cellW < 80 ? '11px' : '';
       }
     }
 
@@ -264,8 +348,8 @@
           knobs[i].exact = null;
           changed = true;
         }
-        knobs[i].root.className = 'send-knob' + (buses[i].off ? ' off' : '');
-        host.setText(knobs[i].name, busLabel(buses[i].bus));
+        knobs[i].root.className = 'send-knob' + (!buses[i].bus ? ' empty' : buses[i].off ? ' off' : '');
+        host.setText(knobs[i].name, buses[i].bus ? busLabel(buses[i].bus) : 'No Send');
       }
       if (buses && !known) {
         known = changed = true;

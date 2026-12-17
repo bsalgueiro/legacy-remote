@@ -191,7 +191,9 @@ The status light in the top-left corner tells you the connection state:
 | 🟡 Yellow | Connected to the Mac, but Logic isn't talking to it yet |
 | 🟢 Green | Everything connected; the number is the round-trip time in milliseconds |
 
-The page reconnects by itself if Wi-Fi drops, the device sleeps or Legacy Remote restarts.
+The page reconnects by itself if Wi-Fi drops, the device sleeps or Legacy Remote restarts. If the
+Mac can't be reached for more than a moment, a **Connection Lost** shade covers the controls, so
+nothing you tap gets lost; it goes as soon as the page is back.
 
 ## Using it
 
@@ -202,13 +204,15 @@ The screenshot at the top of this guide shows the whole surface:
 - **Top bar:** status light, Logic's view display (`PN` in the Volume view, `DL` in Sends,
   `PL` for plug-ins), the bar or time position, the tempo, and the transport buttons. On narrow
   screens such as a phone held upright, the transport buttons move to a row of their own.
+- **Overview:** a bar over the strips with every track, its meter and its number, to see the whole
+  mixer at a glance and [get to any track](#scrolling-through-tracks).
 - **Channel strips:** one per Logic track, with the master fader fixed on the right, and above it
-  UNMUTE and SOLO [for all the tracks](#mute-and-solo-for-all-the-tracks).
+  RESET and SOLO [for the mutes and solos](#mute-and-solo-for-every-track).
 - **Bottom bar:** the views (Volume, Sends, Plug-ins; the green one is open), then Undo, Save and
   Marker.
 
 On a phone held upright, the transport buttons get a row of their own, and each strip's
-MUTE / SOLO / REC / SEL buttons stack in a column so they're easy to hit. Turn the phone sideways
+MUTE / SOLO / AUTO / REC buttons stack in a column so they're easy to hit. Turn the phone sideways
 for longer faders.
 
 <p>
@@ -282,15 +286,18 @@ in **System Settings → Privacy & Security → Accessibility** (if it isn't in 
 
 Each strip shows, from top to bottom:
 
-- **Ridged grip band**: swipe here (or across the names) to scroll through the tracks.
 - **Knob (V-Pot)**: drag up or down to turn it; tap it to press. While you hold it, its value
-  shows on it. In the Volume view it's the pan: double-tap it to put the pan back in the centre.
-- **MUTE / SOLO / REC / SEL**: mute, solo, record arm and select the track.
-- **Fader** with a dB scale beside it. While you touch it, it shows the level in dB, e.g. `-7,6`.
-- **Track name**. The selected track's strip is lighter, with its name on white.
-
-On a very short screen, such as a small phone held sideways, the grip band is left out: swipe
-across the names to scroll.
+  shows on it. In the Volume view it's the pan: a green ring fills from the centre to the pan.
+  Double-tap it to put the pan back in the centre.
+- **MUTE / SOLO / AUTO / REC**: mute and solo the track, choose its
+  [automation mode](#automation), and arm it to record.
+- **Fader**, with the track's meter beside it and the dB scale on the meter's left. The meter's
+  colours stay in place: green, yellow near 0 dB and red only at the top. The box over the meter
+  holds the loudest peak, red when the track clipped; tap it to clear every track's, as in Logic. While you touch the
+  fader, it shows the level in dB, e.g. `-7,6`. On a short fader, such as a phone held sideways,
+  the scale names only a few marks.
+- **Track name**: tap it to select the track. The selected track's strip is lighter, with its name
+  on white.
 
 **Moving faders:** put your finger anywhere between the buttons and the track name and drag. Movement is
 relative, so touching a fader never makes it jump. While your finger is on a fader, Logic's
@@ -300,25 +307,43 @@ A fader that looks **faded out** is one whose position Logic hasn't reported yet
 move it until Logic sends the position, so your mix can't jump; this normally clears within a
 moment.
 
-### Mute and solo for all the tracks
+<a name="mute-and-solo-for-all-the-tracks"></a>
 
-The two buttons above the master, under **ALL**:
+### Mute and solo for every track
 
-- **UNMUTE** (UN on a phone) is lit while any track is muted. Tap it to unmute them all. It doesn't bring the mutes
-  back afterwards.
+The two buttons above the master:
+
+- **RESET** (RST on a phone) is lit while any track is muted. Tap it to unmute them all. It doesn't
+  bring the mutes back afterwards.
 - **SOLO** is lit while any track is soloed. Tap it to clear every solo, and again to bring the same
   ones back. With none to bring back, it solos the selected track.
 
-While a track is soloed, Logic flashes MUTE on the others: they aren't really muted, and **ALL**
+While a track is soloed, Logic flashes MUTE on the others: they aren't really muted, and **RESET**
 leaves them out. Telling them apart can take a second.
+
+### Automation
+
+**AUTO** on each strip shows the selected track's automation mode, and opens a small menu to choose
+another for its track: **Off**, **Read**, **Touch**, **Latch** or **Write**. Choosing one also
+selects the track, because Logic sets the mode of the selected track.
+
+**Write** erases automation as the song plays, so the page asks first, with Logic's own warning.
+Legacy Remote then closes that warning on the Mac for you, so Logic keeps answering the devices.
+It can only do that [with your permission](#low-latency-mode-and-the-tempo-need-your-permission):
+without it, Write isn't in the menu.
+
+While automation plays, the faders glide between the positions Logic sends, so they move smoothly.
 
 ### Scrolling through tracks
 
-Swipe left or right across the track names or the grip band. A quick flick carries on for a
-moment before it settles. The thin bar along the top of
-the strips shows which part of the mixer you're seeing, and ‹ › arrows appear when there are more
-tracks off-screen. Strips after your last track are hidden; new tracks appear as soon as you add
-them in Logic.
+Swipe left or right across the track names. A quick flick carries on for a moment before it
+settles.
+
+The overview, the bar over the strips, shows every track: a small meter and its number, with a red
+cap on a track that clipped. A track's number is blue while it's muted and yellow while it's
+soloed. The tracks off screen are darker: drag or flick the bar to move along, or tap a track to
+get there. Strips after your last track are hidden; new tracks appear as soon as you add them in
+Logic.
 
 ### Bottom bar
 
@@ -331,22 +356,24 @@ them in Logic.
 
 A send copies some of a track's sound to a bus, usually to a shared effect such as a reverb on an
 Aux track. Tap **Sends** to see every send of the selected track (up to 8): a knob for each, with
-where it goes above and its level below. Tap **SEL** on another strip to see its sends.
+its level and, under it, the bus it goes to. The knobs look like the pan knobs, with a blue ring
+for the level.
+Tap another track's name to see its sends.
 
-<img src="images/ipad-sends.png" alt="The Sends view: a knob for each send of the selected track, with where it goes and its level, and Add send" width="600">
+<img src="images/ipad-sends.png" alt="The Sends view: a knob with a blue ring for each send of the selected track, its level and the bus it goes to, and an empty one to add a send" width="600">
 
 - **Change the level**: drag a knob up or down.
-- **Change where a send goes**: tap the name above its knob and pick another from the list. It has
-  the buses that go to a track, with the track's name. **Other…** shows the rest, and **No send**
-  removes the send.
-- **Add a send**: tap **Add send** and pick where it goes. For a new bus, use **Other…**: if no
+- **Change where a send goes**: tap the bus under its knob and pick another from the list. It has
+  the buses that go to a track, with the track's name. **Other Buses** opens the rest, in groups of
+  32 (Bus 1–32, Bus 33–64 …); **‹ Back** goes up a level. **No Send** removes the send.
+- **Add a send**: tap the empty knob with **+** (or its **No Send**) and pick where it goes. For a new bus, use **Other Buses**: if no
   track receives it yet, Logic may create an aux for it.
 
 It takes Logic a few seconds to get to the bus you pick, because a control surface can only step
 through them one by one. Until the title stops saying "changing…", leave Logic's Send view alone.
 
 While Sends is open, Logic uses the control surface's faders for the sends, so every device shows
-it, and the strips only have **REC** and **SEL** (in this view, Logic uses Mute and Solo for the
+it, and the strips only have **AUTO** and **REC** (in this view, Logic uses Mute and Solo for the
 sends too). Tap **Volume** to get the faders back; your volumes don't change.
 
 Legacy Remote reads the track names from Logic when you open Sends, so after adding an aux or
@@ -355,9 +382,10 @@ tells about the tracks on the control surface: a bus whose aux isn't there shows
 
 ### Plug-ins
 
-Tap **Plug-ins** to work on the selected track's plug-ins (tap **SEL** on a strip to choose the
-track). The faders and knobs make way for a panel; the track names and MUTE, SOLO, REC and SEL
-stay.
+Tap **Plug-ins** to work on the selected track's plug-ins (tap a track's name to choose the
+track). The faders and knobs make way for a panel; the track names and MUTE, SOLO, AUTO and REC
+stay. **Full Screen** (the four corners at the top right) gives the panel the whole width, over the
+strips; tap it again to bring them back.
 
 <img src="images/ipad-plugins.png" alt="The Plug-ins view: the selected track's plug-ins as a column of blue slots, like Logic's channel strip" width="600">
 
@@ -368,7 +396,8 @@ stay.
 - On a phone held sideways, the strips move to the left and the plug-ins take the right of the
   screen, at full height.
 - The **Compressor**, **Noise Gate**, **DeEsser 2**, **Adaptive Limiter** and **Gain** open laid
-  out like their windows in Logic, with knobs, buttons and meters:
+  out like their windows in Logic, with knobs, buttons and meters (the Noise Gate with its Open and
+  Close lights):
   - **Drag a knob** up or down (or sideways) to turn it; tap a button to switch it. On some knobs,
     such as Gain, Balance and the Compressor's Make Up, a **double tap** brings it back to 0.
   - The Compressor's **Circuit Type** buttons switch the circuit; each one shows only the
@@ -377,14 +406,17 @@ stay.
   - Mackie Control doesn't send a plug-in's gain reduction, so the Compressor's, DeEsser 2's and
     the Adaptive Limiter's meters are worked out from the selected track's level and the
     settings: a guide to how hard they work, not a reading.
-  - **Tiles** shows the same settings as tiles, and **Graph** goes back.
+  - **Controls** (Ctrl on a small screen) shows the same settings one by one, as plain knobs and
+    buttons, and **Graph** goes back.
   - On a phone the controls become compact rows, a page at a time.
 
   <img src="images/ipad-plugin-settings.png" alt="The Compressor laid out like Logic's window: Circuit Type buttons, the gain reduction meter and knobs" width="600">
 
-- Other plug-ins show their settings as tiles with their values. **Drag a tile sideways** to change
-  that setting; tap it to switch a setting that is on or off. **◀ ▶** show more when they don't all
-  fit.
+- Other plug-ins show their settings as the same knobs, with their names and values and the ring
+  Logic shows. **Drag a knob** to change that setting; a setting that is on or off is a button to
+  tap. **◀ ▶** show more when they don't all fit.
+- On a small screen, a plug-in name too long for the top bar scrolls by, and **‹ Plug-ins** shows
+  only its arrow.
 - The **power button** next to the plug-in's name turns the open plug-in on or off (bypasses it).
 - **‹ Plug-ins** goes back to the list.
 

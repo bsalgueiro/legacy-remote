@@ -1,7 +1,8 @@
-"""What Mackie Control can't reach in Logic: Low Latency Monitoring Mode and the tempo.
+"""What Mackie Control can't reach in Logic: Low Latency Monitoring Mode, the tempo and markers.
 
-Low Latency Monitoring Mode is an item with a check mark in Logic's Record menu, and the tempo
-a slider in its control bar. The bridge uses both through macOS Accessibility, in the
+Low Latency Monitoring Mode is an item with a check mark in Logic's Record menu, the tempo
+a slider in its control bar, and Create Marker an item in its Navigate menu (in a submenu).
+(Mackie Control's own Marker button only switches what Rewind and Forward do.) The bridge uses both through macOS Accessibility, in the
 background: Logic doesn't come to the front and the mouse isn't touched.
 
 They are found by their English names, so this works with Logic in English. The tempo has to be
@@ -23,7 +24,12 @@ MAX_STEPS = 250              # more than the longest way, 5 to 990
 STEP_WAIT = 0.3              # seconds Logic gets to show a step (it takes about 2 ms)
 ALERT_WAIT = 0.25            # ...and to object to it: the new tempo can show before the alert does
 MULTIPLE_TEMPOS = "multiple tempo events"      # in Logic's alert, whatever the capitals
+# Logic's warning on choosing Write mode: "“Write” mode erases multiple parameters in one go
+# without touching anything!" Until its OK is pressed, Logic doesn't answer the surface.
+WRITE_MODE = "mode erases multiple parameters"
+WRITE_ALERT_WAIT = 2.0       # seconds Logic gets to show it after the Write press
 MAX_DEPTH = 8
+CREATE_MARKER = "Create Marker"
 
 __all__ = ["LogicMenu", "NoPermission", "TEMPO_MIN", "TEMPO_MAX"]
 
@@ -38,11 +44,14 @@ def _find(element, matches, depth=MAX_DEPTH):
     return None
 
 
-def _mentions_multiple_tempos(element):
-    if element.get("AXRole") != "AXStaticText":
-        return False
-    texts = (element.get("AXValue"), element.get("AXTitle"), element.get("AXDescription"))
-    return any(isinstance(t, str) and MULTIPLE_TEMPOS in t.lower() for t in texts)
+def _mentions(words):
+    """A test for a text that contains the words, whatever the capitals."""
+    def test(element):
+        if element.get("AXRole") != "AXStaticText":
+            return False
+        texts = (element.get("AXValue"), element.get("AXTitle"), element.get("AXDescription"))
+        return any(isinstance(t, str) and words in t.lower() for t in texts)
+    return test
 
 
 class LogicMenu(object):
@@ -76,6 +85,19 @@ class LogicMenu(object):
         for menu in bar.children() if bar else []:
             if menu.get("AXTitle") == "Record":
                 return _find(menu, lambda e: (e.get("AXTitle") or "").startswith("Low Latency"), 2)
+        return None
+
+    def _find_create_marker(self, logic):
+        """Create Marker, in the Navigate menu first (where Logic has it), else in any menu."""
+        bar = logic.get("AXMenuBar")
+        menus = bar.children() if bar else []
+        menus = ([m for m in menus if m.get("AXTitle") == "Navigate"] +
+                 [m for m in menus if m.get("AXTitle") != "Navigate"])
+        for menu in menus:
+            item = _find(menu, lambda e: e.get("AXRole") == "AXMenuItem"
+                         and e.get("AXTitle") == CREATE_MARKER, 4)
+            if item:
+                return item
         return None
 
     def _find_tempo(self, logic):
@@ -132,6 +154,19 @@ class LogicMenu(object):
                     raise
             return True
         return self._use("low_latency", self._find_low_latency, press) is True
+
+    # ----- markers -----
+
+    def create_marker(self):
+        """Click Create Marker (at the playhead); True if the click was sent."""
+        def press(item):
+            try:
+                item.perform("AXPress")
+            except AccessibilityError as exc:
+                if exc.code != CANNOT_COMPLETE:
+                    raise
+            return True
+        return self._use("create_marker", self._find_create_marker, press) is True
 
     # ----- tempo -----
 
@@ -197,8 +232,22 @@ class LogicMenu(object):
                 raise MultipleTempos(self.tempo())
             time.sleep(0.03)
 
+    def close_write_alert(self):
+        """After the page pressed Write (the page asked first): presses OK in Logic's warning
+        about Write mode, so that Logic answers the surface again. True if it was there."""
+        deadline = time.monotonic() + WRITE_ALERT_WAIT
+        while time.monotonic() < deadline:
+            if self._close_alert(_mentions(WRITE_MODE)):
+                return True
+            time.sleep(0.05)
+        return False
+
     def _close_tempo_alert(self):
-        """True if Logic's alert about multiple tempos was there. Never touches another one."""
+        """True if Logic's alert about multiple tempos was there."""
+        return self._close_alert(_mentions(MULTIPLE_TEMPOS))
+
+    def _close_alert(self, says):
+        """Presses OK in the alert whose text passes the test. Never touches another one."""
         with self._lock:
             try:
                 logic = self._logic()
@@ -206,7 +255,7 @@ class LogicMenu(object):
                     alerts = [window] if window.get("AXSubrole") != "AXStandardWindow" else [
                         part for part in window.children() if part.get("AXRole") == "AXSheet"]
                     for alert in alerts:
-                        if _find(alert, _mentions_multiple_tempos, 3):
+                        if _find(alert, says, 3):
                             button = alert.get("AXDefaultButton") or _find(
                                 alert, lambda e: e.get("AXRole") == "AXButton"
                                 and e.get("AXTitle") == "OK", 3)

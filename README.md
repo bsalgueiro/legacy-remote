@@ -37,15 +37,16 @@ Old device (browser)  ⇄  Wi-Fi  ⇄  Bridge on your Mac  ⇄  virtual MIDI  �
 
 ## Planned for v1
 
-- 64 channel strips by default (up to 128 with `--extenders`): fader, pan, mute, solo, record arm, select, track name, meter
+- 64 channel strips by default (up to 128 with `--extenders`): fader, pan, mute, solo, automation mode, record arm, track name (tap it to select the track), meter with a peak box
 - Double-tap a fader for 0 dB, or a pan knob to centre it
 - Swipe across the track names, at the bottom of the strips, to scroll; master fader always visible
+- An overview of every track above the strips, with its meter, Mute and Solo: drag or tap it to get there
 - Only strips with a track in Logic are shown: the unused ones at the end are hidden
 - Clear every mute, and turn the solos off and back on, with one button each
 - Sends view: the selected track's sends, with their levels and the tracks they go to; change where one goes, add or remove one
-- Plug-ins view: the selected track's plug-ins like Logic's channel strip, with on/off; the Channel EQ as a graph, and the Compressor, Noise Gate, DeEsser 2, Adaptive Limiter and Gain laid out like their windows in Logic; other plug-ins as touch tiles
+- Plug-ins view: the selected track's plug-ins like Logic's channel strip, with on/off; the Channel EQ as a graph, and the Compressor, Noise Gate, DeEsser 2, Adaptive Limiter and Gain laid out like their windows in Logic; other plug-ins as knobs and buttons; Full Screen for the open plug-in
 - Transport: go to beginning, rewind, fast-forward, stop, play, record, cycle, click, Low Latency Monitoring Mode
-- dB scale beside the faders
+- dB scale beside the meters
 - Timecode / bar display
 - The project's tempo: tap it to change it with + and −, type it, or tap it in time with Tap
 - Several devices connected at once, kept in sync
@@ -93,6 +94,11 @@ The full step-by-step guide, with how to use every control and troubleshooting, 
    Need more than 64 strips? Open the app with `--extenders` (up to 15 = 128 strips), see [the guide](docs/guide.md#more-than-64-tracks).
 3. **Scan the QR code** in the app's window with your device. If it can't scan, open the address and type
    the **pairing code** (once per device). Then add it to the Home Screen (Safari: Share → Add to Home Screen) so it opens full-screen like an app.
+
+## Contributing
+
+How it's put together, how to run it from source and try it on the simulated Logic, the checks,
+the tickets, and how a change goes from its branch to a release: **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 
 ## Not affiliated with Apple
 

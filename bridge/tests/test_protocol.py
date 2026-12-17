@@ -43,6 +43,10 @@ class MackieTest(unittest.TestCase):
         self.s.from_logic([0x90, 0x12, 0x01])   # mute strip 2 blinking
         self.assertEqual(self.s.leds, {"play": 1, "mute2": 2})
         self.assertIn({"t": "led", "name": "mute", "ch": 2, "v": 2}, self.events)
+        # The position display's lights, which have no button to press
+        self.s.from_logic([0x90, 0x72, 0x7F])
+        self.assertIn({"t": "led", "name": "beats", "ch": None, "v": 1}, self.events)
+        self.assertEqual(self.s.client_event({"t": "btn", "name": "beats", "down": True}), [])
 
     def test_lcd(self):
         text = [ord(c) for c in "Bass"]
@@ -60,8 +64,12 @@ class MackieTest(unittest.TestCase):
     def test_meter(self):
         self.s.from_logic([0xD0, 0x3C])
         self.assertEqual(self.s.meters[3], 12)
-        self.s.from_logic([0xD0, 0x3E])   # overload flag is ignored
+        self.s.from_logic([0xD0, 0x3E])   # overload: passed on, the level stays
         self.assertEqual(self.s.meters[3], 12)
+        self.assertIn({"t": "over", "ch": 3}, self.events)
+        self.events.clear()
+        self.s.from_logic([0xD0, 0x3F])   # overload cleared by Logic: the page keeps its own
+        self.assertEqual(self.events, [])
 
     def test_client_events(self):
         c = self.s.client_event

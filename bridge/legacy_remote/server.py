@@ -78,7 +78,7 @@ def _event_key(event):
     """Key used to coalesce events: a newer event with the same key replaces the older one."""
     kind = event["t"]
     unit = event.get("u", 0)
-    if kind in ("fader", "vpot", "meter"):
+    if kind in ("fader", "vpot", "meter", "over"):
         return "%s:%s:%s" % (kind, unit, event["ch"])
     if kind == "led":
         return "led:%s:%s:%s" % (unit, event["name"], event["ch"])
@@ -171,6 +171,8 @@ class Bridge(object):
         self._flusher = None
         self.menu = logic_menu
         self.menu_allowed = True     # False: don't try, macOS would refuse (see allow_menu)
+        self._menu_refused = False   # macOS refused the last time (without the app to tell)
+        self._menu_shown = None      # what the pages were last told (Marker, Low Lat)
         self._on_no_permission = on_no_permission
         self.low_latency = None      # True / False, None while unknown
         self.tempo = None            # beats per minute, None while unknown
@@ -271,7 +273,7 @@ class Bridge(object):
         units[0]["leds"].update(self._all_lit)
         return {"t": "state", "logic": main["logic"], "tc": main["tc"], "assign": main["assign"],
                 "tempo": self.tempo, "inputs": self.inputs, "names": self._names, "units": units, "theme": self.theme,
-                "paused": self.paused, "version": __version__}
+                "paused": self.paused, "menu": self.menu_ok(), "version": __version__}
 
     def set_theme(self, name):
         """The colors of every page, one of THEMES (web/style.css has them)."""
@@ -293,10 +295,22 @@ class Bridge(object):
 
     # ----- Low Latency Monitoring Mode and tempo (through Logic's own controls) -----
 
+    def menu_ok(self):
+        """The pages show Marker and Low Lat only while the bridge can use Logic's menus."""
+        return bool(self.menu) and self.menu_allowed and not self._menu_refused
+
+    def _tell_menu(self):
+        ok = self.menu_ok()
+        if ok != self._menu_shown:
+            self._menu_shown = ok
+            self._queue({"t": "menu", "v": ok})
+
     def allow_menu(self, allowed):
         """The app knows whether macOS allows the menus, so the bridge needn't find out."""
         self.menu_allowed = allowed
         self._menu_warned = False
+        self._menu_refused = False
+        self._tell_menu()
         if not allowed:
             # Nothing follows Logic's any more: don't leave the last ones on the pages.
             self._expect = None
@@ -310,6 +324,9 @@ class Bridge(object):
         try:
             state = await self.loop.run_in_executor(None, fn)
         except NoPermission:
+            if not self._menu_refused:
+                self._menu_refused = True
+                self._tell_menu()
             if not self._menu_warned:
                 self._menu_warned = True
                 if self._on_no_permission:
@@ -318,7 +335,17 @@ class Bridge(object):
                     self.log(MENU_HELP)
             return None
         self._menu_warned = False
+        if self._menu_refused:
+            self._menu_refused = False
+            self._tell_menu()
         return state if self.menu_allowed else None     # it may have been removed meanwhile
+
+    async def _create_marker(self):
+        if await self._menu_call(self.menu.create_marker) is not True and not self._menu_refused:
+            self._warn("marker", "Could not add a marker: Create Marker wasn't found in Logic's menus.")
+
+    async def _close_write_alert(self):
+        await self._menu_call(self.menu.close_write_alert)
 
     def _set_low_latency(self, state):
         if state is None or state == self.low_latency or not self.menu_allowed:
@@ -1008,6 +1035,17 @@ class Bridge(object):
             if event.get("down") and self.menu:
                 self.loop.create_task(self._toggle_low_latency())
             return
+        if kind == "btn" and event.get("name") == "marker":
+            # Not Mackie Control's Marker (it only changes what Rewind and Forward do):
+            # Logic's Create Marker. Pages show the button only when it can be used.
+            if event.get("down") and self.menu and self.menu_allowed:
+                self.loop.create_task(self._create_marker())
+            return
+        if (kind == "btn" and event.get("name") == "write" and event.get("down")
+                and self.menu_ok()):
+            # The page asked first. Logic then warns about Write mode in an alert, and doesn't
+            # answer the surface until its OK is pressed: press it. The press itself goes on.
+            self.loop.create_task(self._close_write_alert())
         if kind == "btn" and event.get("name") in ("unmute_all", "solo_any"):
             if event.get("down"):
                 self.loop.create_task(self._mute_solo(event["name"]))

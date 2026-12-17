@@ -2,7 +2,7 @@
  * The Plug-ins view: the selected track's plug-ins as tiles, and a plug-in's
  * settings as tiles you drag sideways. The Channel EQ opens as a graph
  * (eq.js); the Compressor, Noise Gate, DeEsser 2, Adaptive Limiter and Gain as
- * graphs and knobs (comp.js, gate.js, deess.js, limit.js, gain.js: see GRAPHS); "Tiles"
+ * graphs and knobs (comp.js, gate.js, deess.js, limit.js, gain.js: see GRAPHS); "Controls"
  * shows their settings as tiles.
  *
  * Logic shows all this on the Mackie displays; display.js readPlugin() says
@@ -44,6 +44,9 @@
   var HEAD_H = 40;
   var TILE_W = 150;
   var TILE_H = 58;
+  var KNOB_W = 104;         // a setting as a knob (a plug-in without a view of its own)
+  var KNOB_W_SHORT = 84;    // ...on a short panel (a phone), narrower
+  var KNOB_H = 120;         // ...as tall as this, or less on a short screen
   var GAP = 6;
   var SWITCH_W = 54;        // the On/Off switch at the left of a plug-in slot
   var SLOT_H = 40;          // the list of plug-ins: one under the other, as in Logic's strip
@@ -60,14 +63,18 @@
   /*
    * host.el, host.place, host.setText, host.bindPointer, host.send(msg),
    * host.tap(name): press and release a button, host.lcd(): Logic's displays as
-   * sent ([unit][line]), host.trackName(): the selected track, host.shown(on).
+   * sent ([unit][line]), host.trackName(): the selected track, host.names(): the first display's
+   * track names from the Volume view ('' if not known), host.shown(on).
    */
   function createPluginView(host, parent) {
     var root = host.el('div', 'plugins', parent);
     var head = host.el('div', 'plugins-head', root);
     var back = host.el('div', 'btn plugins-back', head);
     host.el('span', 'plugins-back-arrow', back);   // a chevron, drawn in style.css
-    host.setText(host.el('span', '', back), 'Plug-ins');
+    var backText = host.el('span', '', back);
+    host.setText(backText, 'Plug-ins');
+    var BACK_W = 116, BACK_SHORT = 40;   // px; only the arrow where the head is narrow
+    var NARROW = 480;
     var power = host.el('div', 'btn plugins-power', head);   // the open plug-in on or off
     host.el('span', 'plugins-power-ring', power);           // a power symbol, drawn in style.css
     host.el('span', 'plugins-power-bar', power);
@@ -76,12 +83,27 @@
     host.setText(prev, '◀');
     var next = host.el('div', 'btn', head);
     host.setText(next, '▶');
-    var modeBtn = host.el('div', 'btn plugins-mode', head);   // a Compressor: curve or tiles
-    host.setText(modeBtn, 'Tiles');
+    var modeBtn = host.el('div', 'btn plugins-mode', head);   // a Compressor: its view or every control
+    host.setText(modeBtn, 'Controls');
+    var MODE_W = 84, MODE_SHORT = 48;   // px; "Ctrl" where the head is narrow
+    var fullBtn = host.el('div', 'btn plugins-full', head);  // over the whole strips area, or back
+    for (var corner = 0; corner < 4; corner++) {
+      host.el('i', 'c' + corner, fullBtn);                   // four corners, drawn in style.css
+    }
+    var full = false;
     var body = host.el('div', 'plugins-body', root);
     var note = host.el('div', 'plugins-note', body);
     var spinner = host.el('div', 'plugins-spinner', body);   // while Logic gets there
     var tiles = [];
+    // A plug-in without a view of its own: its settings as the plug-in views' knobs
+    // (plugui.js), navy as they are, instead of tiles. A setting that is On or Off is a
+    // button. A browser without a canvas keeps the tiles.
+    var ui = window.LR.plugUI && document.createElement('canvas').getContext ?
+      window.LR.plugUI.create({ el: host.el, place: host.place, setText: host.setText,
+        bindPointer: host.bindPointer, dragging: function (on) { dragging = on; } }) : null;
+    var knobsRoot = ui ? host.el('div', 'pu grid pu-generic', body) : null;
+    var cells = [];           // a knob and a button for each place on the page
+    var cell = { w: KNOB_W, h: KNOB_H, cols: 1 };
     var shown = false;
     var view = null;          // 'plugin', 'eq' or 'instrument'
     var assigned = '';        // Logic's two characters
@@ -256,6 +278,21 @@
       tilesWanted = !tilesWanted;
       render();
     });
+    onTap(fullBtn, function () {
+      setFull(!full);
+    });
+
+    // Full screen: the view takes the whole area of the strips (the host lays it out).
+    function setFull(on) {
+      if (on !== full) {
+        full = on;
+        fullBtn.className = 'btn plugins-full' + (on ? ' is-full' : '');   // not 'on': no lit button
+        root.className = root.className.replace(/ full/g, '') + (on ? ' full' : '');
+        if (host.fullScreen) {
+          host.fullScreen(on);
+        }
+      }
+    }
 
     function knob(item, down) {
       host.send({ t: 'btn', name: 'vpot', u: item.u, ch: item.ch, down: down });
@@ -327,6 +364,82 @@
         };
       });
       return t;
+    }
+
+    function makeCell(i) {
+      var c = { item: null, was: '' };
+      function turnIt(steps) {
+        if (c.item && kind === 'settings' && !waiting) {
+          turn(c.item);
+          host.send({ t: 'vpot', u: c.item.u, ch: c.item.ch, d: Math.max(-15, Math.min(15, steps)) });
+        }
+      }
+      function pressIt() {
+        if (c.item && kind === 'settings' && !waiting) {
+          turn(c.item);
+          knob(c.item, true);
+          knob(c.item, false);
+        }
+      }
+      c.knob = ui.knob(knobsRoot, { label: '', onTurn: turnIt, onTap: pressIt });
+      c.toggle = ui.toggle(knobsRoot, { label: ' ', onTurn: turnIt, onTap: pressIt });
+      cells[i] = c;
+      return c;
+    }
+
+    // Logic's ring for a setting: where it is (0-1, or null where Logic shows none) and
+    // where the ring starts (the middle, for a setting that goes both ways).
+    function ringOf(item) {
+      var v = host.vpot ? host.vpot(item.u, item.ch) : 0;
+      var pos = v & 0x0F;
+      return { f: pos ? (Math.min(pos, 11) - 1) / 10 : null, from: ((v >> 4) & 3) === 1 ? 0.5 : 0 };
+    }
+
+    function isSwitch(text) {
+      return /^\s*(on|off)\s*$/i.test(text || '');
+    }
+
+    // The settings of this page as knobs and buttons; false: tiles instead.
+    function renderKnobs(first, per, on) {
+      if (!knobsRoot) {
+        return false;
+      }
+      knobsRoot.style.display = on ? 'block' : 'none';
+      if (!on) {
+        return false;
+      }
+      for (var i = 0; i < per || i < cells.length; i++) {
+        var item = i < per ? items[first + i] : null;
+        if (!item && i >= cells.length) {
+          break;
+        }
+        var c = cells[i] || makeCell(i);
+        c.item = item || null;
+        var sw = !!item && isSwitch(item.value);
+        c.knob.show(!!item && !sw);
+        c.toggle.show(sw);
+        if (!item) {
+          continue;
+        }
+        var x = GAP + (i % cell.cols) * (cell.w + GAP), y = GAP + Math.floor(i / cell.cols) * (cell.h + GAP);
+        var at = x + ':' + y + ':' + cell.w + ':' + cell.h + ':' + sw;
+        if (c.at !== at) {
+          c.at = at;
+          (sw ? c.toggle : c.knob).layout(x, y, cell.w, cell.h);
+        }
+        if (sw) {
+          host.setText(c.toggle.label, item.label);
+          c.toggle.set(item.value, /on/i.test(item.value));
+        } else {
+          var r = ringOf(item);
+          var was = item.label + '|' + item.value + '|' + r.f + '|' + r.from;
+          if (c.was !== was) {
+            c.was = was;
+            c.knob.set({ label: item.label, text: item.value || '–', f: r.f, from: r.from });
+          }
+        }
+      }
+      return true;
     }
 
     // Open a slot's plug-in from the list: the Channel EQ with EQ, any other by
@@ -555,7 +668,7 @@
         }
         turned = null;
       }
-      var now = display.readPlugin(host.lcd(), assigned, acrossLine, waiting === 'list' || !acrossLine);
+      var now = readNow(host.lcd(), waiting === 'list');
       var graph = !!eq && eq.isOpen();
       if (switching) {
         stepSwitch(now);
@@ -654,10 +767,20 @@
 
     // ----- the list, read where Logic shows every track's plug-ins (see the top) -----
 
+    // What the displays hold (display.readPlugin). Every track's plug-ins have the track
+    // names over them: as last seen here, or (a page just loaded) as the bridge remembers
+    // them from the Volume view. Only without either, go by how the display looks: else
+    // a plug-in open in slot 5 ("P5") is taken for every track's fifth, and from then on
+    // every track's plug-ins for a plug-in's settings. listAsked: the list was asked for.
+    function readNow(lcd, listAsked) {
+      var known = acrossLine || (host.names ? host.names() : '') || '';
+      return display.readPlugin(lcd, assigned, known, listAsked || !known);
+    }
+
     // The slot Logic shows for every track ("P2": each track's second), or 0 if it isn't.
     function acrossSlot() {
       var m = /^P([1-8])$/.exec(assigned || ''), lcd = host.lcd();
-      if (!m || !lcd || !lcd[0] || display.readPlugin(lcd, assigned, acrossLine, !acrossLine).kind !== 'across') {
+      if (!m || !lcd || !lcd[0] || readNow(lcd, false).kind !== 'across') {
         return 0;
       }
       return +m[1];
@@ -885,6 +1008,7 @@
       var what = waiting === 'list' || list ? 'Plug-ins' : graph ? 'EQ' :
         plugin || (view === 'instrument' ? 'Instrument' : 'Settings');
       host.setText(title, (name ? name + ' · ' : '') + what);
+      scrollTitle();
       var withBack = !list && waiting !== 'list';
       setVisible(back, withBack);
       // the open plug-in's power button: lit when it's on (as it will be, while switching)
@@ -908,13 +1032,15 @@
       setVisible(prev, pages > 1 && !graph && !curve);
       setVisible(next, pages > 1 && !graph && !curve);
       setVisible(modeBtn, drawn);
-      host.setText(modeBtn, curve ? 'Tiles' : 'Graph');
+      host.setText(modeBtn, curve ? (size.w < NARROW ? 'Ctrl' : 'Controls') : 'Graph');
       placeHead(drawn, pages > 1 && !graph && !curve, withBack, on !== null);
       var busy = !graph && !curve && !problem && (!!waiting || !kind);
       host.setText(note, graph || curve ? '' : problem ? problem : waiting === 'settings' ? 'Opening…' : waiting || !kind ? 'Loading…' :
-        items.length ? '' : list ? 'No plug-ins on this track. Tap SEL on another track.' : 'Nothing to show');
+        items.length ? '' : list ? 'No plug-ins on this track. Tap another track\u2019s name.' : 'Nothing to show');
       setVisible(spinner, busy);
       var first = page * per;
+      var knobs = renderKnobs(first, per, kind === 'settings' && !graph && !curve && !waiting &&
+        !problem && items.length > 0);
       for (var i = 0; i < per || i < tiles.length; i++) {
         var item = items[first + i];
         if (i >= tiles.length) {
@@ -925,7 +1051,7 @@
         }
         var tile = tiles[i];
         tile.item = item || null;
-        setVisible(tile.root, !!item && i < per && !curve);
+        setVisible(tile.root, !!item && i < per && !curve && !(knobs && !item.slot));
         if (item) {
           host.setText(tile.label, item.slot ? String(item.slot) : item.label);   // a slot: its number
           host.setText(tile.value, item.value || '–');
@@ -958,8 +1084,8 @@
     }
 
     // The head: ‹ Plug-ins, the power button (a plug-in opened from the list), the
-    // title, then (a Compressor) Graph/Tiles and ◀ ▶. The list has no ‹ Plug-ins:
-    // the title starts at the left.
+    // title, then (a Compressor) Graph/Controls, ◀ ▶ and Full Screen. The list has no
+    // ‹ Plug-ins: the title starts at the left.
     function placeHead(withMode, withPages, withBack, withPower) {
       var w = size.w, key = w + ':' + withMode + ':' + withPages + ':' + withBack + ':' + withPower;
       if (key === headKey || !w) {
@@ -967,21 +1093,61 @@
       }
       headKey = key;
       var bh = HEAD_H - 8, right = w;
+      host.place(fullBtn, right - (bh + GAP), 4, bh, bh);
+      right -= bh + GAP;
       if (withPages) {
         host.place(next, right - (44 + GAP), 4, 44, bh);
         host.place(prev, right - 2 * (44 + GAP), 4, 44, bh);
         right -= 2 * (44 + GAP);
       }
       if (withMode) {
-        host.place(modeBtn, right - (64 + GAP), 4, 64, bh);
-        right -= 64 + GAP;
+        var modeW = w < NARROW ? MODE_SHORT : MODE_W;
+        host.place(modeBtn, right - (modeW + GAP), 4, modeW, bh);
+        right -= modeW + GAP;
       }
-      var left = withBack ? 116 + 3 * GAP : 2 * GAP;
+      // A narrow head (a phone) keeps only the arrow of ‹ Plug-ins, so the title has room
+      var backW = w < NARROW ? BACK_SHORT : BACK_W;
+      host.place(back, GAP, 4, backW, bh);
+      backText.style.display = backW === BACK_W ? '' : 'none';
+      var left = withBack ? backW + 3 * GAP : 2 * GAP;
       if (withPower) {
         host.place(power, left - GAP, 4, bh, bh);
         left += bh + GAP;
       }
       host.place(title, left, 0, Math.max(0, right - left - GAP), HEAD_H);
+      scrollTitle();
+    }
+
+    // A title too long for the head (a small screen) scrolls slowly to its end, rests,
+    // goes back to the start and rests, over and over, so all of it can be read.
+    var TITLE_STEP = 40;      // ms a pixel
+    var TITLE_REST = 1500;    // ms at each end
+    var titleTimer = null, titleKey = '';
+    function scrollTitle() {
+      var key = title.textContent + ':' + title.offsetWidth + ':' + shown;
+      if (key === titleKey) {
+        return;
+      }
+      titleKey = key;
+      clearTimeout(titleTimer);
+      titleTimer = null;
+      title.scrollLeft = 0;
+      if (!shown || title.scrollWidth <= title.clientWidth + 1) {
+        return;
+      }
+      function step() {
+        var end = title.scrollWidth - title.clientWidth;
+        if (title.scrollLeft >= end) {
+          titleTimer = setTimeout(function () {
+            title.scrollLeft = 0;
+            titleTimer = setTimeout(step, TITLE_REST);
+          }, TITLE_REST);
+          return;
+        }
+        title.scrollLeft += 1;
+        titleTimer = setTimeout(step, TITLE_STEP);
+      }
+      titleTimer = setTimeout(step, TITLE_REST);
     }
 
     // Another track was selected since the list (or a plug-in) was shown, by this device
@@ -1001,6 +1167,7 @@
         return;
       }
       shown = on;
+      scrollTitle();
       page = 0;
       items = [];
       kind = plugin = problem = '';
@@ -1021,6 +1188,9 @@
         changedAt = 0;
       } else {
         changed();
+      }
+      if (!on) {
+        setFull(false);
       }
       setVisible(root, on);
       host.shown(on);
@@ -1047,7 +1217,11 @@
         return shown;
       },
 
-      // A SEL of this device's was tapped: it's the one in use.
+      isFull: function () {
+        return shown && full;
+      },
+
+      // A track was selected on this device: it's the one in use.
       selecting: function () {
         if (shown) {
           mine = true;
@@ -1087,6 +1261,13 @@
       },
 
       // Logic's displays changed.
+      // Logic turned a knob's ring: the knobs show it.
+      rings: function () {
+        if (shown && knobsRoot && knobsRoot.style.display === 'block') {
+          render();
+        }
+      },
+
       update: function () {
         if (shown && !walk && trackChanged()) {
           if (kind === 'list' && read && acrossSlot() && inSlots[host.trackName()]) {
@@ -1123,7 +1304,7 @@
         host.place(root, x, y, w, h);
         host.place(head, 0, 0, w, HEAD_H);
         var bh = HEAD_H - 8;
-        host.place(back, GAP, 4, 116, bh);
+        host.place(back, GAP, 4, w < NARROW ? BACK_SHORT : BACK_W, bh);
         back.style.lineHeight = (bh - 2) + 'px';
         title.style.lineHeight = HEAD_H + 'px';
         prev.style.lineHeight = next.style.lineHeight = modeBtn.style.lineHeight = (bh - 2) + 'px';
@@ -1138,6 +1319,16 @@
         var cols = Math.max(1, Math.floor((size.w + GAP) / (TILE_W + GAP)));
         var rows = Math.max(1, Math.floor((size.h - GAP) / (TILE_H + GAP)));
         perPage = cols * rows;
+        if (knobsRoot) {
+          // the knobs: as many across as fit, the rows as tall as fits (one at least)
+          host.place(knobsRoot, 0, 0, size.w, size.h);
+          // (on a short panel, one row: narrower, so more fit across)
+          cell.cols = Math.max(1, Math.floor((size.w - GAP) / ((size.h < 200 ? KNOB_W_SHORT : KNOB_W) + GAP)));
+          var krows = Math.max(1, Math.floor((size.h - GAP) / (KNOB_H + GAP)));
+          cell.w = Math.floor((size.w - GAP) / cell.cols - GAP);
+          cell.h = Math.min(KNOB_H + 30, Math.floor((size.h - GAP) / krows - GAP));
+          perPage = cell.cols * krows;
+        }
         // the list: one column, or (a short screen) more side by side
         slot.h = size.h < 200 ? 30 : SLOT_H;
         slot.rows = Math.max(1, Math.floor((size.h - SLOT_PAD) / (slot.h + GAP / 2)));

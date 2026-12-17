@@ -17,6 +17,7 @@ from .server import Bridge, THEMES
 DEFAULT_PORT = 8765
 DEFAULT_EXTENDERS = 7    # 64 strips
 MAX_EXTENDERS = 15       # 128 strips
+PERMISSION_POLL = 3      # s between looks at the Accessibility permission (without the app)
 DEFAULT_WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "web")
 
 
@@ -188,9 +189,23 @@ def main(argv=None):
     bridge.paused = args.paused and args.app     # in Terminal nothing could resume it
     if link:
         bridge.allow_menu(False)         # until the app says macOS allows it
+    elif menu:
+        from .accessibility import allowed
+        bridge.allow_menu(allowed())     # in Terminal: Terminal's permission (Marker, Low Lat)
+
+    async def follow_permission():
+        # In Terminal no app says when the permission changes: look now and then (it's cheap),
+        # so that Marker and Low Lat appear once it's granted, without a restart.
+        while True:
+            await asyncio.sleep(PERMISSION_POLL)
+            now = allowed()
+            if now != bridge.menu_allowed:
+                bridge.allow_menu(now)
 
     async def run():
         server = await bridge.start(args.host, args.port)
+        if menu and not link:
+            asyncio.ensure_future(follow_permission())
         if link:
             async with server:
                 await link.run(bridge, pairing, args.port,

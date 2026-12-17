@@ -32,7 +32,7 @@ in its own worktree, never on `main` or `next`.
 2. Commit, then move `main` forward to it and push (fast-forward only, so nothing else goes in):
 
    ```bash
-   git commit -q -m "Website: <what changed, in plain words>
+   git commit -q -m "#<ticket> Website: <what changed, in plain words>
 
    <co-author line>"
    git push -q origin HEAD:main                    # refused if it isn't a fast-forward
@@ -40,6 +40,7 @@ in its own worktree, never on `main` or `next`.
    ```
 
    Then merge `main` into `next` where `next` is checked out (`git worktree list`), push `next`,
+   merge `next` into `dev` where `dev` is checked out (push `dev` too if it's on GitHub),
    and delete the website branch here and on GitHub.
 
 3. Wait until the live site has the change (usually under a minute). Check a phrase from the new

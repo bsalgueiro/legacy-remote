@@ -35,7 +35,12 @@
 
   var LCD_CELL = 7;
   var PER_UNIT = 8;
-  var F_MIN = 20, F_MAX = 20000;
+  var F_MIN = 20, F_MAX = 20000;     // on a log scale, as Logic's (560 px a decade, measured)
+  // Logic's grid lines, and which labels go first where they don't all fit
+  var GRID_F = [20, 30, 40, 50, 60, 80, 100, 200, 300, 400, 500, 800,
+                1000, 2000, 3000, 4000, 6000, 8000, 10000, 20000];
+  var LABEL_ORDER = [100, 1000, 10000, 20, 20000, 200, 2000, 50, 500, 30, 300, 3000,
+                     40, 400, 4000, 60, 6000, 80, 800, 8000];
   var G_RANGE = 24;          // dB shown above and below 0 (Channel EQ's own range)
   var MIN_FOUND = 8;         // parameters that must be on the displays to call it a Channel EQ
   var CLOSE_DELAY = 1200;    // ms the EQ must stay off the displays before the view closes
@@ -867,11 +872,58 @@
       return shown(b.p.on) !== false;
     }
 
+    // Two fingers on the graph: a pinch sets the selected band's Q, like spreading the band
+    // in Logic (fingers apart: wider, a lower Q). The band stops following either finger
+    // until both are lifted. The Q buttons stay, for mice and old devices without multitouch.
+    var fingers = [];
+    var pinch = null;       // { band, q, spread }
+
+    function spread() {
+      return Math.max(24, Math.abs(fingers[0].x - fingers[1].x));
+    }
+
+    function startPinch() {
+      var band = view.selected;
+      for (var i = 0; i < fingers.length; i++) {
+        fingers[i].stopped = true;
+      }
+      var q = band && band.p.q ? shown(band.p.q) : null;
+      if (q === null) {
+        return;
+      }
+      pinch = { band: band, q: q, spread: spread() };
+      dragging[band.id] = true;
+    }
+
+    function movePinch() {
+      if (pinch && fingers.length >= 2) {
+        setTarget(pinch.band.p.q, pinch.q * pinch.spread / spread());
+      }
+    }
+
+    function endPinch() {
+      if (pinch && fingers.length < 2) {
+        delete dragging[pinch.band.id];
+        pinch = null;
+      }
+    }
+
     opts.bindPointer(canvas, function () {
       var band = null, dx = 0, dy = 0, rect;
+      var me = { x: 0, y: 0, stopped: false };
       return {
         start: function (x, y) {
           closeMenu();
+          me.x = x;
+          me.y = y;
+          fingers.push(me);
+          if (fingers.length === 2) {
+            startPinch();
+          }
+          if (me.stopped || fingers.length > 2) {
+            me.stopped = true;
+            return;
+          }
           rect = canvas.getBoundingClientRect();
           x -= rect.left;
           y -= rect.top;
@@ -911,6 +963,12 @@
           view.dirty = true;
         },
         move: function (x, y) {
+          me.x = x;
+          me.y = y;
+          if (me.stopped) {
+            movePinch();
+            return;
+          }
           if (!band) {
             return;
           }
@@ -925,6 +983,13 @@
           }
         },
         end: function () {
+          for (var i = 0; i < fingers.length; i++) {
+            if (fingers[i] === me) {
+              fingers.splice(i, 1);
+              break;
+            }
+          }
+          endPinch();
           if (band) {
             delete dragging[band.id];
           }
@@ -950,16 +1015,31 @@
       c.font = '10px "Helvetica Neue", Helvetica, Arial, sans-serif';
       c.textBaseline = 'top';
       c.textAlign = 'left';
-      var freqs = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
-      for (k = 0; k < freqs.length; k++) {
-        x = Math.round(fToX(freqs[k])) + 0.5;
+      // Logic's lines, each labelled under the 0 dB line, centred on it (the ends kept
+      // inside); a label that would run into one that matters more is left out.
+      var y0 = Math.round(gToY(0)) + 4, taken = [];
+      for (k = 0; k < GRID_F.length; k++) {
+        x = Math.round(fToX(GRID_F[k])) + 0.5;
         c.strokeStyle = line;
         c.beginPath();
         c.moveTo(x, 0);
         c.lineTo(x, H);
         c.stroke();
-        c.fillStyle = '#7888a3';
-        c.fillText(freqs[k] >= 1000 ? freqs[k] / 1000 + 'k' : String(freqs[k]), x + 3, H - 14);
+      }
+      c.fillStyle = '#7888a3';
+      for (k = 0; k < LABEL_ORDER.length; k++) {
+        f = LABEL_ORDER[k];
+        var text = f >= 1000 ? f / 1000 + 'k' : String(f);
+        var tw = c.measureText(text).width;
+        var left = Math.max(2, Math.min(W - tw - 2, fToX(f) - tw / 2));
+        var clear = true;
+        for (var t = 0; t < taken.length && clear; t++) {
+          clear = left + tw + 6 <= taken[t][0] || left >= taken[t][1] + 6;
+        }
+        if (clear) {
+          taken.push([left, left + tw]);
+          c.fillText(text, left, y0);
+        }
       }
       c.textBaseline = 'middle';
       for (g = -18; g <= 18; g += 6) {

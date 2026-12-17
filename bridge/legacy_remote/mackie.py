@@ -58,6 +58,9 @@ BUTTONS = {
     "user_a": 0x66, "user_b": 0x67,
 }
 
+# Lights without a button: what the position display shows, SMPTE time or bars and beats
+LIGHTS = {"smpte": 0x71, "beats": 0x72}
+
 FADER_TOUCH_NOTE = 0x68    # 0x68-0x6F strips, 0x70 master
 VPOT_CC = 0x10             # 0x10-0x17: V-Pot rotation (relative)
 VPOT_RING_CC = 0x30        # 0x30-0x37: V-Pot LED ring
@@ -68,6 +71,8 @@ TIMECODE_DIGITS = 10
 
 _NOTE_TO_BUTTON = {}
 for _name, _note in BUTTONS.items():
+    _NOTE_TO_BUTTON[_note] = (_name, None)
+for _name, _note in LIGHTS.items():
     _NOTE_TO_BUTTON[_note] = (_name, None)
 for _name, _first in STRIP_BUTTONS.items():
     for _ch in range(STRIPS):
@@ -210,8 +215,15 @@ class MackieSurface(object):
     def _meter(self, data):
         ch = data >> 4
         level = data & 0x0F
-        if ch >= STRIPS or level > 0x0C:
-            return  # 0xE / 0xF are overload set/clear; the page shows clipping from level 12
+        if ch >= STRIPS:
+            return
+        if level == 0x0E:
+            # Overload: the track went over 0 dB (the levels stop at 0 dB). The page keeps it
+            # until its peaks are reset, so Logic clearing it (0xF) isn't passed on.
+            self._emit({"t": "over", "ch": ch})
+            return
+        if level > 0x0C:
+            return
         self.meters[ch] = level
         self._emit({"t": "meter", "ch": ch, "v": level})
 

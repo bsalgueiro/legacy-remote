@@ -11,9 +11,9 @@ The control page shown on the device, served by the bridge.
 | `surface.js` | Builds the strips and bars, handles touch/mouse, applies updates from Logic |
 | `display.js` | Reads Logic's displays: names and values without overlays, menus or messages, and which view Logic is in (tested by `node tools/test_display.js`) |
 | `sends.js` | Opening Logic's view of the selected track's sends, and knowing when it's open |
-| `sendpicker.js` | The list of buses for a send (those that go to a track, the rest behind "Other…"), and getting Logic to the one picked |
+| `sendpicker.js` | The list of buses for a send (those that go to a track, the rest behind "Other Buses", in groups of 32), and getting Logic to the one picked |
 | `sendknobs.js` | The Sends view: a knob for each send of the selected track |
-| `plugins.js` | The Plug-ins view: the selected track's plug-ins as Logic's channel strip, their settings as touch tiles, and which plug-ins open in a view of their own |
+| `plugins.js` | The Plug-ins view: the selected track's plug-ins as Logic's channel strip, their settings as knobs and buttons (`plugui.js`), and which plug-ins open in a view of their own |
 | `eq.js` | Channel EQ graph: reads the EQ's values from Logic's displays, draws the curve, turns drags into V-Pot turns |
 | `plugui.js` | Controls that look like Logic's plug-in windows (knobs, buttons, sliders, meters), shared by the plug-in views below |
 | `comp.js` | The Compressor laid out like Logic's window: Circuit Type buttons, Meter and Graph, knobs |
@@ -26,10 +26,10 @@ The control page shown on the device, served by the bridge.
 
 ## Controls
 
-- **Scrolling**: swipe across the track names at the bottom or the ridged grip band near the top to
-  move through the strips (the band lights up while you drag). The thin bar above shows which part
-  you're seeing, and ‹ › arrows appear when there are more tracks off-screen. The master stays on the right.
-- **Fader scale**: dB marks beside each fader (ticks only on narrow screens). The positions come from
+- **Scrolling**: swipe across the track names at the bottom to move through the strips. The overview
+  above them shows every track (a small meter, its number lit for Mute and Solo, a red cap once it
+  clipped); drag, flick or tap it to move. The master stays on the right.
+- **Fader scale**: dB marks left of each meter (ticks only on narrow screens). The positions come from
   Logic's own readout (`DB_POINTS` in `surface.js`); marks below -8 dB and above +1 dB are still
   estimates. The scale is drawn once into an image shared by all strips, to stay light on old devices.
 - **|◀ (go to beginning)**: moves the playhead to the project start, or to the cycle start when
@@ -60,7 +60,7 @@ The control page shown on the device, served by the bridge.
 - **Sends view**: Logic's "All Sends" layout (`DL`): its first eight knobs are the sends' buses and its
   first eight faders their levels. A Mackie Control can't name a bus, so `sendpicker.js` turns the knob,
   reads where Logic got to, and presses it only once Logic shows the right one.
-- **UNMUTE and SOLO above the master** are for all the tracks (UNMUTE is UN on phones). The bridge does the work (`mutesolo.py`).
+- **RESET and SOLO above the master** clear every mute, and turn the solos off and back on (RESET is RST on phones). The bridge does the work (`mutesolo.py`).
   The strips' MUTE and SOLO aren't shown in Sends: Logic uses them for the sends there.
 - **Track names** come from the bridge (`names` in the protocol), because Logic writes messages over
   them and doesn't show them in Sends and Plug-ins.

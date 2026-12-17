@@ -97,5 +97,58 @@ class SetTempoTest(unittest.TestCase):
         self.assertEqual(logic.pressed, ["tempo"])     # stopped after the first step
 
 
+
+class WriteAlertTest(SetTempoTest):
+    """Logic warns about Write mode in an alert, and doesn't answer the surface until its OK."""
+
+    def test_presses_ok_in_the_write_alert_only(self):
+        logic = FakeLogic(other_alert=True)
+        logic.windows.append(logic.alert("\u201cWrite\u201d mode erases multiple parameters in one "
+                                         "go without touching anything!", "write"))
+        self.assertTrue(self.menu(logic).close_write_alert())
+        self.assertEqual(logic.pressed, ["write"])        # never the other alert
+
+    def test_without_the_alert(self):
+        real = logic_menu.WRITE_ALERT_WAIT
+        logic_menu.WRITE_ALERT_WAIT = 0.1
+        self.addCleanup(setattr, logic_menu, "WRITE_ALERT_WAIT", real)
+        logic = FakeLogic(other_alert=True)
+        self.assertFalse(self.menu(logic).close_write_alert())
+        self.assertEqual(logic.pressed, [])
+
+
+class CreateMarkerTest(unittest.TestCase):
+    def test_finds_create_marker_in_a_navigate_submenu(self):
+        pressed = []
+        item = Fake(AXRole="AXMenuItem", AXTitle="Create Marker",
+                    on_press=lambda: pressed.append(1))
+        other = Fake([Fake([Fake(AXRole="AXMenuItem", AXTitle="Create Marker Set")], AXRole="AXMenu")],
+                     AXTitle="Edit")
+        navigate = Fake([Fake([Fake([Fake([Fake(AXRole="AXMenuItem", AXTitle="Go to Marker"), item],
+                                         AXRole="AXMenu")], AXRole="AXMenuItem", AXTitle="Other")],
+                              AXRole="AXMenu")], AXTitle="Navigate")
+        bar = Fake([other, navigate])
+        app = Fake()
+        app.get = lambda name: bar if name == "AXMenuBar" else None
+        real = logic_menu.allowed
+        logic_menu.allowed = lambda: True
+        self.addCleanup(setattr, logic_menu, "allowed", real)
+        menu = logic_menu.LogicMenu()
+        menu._logic = lambda: app
+        self.assertTrue(menu.create_marker())
+        self.assertTrue(menu.create_marker())          # found again from what it remembers
+        self.assertEqual(pressed, [1, 1])
+
+    def test_without_create_marker(self):
+        app = Fake()
+        app.get = lambda name: Fake([Fake(AXTitle="Navigate")]) if name == "AXMenuBar" else None
+        real = logic_menu.allowed
+        logic_menu.allowed = lambda: True
+        self.addCleanup(setattr, logic_menu, "allowed", real)
+        menu = logic_menu.LogicMenu()
+        menu._logic = lambda: app
+        self.assertFalse(menu.create_marker())
+
+
 if __name__ == "__main__":
     unittest.main()

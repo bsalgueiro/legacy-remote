@@ -22,8 +22,10 @@ import argparse
 import asyncio
 import math
 import os
+import random
 import sys
 import tempfile
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "bridge"))
@@ -64,6 +66,9 @@ class NoMidi(object):
                 held_display(BRIDGE[0], self.index, msg)
                 track_view(BRIDGE[0], self.index, msg)
                 mute_solo(BRIDGE[0], self.index, msg)
+                transport(BRIDGE[0], self.index, msg)
+                jog(BRIDGE[0], self.index, msg)
+                automation(BRIDGE[0], self.index, msg)
 
 
 # Like Logic: while a view button is held its display shows "P_" (for Pan as well as
@@ -72,6 +77,84 @@ HELD_LETTER = {0x29: "S", 0x2A: "P", 0x2B: "P", 0x2C: "E", 0x2D: "I"}
 MUTED, SOLOED, OPTION = {11}, {1}, [False]
 FLASH = [0]
 SOLO_TEXT = [0]
+
+
+TRANSPORT_ON = {0x5E}     # Play, as set up at the start
+POSITION = [32.0]         # the playhead, in seconds from bar 1 (120 BPM, 4/4: 2 s a bar): bar 17
+LAST_JOG = [0.0]          # when the jog wheel last moved (Logic speeds up a fast wheel)
+
+
+def jog(bridge, unit, msg):
+    """The jog wheel moves the playhead to the start of a bar, as in Logic 11 (measured): one
+    bar for 1-4 ticks, two for 5-8, three for 9-12, four for 13-15, back to the start of the
+    bar it's in first; messages less than 0.1 s apart go twice as far. Never before bar 1."""
+    if msg[0] != 0xB0 or msg[1] != 0x3C or unit != 0:
+        return
+    steps = msg[2] & 0x0F
+    if not steps:
+        return
+    bars = (steps + 3) // 4
+    if time.monotonic() - LAST_JOG[0] < 0.1:
+        bars *= 2
+    LAST_JOG[0] = time.monotonic()
+    start = int(POSITION[0] / 2 + 1e-6)          # the bar it's in (from 0)
+    inside = POSITION[0] - start * 2 > 1e-6
+    if msg[2] & 0x40:
+        start -= bars - 1 if inside else bars
+    else:
+        start += bars
+    POSITION[0] = max(0, start) * 2.0
+    timecode(bridge, POSITION[0])
+
+
+def transport(bridge, unit, msg):
+    """Like Logic, light the transport: Cycle and Click switch on and off, Play stays lit
+    until Stop, and Record goes on and off (Stop ends it too)."""
+    if msg[0] != 0x90 or not msg[2] or unit != 0:
+        return
+    button = msg[1]
+    if button in (0x56, 0x59, 0x5F):        # Cycle, Click, Record
+        changed = {button: button not in TRANSPORT_ON}
+    elif button == 0x5E:                     # Play
+        changed = {0x5E: True}
+    elif button == 0x5D:                     # Stop (twice: to the start, as |◀ does)
+        if 0x5E not in TRANSPORT_ON:
+            POSITION[0] = 0.0
+            timecode(bridge, POSITION[0])
+        changed = {0x5E: False, 0x5F: False}
+    else:
+        return
+    for number, on in changed.items():
+        (TRANSPORT_ON.add if on else TRANSPORT_ON.discard)(number)
+        note(bridge, 0, number, on)
+
+
+# Each track's automation mode. The buttons light for the selected track's: Read/Off for
+# Read, none for Off. With Option a mode is for every track (Apple's guide to Mackie Control).
+AUTO_MODES = {"read": 0x4A, "write": 0x4B, "touch": 0x4D, "latch": 0x4E}
+AUTOMATION = {3: "read", 5: "touch", 6: "latch"}
+
+
+def light_automation(bridge):
+    mode = AUTOMATION.get(SELECTED[0], "off")
+    for name, number in AUTO_MODES.items():
+        note(bridge, 0, number, name == mode)
+
+
+def automation(bridge, unit, msg):
+    if msg[0] != 0x90 or not msg[2]:
+        return
+    if 0x18 <= msg[1] <= 0x1F:          # another track selected (see touch_from_page)
+        light_automation(bridge)
+        return
+    if unit or msg[1] not in AUTO_MODES.values():
+        return
+    wanted = [name for name, number in AUTO_MODES.items() if number == msg[1]][0]
+    if wanted == "read":    # Read/Off: between Read and Off, and to Read from the others
+        wanted = "off" if AUTOMATION.get(SELECTED[0], "off") == "read" else "read"
+    for track in (range(len(TRACKS)) if OPTION[0] else [SELECTED[0]]):
+        AUTOMATION[track] = wanted
+    light_automation(bridge)
 
 
 def mute_solo(bridge, unit, msg):
@@ -169,7 +252,7 @@ def held_display(bridge, unit, msg):
 
 
 class DemoMenu(object):
-    """Stands in for LogicMenu: Low Latency Monitoring Mode and the tempo."""
+    """Stands in for LogicMenu: Low Latency Monitoring Mode, the tempo and markers."""
 
     def __init__(self, multiple_tempos=False):
         self.on = False
@@ -181,6 +264,15 @@ class DemoMenu(object):
 
     def toggle_low_latency(self):
         self.on = not self.on
+        return True
+
+    def create_marker(self):
+        self.markers = getattr(self, "markers", 0) + 1
+        print("Demo: marker %d created" % self.markers)
+        return True
+
+    def close_write_alert(self):
+        print("Demo: Logic's alert about Write mode closed")
         return True
 
     def screen_off(self):
@@ -290,6 +382,7 @@ COMPRESSOR = [
     ["LimThr", -0.4, "%.1f", 0.1, -30, 0, "Limiter Thrs", "%.1f"],
     ["Distor", 1, ("Off", "Soft", "Hard", "Clip"), 1, 0, 3, "Distortion", ("Off", "Soft", "Hard", "Clip")],
     ["Mix", 100.0, "%.0f%%", 1, 0, 100, "Mix", "%.1f"],
+    ["OutGai", 0.0, "%.1f dB", 0.5, -30, 30, "Output Gain", "%.1f"],
     ["SCDet", 0, ("Max", "Sum", "Left", "Right"), 1, 0, 3, "SidChinDetcto", ("Max", "Sum", "Left", "Right")],
     ["State", 0, ("Off", "On"), 1, 0, 1, "State", ("Off", "On")],
     ["Mode", 0, ("LP", "BP", "HP", "ParEQ", "HShelf"), 1, 0, 4, "Mode", ("LP", "BP", "HP", "ParEQ", "HShelf")],
@@ -369,10 +462,11 @@ WIDE_PLUGINS = ("Compressor", "Noise Gate", "DeEsser 2", "Adaptive Limiter",
 
 
 # --reverb adds a plug-in that is slow to open and has "--" as the value of some settings.
-REVERB_PARAMS = [["Dry", 0.0, "%.1f dB", 0.5], ["Wet", -6.0, "%.1f dB", 0.5],
-                 ["PreDly", 0.0, "%.0f ms", 1], ["Length", 100.0, "%.0f%%", 1],
-                 ["Size", 1.0, "%.1f", 0.1], ["LoShel", 0.0, "--", 0], ["HiShel", 0.0, "--", 0],
-                 ["FltOff", 0.0, "--", 0], ["Density", 50.0, "%.0f%%", 1]]
+REVERB_PARAMS = [["Dry", 0.0, "%.1f dB", 0.5, -60, 0], ["Wet", -6.0, "%.1f dB", 0.5, -60, 0],
+                 ["PreDly", 0.0, "%.0f ms", 1, 0, 500], ["Length", 100.0, "%.0f%%", 1, 10, 200],
+                 ["Size", 1.0, "%.1f", 0.1, 0.1, 2], ["LoShel", 0.0, "--", 0], ["HiShel", 0.0, "--", 0],
+                 ["FltOff", 0.0, "--", 0], ["Density", 50.0, "%.0f%%", 1, 0, 100],
+                 ["Rev", 0, ("Off", "On"), 1, 0, 1], ["Width", 0.0, "%.0f", 1, -100, 100]]
 COMP_ONLY = list(COMP_PARAMS)
 OPENS = {"Comprs": (COMP_ONLY, "Compressor"), "NoiGat": (GATE_PARAMS, "Noise Gate"),
          "DeEss2": (DEESS_PARAMS, "DeEsser 2"), "AdLimt": (LIMIT_PARAMS, "Adaptive Limiter"),
@@ -696,6 +790,8 @@ def _draw_plugins(self):
             else:
                 line1 = 'Track 12 "Lead Vocal 1" Ins.%d "%s (s/s)" Page 1/ ' % (self.slot, SLOW["name"])
                 line2 = "".join(n.ljust(7) for n in names)
+            for ch in range(8):   # each knob's ring, as Logic shows it
+                self.bridge.handle_midi([0xB0, 0x30 + ch, comp_ring(params[ch]) if ch < len(params) else 0], unit)
         lcd(self.bridge, unit, 0, line1.ljust(56)[:56])
         lcd(self.bridge, unit, 56, line2.ljust(56)[:56])
     text = "P%d" % self.across if self.mode == "p1" else "PL" if self.mode == "pl" else "P%d" % self.slot
@@ -712,6 +808,20 @@ def comp_text(p, v, wide=False):
     if isinstance(fmt, tuple):
         return fmt[int(v)]
     return fmt % v if "%" in fmt else fmt
+
+
+def comp_ring(p):
+    """A plug-in setting's V-Pot ring, as Logic shows it: 0 without ends; from the middle
+    for one that goes both ways, else filled from the left."""
+    if len(p) < 6 or isinstance(p[2], tuple) or p[5] <= p[4]:
+        return 0
+    lo, hi, v = p[4], p[5], p[1]
+    if isinstance(p[3], str) and lo > 0:
+        f = math.log(max(v, lo) / lo) / math.log(hi / lo)
+    else:
+        f = (v - lo) / (hi - lo)
+    pos = 1 + int(round(min(1.0, max(0.0, f)) * 10))
+    return (0x10 if lo < 0 < hi else 0x20) | pos
 
 
 def comp_turn(p, d):
@@ -1113,6 +1223,7 @@ def setup(bridge):
     note(bridge, 0, 0x51)          # Undo: there's something to undo
     note(bridge, 0, 0x00 + 6)      # Lead Vx record armed
     note(bridge, SELECTED[0] // 8, 0x18 + SELECTED[0] % 8)      # Lead Vx selected
+    light_automation(bridge)       # its automation: Latch
     for g in SOLOED:               # Snare
         note(bridge, g // 8, 0x08 + g % 8)
     for g in MUTED:                # Pad
@@ -1121,15 +1232,70 @@ def setup(bridge):
         bridge.handle_midi([0xB0, 0x4B - i, code], 0)
 
 
-def timecode(bridge, t):
-    bar = 17 + int(t / 2)
+SHOWN = [""] * 10            # the position display's digits as last sent
+
+
+def digits_at(t):
+    t += 1e-6                 # a position on a sixteenth stays on it
+    bar = 1 + int(t / 2)
     beat = int(t * 2) % 4 + 1
     sub = int(t * 8) % 4 + 1
-    ticks = int(t * 240) % 240
-    digits = "%3d%2d%2d%3d" % (bar, beat, sub, ticks)
-    dots = {2, 4, 6}
-    for i, char in enumerate(digits):
-        bridge.handle_midi([0xB0, 0x49 - i, ord(char) | (0x40 if i in dots else 0)], 0)
+    ticks = int(t * 240) % 240 + 1            # Logic's ticks start at 1
+    return "%3d%2d%2d%3d" % (bar, beat, sub, ticks)
+
+
+def changed_digits(t):
+    """The digits that differ from what's shown, left to right, as Logic sends them (no dots
+    between the groups, only the digits that changed)."""
+    out = []
+    for i, char in enumerate(digits_at(t)):
+        if SHOWN[i] != char:
+            SHOWN[i] = char
+            out.append([0xB0, 0x49 - i, ord(char)])
+    return out
+
+
+def timecode(bridge, t):
+    for msg in changed_digits(t):
+        bridge.handle_midi(msg, 0)
+
+
+async def position_loop(bridge):
+    """Like Logic while playing (measured with Logic 11): the position every 25 or 50 ms,
+    and now and then its digits split across two moments, so a page can see a position that
+    is half old, half new."""
+    loop = asyncio.get_event_loop()
+    last = loop.time()
+    while True:
+        if 0x5E in TRANSPORT_ON:      # the playhead moves only while playing
+            POSITION[0] += loop.time() - last
+        last = loop.time()
+        msgs = changed_digits(POSITION[0])
+        cut = random.randint(1, len(msgs) - 1) if len(msgs) > 1 and random.random() < 0.3 else 0
+        for n, msg in enumerate(msgs):
+            if n and n == cut:
+                await asyncio.sleep(0.004)
+            bridge.handle_midi(msg, 0)
+        await asyncio.sleep(0.025 if random.random() < 0.7 else 0.05)
+
+
+# Bass has volume automation: while playing in Read (or Touch or Latch, untouched) Logic moves
+# its fader, sending a position every 0.1 s (the demo's pace: Logic's own varies).
+AUTOMATED = {3: (9000, 2500)}         # track: middle and swing of its fader
+
+
+def automation_play(bridge, t):
+    if 0x5E not in TRANSPORT_ON:
+        return
+    for g, (middle, swing) in AUTOMATED.items():
+        unit, ch = divmod(g, 8)
+        if AUTOMATION.get(g, "off") == "off" or TOUCHED.get(unit) == ch or g >= len(TRACKS):
+            continue
+        FADERS[g] = int(middle + swing * math.sin(t * 1.3))
+        bridge.handle_midi([0xE0 | ch, FADERS[g] & 0x7F, FADERS[g] >> 7], unit)
+
+
+CLIP = [False]   # --clip: OH (track 3) reaches 0 dB now and then
 
 
 def meters(bridge, t):
@@ -1138,6 +1304,10 @@ def meters(bridge, t):
         if g == 11:   # muted
             continue
         level = int(7 + 4 * abs(math.sin(t * 2.3 + g * 0.9)))
+        if CLIP[0] and g == 2:
+            level = min(12, int(7 + 5.5 * abs(math.sin(t * 1.1))))   # Mackie's top step: 0 dB
+            if level == 12:
+                bridge.handle_midi([0xD0, (ch << 4) | 0x0E], unit)  # and over it: overload
         bridge.handle_midi([0xD0, (ch << 4) | level], unit)
 
 
@@ -1148,6 +1318,8 @@ async def main():
                         help="show strips without tracks, as when the page points past the last track")
     parser.add_argument("--full", action="store_true",
                         help="a track on every strip, as in a project with more tracks than strips")
+    parser.add_argument("--tracks", type=int, metavar="N",
+                        help="a project with N tracks (1 to %d)" % (8 * (1 + EXTENDERS)))
     parser.add_argument("--name-value", action="store_true",
                         help="start with Name/Value on: every track's plug-ins show the slot's label")
     parser.add_argument("--dark-centre", action="store_true",
@@ -1173,19 +1345,25 @@ async def main():
                         help="start in the simulated Gain plug-in of the selected track")
     parser.add_argument("--gain-mono", action="store_true",
                         help="the Gain plug-in is on a mono track (with --gain)")
+    parser.add_argument("--clip", action="store_true",
+                        help="OH (track 3) reaches 0 dB now and then: the red meter tip and peak")
     parser.add_argument("--reverb", type=float, metavar="SECONDS",
                         help="add a plug-in that takes this long to open")
     args = parser.parse_args()
     if args.gain_mono:
         GAIN_PARAMS[:] = [list(p) for p in GAIN_MONO]
     LAG[0] = max(0.0, args.lag)
+    CLIP[0] = args.clip
     if args.reverb is not None:
         INSERTS[2], INSERTS_ON[2], SLOW["delay"] = "SpacD", True, args.reverb
     if args.no_tracks:
         del TRACKS[:]
     DARK_CENTRE[0] = args.dark_centre
-    if args.full:
+    if args.full or args.tracks:
         n = 8 * (1 + EXTENDERS)
+        if args.tracks:
+            n = max(1, min(n, args.tracks))
+            del TRACKS[n:], FADERS[n:], PANS[n:]
         TRACKS.extend("Trk %d" % (i + 1) for i in range(len(TRACKS), n))
         FADERS.extend([10000] * (n - len(FADERS)))
         PANS.extend([6] * (n - len(PANS)))
@@ -1217,10 +1395,11 @@ async def main():
         print("Pairing code: %s" % format_code(pairing.code))
     loop = asyncio.get_event_loop()
     start = loop.time()
+    asyncio.ensure_future(position_loop(bridge))
     while True:
         t = loop.time() - start
-        timecode(bridge, t)
         meters(bridge, t)
+        automation_play(bridge, t)
         await asyncio.sleep(0.1)
 
 

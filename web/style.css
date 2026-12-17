@@ -27,6 +27,10 @@ html, body {
    button has a rule of the same weight below, and has to win. */
 html.dark, .dark body { background: #262626; }
 .dark .bar, .dark #top { background: #101010; border-color: #000; }
+/* the play bar: Logic's dark grey rather than black */
+.dark #top { background: #232323; }
+.dark .seg { background: #000; border-color: #2a2a2a; }
+.dark #transport .btn.pressed { background: #3d3d3d; }
 .dark .btn { background: #373737; border-color: #1a1a1a; }
 .dark .b-undo, .dark .b-save, .dark .b-marker,
 .dark .btn.b-undo.on, .dark .btn.b-save.on, .dark .btn.b-marker.on,
@@ -41,18 +45,26 @@ html.dark, .dark body { background: #262626; }
 .dark .btn.view.pressed { background: #6c6c6c; }
 .dark .strip, .dark .master-box { border-color: #404040; }
 .dark .master-box { background: #262626; }
+.dark .viewport { background: #1b1b1b; }
+.dark .rail { background: #262626; }
 .dark .strip.selected { background: #404040; }
 .dark .name { background: #171717; }
 .dark .meter { background: #171717; }
 .dark .vpot, .dark .send-knob .vpot { background: #171717; border-color: #4f4f4f; }
+.dark .send-knob.empty .vpot { background: transparent; }
 .dark .track { background: #080808; border-color: #404040; }
-.dark .grip { background-color: #262626; }
-.dark .more { background: #373737; }
-.dark .scrollbar { background: #101010; }
-.dark .plugins, .dark .eq, .dark .send-picker { background: #1e1e1e; }
+.dark .overview, .dark .ov-corner { background: #101010; }
+.dark .mini-bar { background: #000; }
+.dark .mini { background: #1e1e1e; }
+.dark .mini.selected { background: #4a4a4a; }
+.dark .plugins, .dark .eq, .dark .send-popup { background: #1e1e1e; }
+.dark .send-popup { border-color: #4f4f4f; }
 .dark .plugins, .dark .eq-head { border-color: #000; }
 .dark .send-bus { background: #373737; }
-.dark .tempo-panel, .dark .tempo-notice { background: #1e1e1e; border-color: #4f4f4f; }
+.dark .tempo-panel, .dark .tempo-notice { background: #232323; border-color: #000; }
+.dark .tempo-panel .btn { background: #333; border-color: #333; }
+.dark .tempo-panel .btn.pressed { background: #444; border-color: #444; }
+.dark .tempo-value { background: #000; border-color: #2a2a2a; }
 .dark .empty-hint { background: rgba(30, 30, 30, 0.96); }
 .dark .paused-box { background: #1e1e1e; border-color: #4f4f4f; }
 .dark .pair { background: #1e1e1e; }
@@ -64,7 +76,7 @@ html.dark, .dark body { background: #262626; }
   background: #2d2d2d;
   overflow: hidden;
 }
-#top { top: 0; background: #14140f; border-bottom: 1px solid #1c1c1c; }
+#top { top: 0; background: #2a2a2a; border-bottom: 1px solid #1c1c1c; }
 #bottom { bottom: 0; border-top: 1px solid #1c1c1c; }
 
 /* ---------- status ---------- */
@@ -75,6 +87,8 @@ html.dark, .dark body { background: #262626; }
   font-size: 12px;
   color: #b0b0b0;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #status-dot {
   display: inline-block;
@@ -88,7 +102,7 @@ html.dark, .dark body { background: #262626; }
 #status.bridge #status-dot { background: #e2a72e; }
 #status.logic #status-dot { background: #4bd963; }
 
-/* ---------- 7-segment style displays ---------- */
+/* ---------- the displays: the tempo and the position, each in a dark rounded box ---------- */
 #displays {
   position: absolute;
   top: 0;
@@ -97,16 +111,15 @@ html.dark, .dark body { background: #262626; }
 .seg {
   display: inline-block;
   font-family: Menlo, Monaco, "Courier New", monospace;
-  color: #ff9a2e;
-  background: #000;
-  border: 1px solid #333;
-  border-radius: 3px;
-  padding: 0 8px;
+  color: #e6e6e6;
+  background: #161616;
+  border: 1px solid #111;
+  border-radius: 6px;
+  padding: 0 10px;
   white-space: pre;
-  vertical-align: middle;
+  vertical-align: top;
 }
-#assign { margin-right: 8px; color: #67c1ff; }
-#tempo { margin-left: 8px; color: #7ddb9c; border-color: #4a4a4a; }
+#tempo { margin-right: 6px; }
 
 /* ---------- tempo keypad (tempo.js) ---------- */
 .tempo-shade { position: absolute; z-index: 20; display: none; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.35); }
@@ -114,33 +127,44 @@ html.dark, .dark body { background: #262626; }
   position: absolute;
   z-index: 21;
   display: none;
-  background: #2d2d2d;
-  border: 1px solid #5a5a5a;
-  border-radius: 8px;
+  background: #2a2a2a;
+  border: 1px solid #1c1c1c;
+  border-radius: 12px;
+  -webkit-box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
   -webkit-box-sizing: border-box;
   -moz-box-sizing: border-box;
   box-sizing: border-box;
 }
-.tempo-panel .btn { font-size: 18px; }
-.tempo-panel .step { background: #2b4a66; border-color: #4a7ba6; color: #fff; font-size: 32px; }
-.tempo-panel .clear { background: #4a2626; border-color: #8a4040; color: #ffb3b3; }
-.tempo-panel .set { background: #1f4a30; border-color: #35764e; color: #9fd9b4; }
-.tempo-panel .tap { background: #4a3c1f; border-color: #8a6d35; color: #ffd68a; }
-.tempo-panel .step.pressed { background: #4a7ba6; }
-.tempo-panel .clear.pressed { background: #8a4040; }
-.tempo-panel .tap.pressed { background: #8a6d35; color: #fff; }
-.tempo-panel .set.on { background: #4bd963; border-color: #4bd963; color: #06210f; }
+/* the keys: flat, as the play bar's buttons; colour only as a dark tint, as when lit there */
+.tempo-panel .btn { background: #3a3a3a; border-color: #3a3a3a; border-radius: 8px; color: #e6e6e6; font-size: 20px; font-weight: normal; }
+.tempo-panel .btn.pressed { background: #555; border-color: #555; }
+.tempo-panel .btn.step { font-size: 30px; }
+.tempo-panel .btn.clear { background: #57211f; border-color: #57211f; color: #ff6a60; font-size: 17px; }
+.tempo-panel .btn.tap { background: #4d4016; border-color: #4d4016; color: #f5c842; font-size: 17px; }
+.tempo-panel .btn.set { color: #8a8a8a; font-size: 17px; }
+.tempo-panel .btn.set.on { background: #24472b; border-color: #24472b; color: #4bd963; }
+.tempo-panel .btn.clear.pressed { background: #7a2e2b; border-color: #7a2e2b; }
+.tempo-panel .btn.tap.pressed { background: #6d5a1f; border-color: #6d5a1f; }
+.tempo-panel .btn.set.on.pressed { background: #2f6b3a; border-color: #2f6b3a; }
+/* the value: a dark rounded box, as the tempo's in the bar */
 .tempo-value {
   position: absolute;
   left: 10px;
   right: 10px;
-  top: 8px;
+  top: 10px;
   height: 34px;
-  line-height: 34px;
+  line-height: 32px;
   font-family: Menlo, Monaco, "Courier New", monospace;
   font-size: 20px;
   text-align: center;
-  color: #7ddb9c;
+  color: #e6e6e6;
+  background: #161616;
+  border: 1px solid #111;
+  border-radius: 6px;
+  -webkit-box-sizing: border-box;
+  -moz-box-sizing: border-box;
+  box-sizing: border-box;
 }
 .tempo-value.typing { color: #fff; }
 .tempo-notice {
@@ -152,9 +176,11 @@ html.dark, .dark body { background: #262626; }
   width: 280px;
   margin-left: -140px;
   padding: 18px 16px 16px;
-  background: #2d2d2d;
-  border: 1px solid #5a5a5a;
-  border-radius: 8px;
+  background: #2a2a2a;
+  border: 1px solid #1c1c1c;
+  border-radius: 12px;
+  -webkit-box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
   color: #d0d0d0;
   font-size: 15px;
   line-height: 21px;
@@ -164,7 +190,8 @@ html.dark, .dark body { background: #262626; }
   box-sizing: border-box;
 }
 .tempo-notice b { display: block; margin-bottom: 6px; color: #fff; font-size: 16px; }
-.tempo-notice .btn { position: static; margin-top: 14px; height: 40px; line-height: 38px; font-size: 15px; }
+.tempo-notice .btn { position: static; margin-top: 14px; height: 40px; line-height: 38px; font-size: 15px; font-weight: normal; background: #3a3a3a; border-color: #3a3a3a; border-radius: 8px; }
+.tempo-notice .btn.pressed { background: #555; border-color: #555; }
 
 /* ---------- buttons ---------- */
 .btn {
@@ -190,7 +217,6 @@ html.dark, .dark body { background: #262626; }
 .btn.b-rec.on, .btn.b-rec.blink, .btn.b-record.on, .btn.b-record.blink { background: #e5413b; border-color: #e5413b; }
 .btn.b-solo.on, .btn.b-solo.blink, .btn.b-solo_any.on { background: #f0c330; border-color: #f0c330; }
 .btn.b-mute.on, .btn.b-mute.blink, .btn.b-unmute_all.on { background: #3d9bf0; border-color: #3d9bf0; }
-.btn.b-select.on, .btn.b-select.blink { background: #e8e8e8; border-color: #e8e8e8; }
 .btn.b-play.on, .btn.b-cycle.on, .btn.b-click.on { background: #4bd963; border-color: #4bd963; }
 .btn.b-cycle.on { background: #f0c330; border-color: #f0c330; }
 /* the bottom bar's other buttons: the same grey as the views, so they don't look switched off */
@@ -233,6 +259,24 @@ html.dark, .dark body { background: #262626; }
 .i-ff { border-left: 10px solid currentColor; }
 .i-rew { border-right: 10px solid currentColor; }
 
+/* the play bar: plain icons with no frame, lit on a dark tint, as in Logic Remote */
+#transport .btn { background: transparent; border-color: transparent; border-radius: 8px; color: #c8c8c8; }
+#transport .btn.pressed { background: #444; }
+#transport .btn.on, #transport .btn.blink { background: #4a4a4a; border-color: #4a4a4a; color: #fff; }
+#transport .b-stop { color: #a8a8a8; }
+#transport .icon { margin: 0 1px; }
+#transport .i-play { border-top-width: 10px; border-bottom-width: 10px; border-left-width: 16px; }
+#transport .i-stop { width: 15px; height: 15px; border-radius: 2px; }
+#transport .i-rec { width: 18px; height: 18px; border-radius: 9px; }
+#transport .svg-icon { display: inline-block; vertical-align: middle; }
+#transport .btn.b-play.on { background: #24472b; border-color: #24472b; color: #4bd963; }
+#transport .btn.b-record.on, #transport .btn.b-record.blink { background: #57211f; border-color: #57211f; }
+#transport .btn.b-record.on .i-rec, #transport .btn.b-record.blink .i-rec { background: #ff4a40; }
+/* lit: the button in a dark tint of its colour, the icon in the colour itself */
+#transport .btn.b-cycle.on, #transport .btn.b-cycle.blink { background: #4d4016; border-color: #4d4016; color: #f5c842; }
+#transport .btn.b-click.on, #transport .btn.b-click.blink { background: #3b2a5e; border-color: #3b2a5e; color: #b98cff; }
+#transport .btn.b-low_latency.on, #transport .btn.b-low_latency.blink { background: #5a3214; border-color: #5a3214; color: #ff9a3c; }
+
 /* ---------- channel strips ---------- */
 #strips { position: absolute; left: 0; right: 0; }
 .strip {
@@ -255,6 +299,19 @@ html.dark, .dark body { background: #262626; }
 }
 .name { color: #fff; background: #393939; font-weight: bold; }
 .strip.selected .name { color: #111; background: #e8e8e8; }
+.num {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  text-align: center;
+  white-space: pre;
+  overflow: hidden;
+  font-family: Menlo, Monaco, "Courier New", monospace;
+  color: #9a9a9a;
+  pointer-events: none;
+}
+.strip.selected .num { color: #6a6a6a; }
+.strip.empty .num { display: none !important; }
 
 .vpot {
   position: absolute;
@@ -277,19 +334,28 @@ html.dark, .dark body { background: #262626; }
   -webkit-transform-origin: 50% 100%;
   -ms-transform-origin: 50% 100%;
   transform-origin: 50% 100%;
+  /* glides between the ring's steps instead of jumping */
+  -webkit-transition: -webkit-transform .15s ease-out;
+  transition: transform .15s ease-out;
 }
 /* centred: the line becomes a small vertical stripe at the top of the rim */
 .vpot.center .pointer { top: -2px; height: 20%; min-height: 7px; }
 .vpot.pressed { background: #565656; }
-/* the held knob's value (the pan), above it where a finger doesn't cover it */
-.vpot .tip {
+/* with a ring (drawn by surface.js): the face inside it, a light pointer on the face; the
+   ring says where the pan is, centred too */
+.vpot.ringed, .dark .vpot.ringed { background: transparent; border: 0; }
+.vpot-ring { position: absolute; pointer-events: none; }
+.vpot-face { position: absolute; border-radius: 50%; background: #747474; pointer-events: none; }
+.dark .vpot-face { background: #555; }
+.vpot.pressed .vpot-face { background: #8c8c8c; }
+.dark .vpot.pressed .vpot-face { background: #6a6a6a; }
+.vpot.ringed .pointer, .vpot.ringed.center .pointer { min-height: 0; background: #1c1c1c; width: 2px; margin-left: -1px; }
+/* the held knob's value (the pan), above it where a finger doesn't cover it; in a layer over
+   the page (placed by surface.js), so the strips never clip it under the overview */
+.tip-layer { position: absolute; left: 0; top: 0; z-index: 15; }
+.knob-tip {
   display: none;
   position: absolute;
-  bottom: 100%;
-  left: -10px;
-  right: -10px;
-  z-index: 6;
-  margin-bottom: 4px;
   padding: 3px 0;
   background: #f0f0f0;
   color: #1c1c1c;
@@ -303,7 +369,6 @@ html.dark, .dark body { background: #262626; }
 }
 
 /* short screens (see d.compact in surface.js) */
-.compact .strip .grip { display: none; }
 /* the Plug-ins and Sends views: the strips keep their names and buttons, the panel
    below shows the selected track's plug-ins, a plug-in's settings or its sends */
 .panel-view .strip .vpot,
@@ -311,13 +376,34 @@ html.dark, .dark body { background: #262626; }
 .panel-view .strip .ruler,
 .panel-view .strip .zone,
 .panel-view .strip .cap,
-.panel-view .strip .meter { display: none; }
+.panel-view .strip .meter,
+.panel-view .strip .peak { display: none; }
 .panel-view .master .track,
 .panel-view .master .ruler,
 .panel-view .master .zone,
 .panel-view .master .cap { display: block; }
 .plugins { position: absolute; background: #2d2d2d; border-top: 1px solid #1c1c1c; }
+/* a phone on its side: the strips beside the plug-ins, without their knobs */
+.side-view .strip .vpot { display: none; }
 .plugins.side { border-top: 0; border-left: 1px solid #1c1c1c; }
+.plugins.full { z-index: 8; border-top: 0; border-left: 0; }
+/* Full Screen: only four corners, no button around them, pointing out, or in while full
+   screen; dimmed while pressed */
+.btn.plugins-full, .dark .btn.plugins-full, .btn.plugins-full.pressed {
+  background: transparent;
+  border-color: transparent;
+}
+.btn.plugins-full.pressed i { opacity: 0.5; }
+/* each corner 6px across with a clear gap between them, so they don't close into a square */
+.plugins-full i { position: absolute; width: 4px; height: 4px; border: 0 solid #e0e0e0; }
+.plugins-full .c0 { left: 8px; top: 8px; border-width: 2px 0 0 2px; }
+.plugins-full .c1 { right: 8px; top: 8px; border-width: 2px 2px 0 0; }
+.plugins-full .c2 { left: 8px; bottom: 8px; border-width: 0 0 2px 2px; }
+.plugins-full .c3 { right: 8px; bottom: 8px; border-width: 0 2px 2px 0; }
+.plugins-full.is-full .c0 { left: 7px; top: 7px; border-width: 0 2px 2px 0; }
+.plugins-full.is-full .c1 { right: 7px; top: 7px; border-width: 0 0 2px 2px; }
+.plugins-full.is-full .c2 { left: 7px; bottom: 7px; border-width: 2px 2px 0 0; }
+.plugins-full.is-full .c3 { right: 7px; bottom: 7px; border-width: 2px 0 0 2px; }
 .plugins-head, .plugins-body { position: absolute; }
 .plugins-back { font-size: 15px; }
 .plugins-back { padding-left: 18px; }
@@ -372,30 +458,76 @@ html.dark, .dark body { background: #262626; }
   width: 10px; height: 10px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; }
 .plugin-tile.slot .tile-switch:after { content: ''; position: absolute; left: 14px; top: 50%; margin-top: -9px;
   width: 2px; height: 8px; background: currentColor; }
-/* Sends: a knob for each send of the selected track (sendknobs.js) */
+/* Sends: a knob for each send of the selected track, its bus under it (sendknobs.js) */
 .send-bus:after {
-  content: ''; display: inline-block; margin-left: 5px; vertical-align: middle;
-  border: 4px solid transparent; border-top-color: #b0b0b0; border-bottom-width: 0;
+  content: ''; display: inline-block; margin-left: 4px; vertical-align: middle;
+  border: 3px solid transparent; border-top-color: #b0b0b0; border-bottom-width: 0;
 }
-.send-add .vpot { border-style: dashed; color: #b0b0b0; font-size: 30px; text-align: center; }
-.send-add .send-level { color: #b0b0b0; }
+/* No send here: a placeholder to pick one */
+.send-plus { display: none; position: absolute; }
+.send-plus-bar { position: absolute; background: #9a9a9a; border-radius: 1px; }
+.send-knob.empty .vpot { border-style: dashed; background: transparent; cursor: pointer; }
+.send-knob.empty .send-bus { color: #9a9a9a; background: transparent; border: 1px dashed #6a6a6a; box-sizing: border-box; }
 .send-knob.walking .vpot, .send-knob.walking .send-level { opacity: 0.35; }
-.send-picker { position: absolute; background: #2d2d2d; overflow: hidden; }
-.send-picker .btn { position: absolute; font-size: 12px; }
-.send-picker .btn div { overflow: hidden; white-space: nowrap; }
-.send-sub { font-size: 10px; font-weight: normal; color: #b0b0b0; }
-.send-picker .here .send-sub { color: #0c1f10; }
-.send-picker .btn.here { background: #4bd963; border-color: #4bd963; color: #0c1f10; }
 .send-knobs { overflow: hidden; }
 .send-knob { position: absolute; text-align: center; }
-.send-bus, .send-level { position: absolute; line-height: 18px; white-space: nowrap; overflow: hidden; font-weight: bold; }
-.send-bus { color: #f0f0f0; font-size: 13px; line-height: 26px; background: #454545; border-radius: 4px; }
-.send-level { color: #4bd963; font-size: 14px; }
+.send-bus, .send-level { position: absolute; white-space: nowrap; overflow: hidden; font-weight: bold; }
+.send-bus { color: #f0f0f0; font-size: 12px; background: #454545; border-radius: 11px; cursor: pointer; }
+.send-level { color: #4bd963; font-size: 12px; }
 .send-knob .vpot { background: #1f1f1f; border-color: #4a4a4a; }
 .send-knob .vpot.pressed { background: #454545; }
-.send-knob .pointer { width: 4px; margin-left: -2px; }
+.send-knob .pointer { width: 3px; margin-left: -1px; }
 .send-knob.off .send-bus, .send-knob.off .send-level { color: #8c8c8c; }
 .send-knob.off .pointer { background: #8c8c8c; }
+/* with a ring, as the pan knobs; an empty one keeps its dashed circle and its + */
+.send-knob .vpot.ringed, .dark .send-knob .vpot.ringed { background: transparent; border: 0; }
+.send-knob.empty .vpot.ringed, .dark .send-knob.empty .vpot.ringed { border: 2px dashed #4a4a4a; }
+.dark .send-knob.empty .vpot.ringed { border-color: #4f4f4f; }
+.send-knob.empty .vpot-ring, .send-knob.empty .vpot-face { display: none; }
+/* a track's automation mode (automation.js): the AUTO button, lit in Logic's colour for the
+   selected track's mode, and its pop-up */
+.btn.b-auto.m-read { background: #4bd963; border-color: #4bd963; color: #0c1f10; }
+.btn.b-auto.m-touch { background: #f0a030; border-color: #f0a030; color: #2a1800; }
+.btn.b-auto.m-latch { background: #b48cf0; border-color: #b48cf0; color: #1e1030; }
+.btn.b-auto.m-write { background: #e5413b; border-color: #e5413b; color: #fff; }
+.btn.b-auto.pressed { background: #6c6c6c; border-color: #6c6c6c; color: #e0e0e0; }
+.auto-shade { position: absolute; z-index: 22; display: none; background: rgba(0, 0, 0, 0.35); }
+.auto-popup {
+  position: absolute; z-index: 23; display: none; overflow: hidden; background: #2d2d2d;
+  border: 1px solid #555; border-radius: 12px;
+  -webkit-box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+}
+.dark .auto-popup { background: #1e1e1e; border-color: #4f4f4f; }
+.auto-title { position: absolute; color: #f0f0f0; font-size: 13px; font-weight: bold; text-align: center; white-space: nowrap; overflow: hidden; }
+.auto-row { position: absolute; font-size: 14px; border-radius: 8px; }
+.btn.auto-row.here.m-off { background: #e0e0e0; border-color: #e0e0e0; color: #111; }
+.btn.auto-row.here.m-read { background: #4bd963; border-color: #4bd963; color: #0c1f10; }
+.btn.auto-row.here.m-touch { background: #f0a030; border-color: #f0a030; color: #2a1800; }
+.btn.auto-row.here.m-latch { background: #b48cf0; border-color: #b48cf0; color: #1e1030; }
+.btn.auto-row.here.m-write { background: #e5413b; border-color: #e5413b; color: #fff; }
+.btn.auto-row.pressed { background: #6c6c6c; border-color: #6c6c6c; }
+.auto-warning { position: absolute; color: #e0e0e0; font-size: 13px; line-height: 17px; text-align: center; padding-bottom: 4px; }
+.btn.auto-row.auto-write { background: #e5413b; border-color: #e5413b; color: #fff; }
+.btn.auto-row.auto-write.pressed { background: #6c6c6c; border-color: #6c6c6c; }
+
+/* the pop-up to pick a send's bus (sendpicker.js) */
+.send-picker { position: absolute; z-index: 5; overflow: hidden; }
+.send-shade { position: absolute; background: rgba(0, 0, 0, 0.4); }
+.send-popup {
+  position: absolute; overflow: hidden; background: #2d2d2d;
+  border: 1px solid #555; border-radius: 16px;
+  -webkit-box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+}
+.send-popup .plugins-title { font-size: 13px; }
+.send-list { position: absolute; overflow: hidden; }
+.send-list > div { position: absolute; left: 0; top: 0; }
+.send-picker .btn { position: absolute; font-size: 12px; border-radius: 10px; }
+.send-picker .btn div { overflow: hidden; white-space: nowrap; }
+.send-sub { font-size: 9px; font-weight: normal; color: #b0b0b0; }
+/* the arrow of a row that opens more buses */
+.send-arrow { position: absolute; top: 0; right: 10px; font-size: 20px; font-weight: normal; }
+.send-picker .here .send-sub { color: #0c1f10; }
+.send-picker .btn.here { background: #4bd963; border-color: #4bd963; color: #0c1f10; }
 
 .track {      /* a thin slot, so it doesn't look like a meter */
   position: absolute;
@@ -419,11 +551,43 @@ html.dark, .dark body { background: #262626; }
   height: 0;
   background: #4bd963;
 }
-.meter .level.hot { background: #f0c330; }
-.meter .level.clip { background: #e5413b; }
+/* the colours stay where they are on the meter, as in Logic: the level only uncovers them.
+   Mackie Control's steps put -20 dB at 42% (all green), -4 and -2 dB at 83% and 92%
+   (yellow at the top), and 0 dB at the top (the red tip). The gradient is as tall as the
+   meter (its size is set in surface.js). The overview's small meters colour the whole bar. */
+.meter .level, .meter .level.hot, .meter .level.clip {
+  background-color: #4bd963;
+  background-image: -webkit-gradient(linear, 0 100%, 0 0, color-stop(0, #4bd963), color-stop(0.74, #4bd963),
+                                     color-stop(0.8, #e6d23a), color-stop(0.93, #e6d23a), color-stop(0.96, #e5413b));
+  background-image: -webkit-linear-gradient(bottom, #4bd963 0%, #4bd963 74%, #e6d23a 80%, #e6d23a 93%, #e5413b 96%);
+  background-image: linear-gradient(to top, #4bd963 0%, #4bd963 74%, #e6d23a 80%, #e6d23a 93%, #e5413b 96%);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+}
+
+/* the highest level since the last reset, just over the meter (green, yellow at the top step,
+   a red C once Logic says the track went over 0 dB); under
+   the fader cap, which passes over it at the top of its travel on phones */
+.peak {
+  position: absolute;
+  z-index: 2;
+  background: #1c1c1c;
+  border-radius: 2px;
+  color: #d0d0d0;
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.peak { color: #4bd963; font-weight: bold; }
+.peak.top { color: #e6d23a; }
+.peak.over { color: #e5413b; }
+.strip.empty .peak { opacity: 0.3; }
+.btn.b-auto .svg-icon { display: inline-block; vertical-align: middle; }
 
 .cap {
   position: absolute;
+  z-index: 3;
   /* The color shows through the two images, so that .touched can change it: ridges (a dark and a
      light line every 4px), and light from above on two rounded halves with a groove between. */
   background-color: #b4b4b4;
@@ -474,7 +638,6 @@ html.dark, .dark body { background: #262626; }
   white-space: nowrap;
   pointer-events: none;
 }
-.vpot .tip.below { bottom: auto; top: 100%; margin: 4px 0 0; }
 .cap.unknown { opacity: 0.35; }
 
 .scale {
@@ -485,8 +648,8 @@ html.dark, .dark body { background: #262626; }
 }
 
 /* ---------- scrolling strips ---------- */
-.viewport { position: absolute; overflow: hidden; }
-.rail { position: absolute; left: 0; top: 0; }
+.viewport { position: absolute; overflow: hidden; background: #3a3a3a; }  /* shows past an end in a stretch */
+.rail { position: absolute; left: 0; top: 0; background: #474747; }
 
 /* strips without a track (see updateEmpty in surface.js) */
 .strip.empty .name { color: #a0a0a0; font-weight: normal; }
@@ -509,39 +672,52 @@ html.dark, .dark body { background: #262626; }
 .empty-hint b { display: block; margin-bottom: 4px; color: #f0f0f0; font-size: 15px; }
 .empty-hint .empty-first { position: static; display: block; margin-top: 10px; padding: 10px; font-size: 14px; color: #f0f0f0; }
 .pan-zone { position: absolute; z-index: 2; }   /* swipe over the names to scroll */
-.scrollbar { position: absolute; z-index: 3; background: #2d2d2d; display: none; }
-.scrollbar .thumb { position: absolute; top: 0; background: #b0b0b0; border-radius: 2px; }
-.all-label { position: absolute; color: #b0b0b0; font-weight: bold; text-align: center; }
+
+/* ---------- the overview above the strips: every strip with a small meter ---------- */
+.overview, .ov-corner { position: absolute; background: #2d2d2d; overflow: hidden; }
+.overview { cursor: pointer; }
+/* each track in a dark grey cell, so the row reads as tracks */
+.mini { position: absolute; top: 0; border-radius: 3px; background: #3a3a3a; }
+.mini.selected { background: #6c6c6c; }
+.mini.empty { opacity: 0.3; }
+.mini-bar {
+  position: absolute;
+  background: #141414;
+  overflow: hidden;
+  -webkit-box-sizing: border-box;
+  -moz-box-sizing: border-box;
+  box-sizing: border-box;
+}
+.mini .level {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: #4bd963;
+}
+.mini .level.hot { background: #f0c330; }
+.mini .level.clip { background: #e5413b; }
+/* a red cap once the track has clipped (until the peaks are reset) */
+.mini.clipped .mini-bar { border-top: 3px solid #e5413b; }
+.mini.muted .level { opacity: 0.45; }
+.mini-num {
+  position: absolute;
+  color: #a0a0a0;
+  text-align: center;
+  white-space: nowrap;
+}
+.mini-num.selected { color: #fff; font-weight: bold; }
+/* Mute and Solo light the track number, as their buttons light */
+.mini-num span { padding: 0 2px; border-radius: 2px; }
+.mini-num.muted span { background: #3d9bf0; color: #fff; }
+.mini-num.soloed span { background: #f0c330; color: #1c1c1c; }
+/* the strips that aren't on screen */
+.ov-shade { position: absolute; top: 0; display: none; background: rgba(0, 0, 0, 0.6); }
 .master-box { position: absolute; background: #474747; border-left: 1px solid #1c1c1c; }
 
 /* ---------- fader scale (image drawn by surface.js) ---------- */
 .ruler { position: absolute; background-repeat: no-repeat; pointer-events: none; }
-
-/* ---------- grip band under the names: swipe here to scroll ---------- */
-.grip {
-  position: absolute;
-  border-radius: 3px;
-  background-color: #393939;
-  /* vertical ridges, like a knurled wheel */
-  background-image: -webkit-linear-gradient(left, #6c6c6c 0, #6c6c6c 1px, transparent 1px, transparent 4px);
-  background-image: linear-gradient(to right, #6c6c6c 0, #6c6c6c 1px, transparent 1px, transparent 4px);
-  -webkit-background-size: 4px 100%;
-  background-size: 4px 100%;
-}
-.panning .grip { background-color: #565656; }
-.more {
-  position: absolute;
-  z-index: 1;   /* under the swipe zone, so touches on it still scroll */
-  display: none;
-  text-align: center;
-  font-size: 18px;
-  font-weight: bold;
-  color: #fff;
-  background: #393939;
-  pointer-events: none;
-}
-.more-left { border-radius: 0 4px 4px 0; }
-.more-right { border-radius: 4px 0 0 4px; }
 
 /* go-to-beginning icon: a bar before a left triangle */
 .i-bar { width: 3px; height: 14px; background: currentColor; margin-right: 1px; }
@@ -597,6 +773,11 @@ html.dark, .dark body { background: #262626; }
 .pu.grid .pu-value { font-size: 12px; }
 .pu-more { cursor: pointer; font-size: 12px; text-transform: none; }
 .pu-title { font-size: 12px; }
+.pu-lights { position: absolute; text-align: center; white-space: nowrap; overflow: hidden; }
+.pu-light { display: inline-block; margin: 0 9px; color: #a9b7c7; font-size: 11px; }
+.pu-light i { display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 3px;
+              background: #3a4a5c; vertical-align: 1px; }
+.pu-light.on i { background: #9bf0c3; box-shadow: 0 0 5px #9bf0c3; }
 .pu-gain .pu-section { border-left: none; }   /* one group, as in Logic */
 .pu-gain .pu-value { color: #9bf0c3; }
 .pu-gain .pu-button { font-size: 12px; }
@@ -606,11 +787,16 @@ html.dark, .dark body { background: #262626; }
   background-image: -webkit-linear-gradient(top, #34598b, #213d63);
   background-image: linear-gradient(to bottom, #34598b, #213d63); }
 .pu-comp .pu-section { border-left-color: #3a5f8f; }
-.pu-comp .pu-label { color: #eef3f8; text-transform: uppercase; font-size: 11px; }
-.pu-comp .pu-value { color: #c9d8ea; font-size: 12px; }
+.pu-comp .pu-label { color: #eef3f8; text-transform: uppercase; font-size: 10px; font-weight: bold;
+  letter-spacing: 1px; }
+.pu-comp .pu-value { color: #c9d8ea; font-size: 12px; letter-spacing: 0.3px; }
+.pu-comp .pu-toggle .pu-button { border-radius: 5px; font-weight: bold; letter-spacing: 0.5px; }
+.pu-comp.grid .pu-label { letter-spacing: 0; text-overflow: ellipsis; }   /* name and value share a line */
+.pu-comp.grid .pu-value { letter-spacing: 0; }
 .pu-comp.grid .pu-knob, .pu-comp.grid .pu-slider, .pu-comp.grid .pu-toggle { background: #34598b; }
 /* The Circuit Types: a row of buttons, in two lines when there's room */
-.pu-comp .pu-choice .pu-button { text-transform: none; font-size: 11px; }
+.pu-comp .pu-choice .pu-button { text-transform: none; font-size: 11px; font-weight: bold;
+  border-radius: 5px; -webkit-box-sizing: border-box; -moz-box-sizing: border-box; box-sizing: border-box; }
 .pu-comp .pu-choice .pu-button.two { white-space: pre; }
 .pu-comp.grid .pu-choice { background: none; }
 /* ...and each its colours, as Logic's (comp.js CIRCUITS): Platinum Digital is the blue above */
@@ -771,3 +957,20 @@ html.dark, .dark body { background: #262626; }
 .pair-button[disabled] { opacity: 0.5; }
 .pair-message { min-height: 20px; margin-top: 16px; font-size: 15px; color: #b0b0b0; }
 .pair-error { color: #e5413b; }
+
+/* The timeline (timeline.js): a ruler over the top of the strips, under the bar position */
+#timecode { cursor: pointer; }
+#timecode.open { border-color: #f0f0f0; }
+.timeline-shade { position: absolute; z-index: 15; background: rgba(0, 0, 0, 0.35); }
+.timeline { position: absolute; z-index: 16; overflow: hidden; background: #1e1e1e; border-bottom: 1px solid #000;
+  -webkit-box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5); }
+.timeline-track { position: absolute; overflow: hidden; cursor: pointer; }
+.timeline-ruler { position: absolute; -webkit-transform: translate3d(0, 0, 0); }
+.timeline-head { position: absolute; background: #ffffff; -webkit-transform: translate3d(0, 0, 0); }
+.timeline-mid { position: absolute; background: #ffffff; }
+.timeline-tip { position: absolute; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent;
+  border-top: 8px solid #ffffff; }
+.timeline-mid.seeking { background: #f0a030; }
+.timeline-tip.seeking { border-top-color: #f0a030; }
+.timeline-note { position: absolute; z-index: 16; display: none; background: rgba(30, 30, 30, 0.92); color: #e0e0e0;
+  font-size: 13px; text-align: center; white-space: nowrap; overflow: hidden; }
