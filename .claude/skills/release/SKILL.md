@@ -23,8 +23,11 @@ GitHub also lists its own "Source code" files on every release; they can't be re
    must fail (no output, exit 1), and `git grep -n "LegacyRemoteBeta\|icon-beta" origin/next -- ':!.claude'`
    must find nothing. Then merge `origin/next` into `main` (as the user asked).
    Pick the version: a new feature raises the middle number (0.4.0), fixes only the last (0.4.1).
-   Compare with the board's In next column (see `track-task`): each card there should match work
-   in the log. Tell the user about any that don't.
+   Write down the release's tickets now, from the board (see `track-task`): every card in
+   **In Beta** and **In next**, plus any website card still in In Progress that is already live.
+   Each should match work in the log; tell the user about any that don't, and about work in the
+   log with no card. This list, not the open issues, is what goes in "Tickets:" (step 7), the
+   notes (step 8) and the board (step 10). Ideas, To Do and In Progress cards are not in it.
 2. **Docs.** This is when docs catch up: guide, README.md, docs/index.html, docs/protocol.md,
    web/README.md, macos/README.md. Issues labelled "Docs Out of Date" say what's behind; remove
    the label once they're caught up. Keep the "Beta" stamp until 1.0 is on the App Store.
@@ -49,7 +52,7 @@ GitHub also lists its own "Source code" files on every release; they can't be re
    io.github.bsalgueiro.legacy-remote, x86_64 and arm64): `codesign -dvv`, `codesign --verify
    --deep --strict` and `lipo -archs`.
 7. **Commit and tag** on `main`: commit "Version X.Y.Z: <what's new>" with
-   "Tickets: #…" (every ticket in the release) in the body, `git tag vX.Y.Z`,
+   "Tickets: #…" (the list from step 1) in the body, `git tag vX.Y.Z`,
    push `main` and the tag, then merge `main` into `next` and push `next`, so `next` has the
    version bump, and merge `next` into `dev`. Delete the branches that went out
    (`git branch --merged main`), here and on GitHub, but never `main`, `next`, `dev` or
@@ -66,11 +69,13 @@ GitHub also lists its own "Source code" files on every release; they can't be re
      --title "Legacy Remote X.Y.Z" --notes-file <notes>
    ```
 
-10. **Board.** Archive the cards already in Released (the previous release), then for each card
-    that went out: set Release to X.Y.Z, close its issue and move it to Released (`track-task`,
-    "At a release").
+10. **Board.** Not optional: the release isn't done until this is. Archive the cards already in
+    Released (the previous release), then for each ticket from step 1: set Release to X.Y.Z (not
+    for website cards), close its issue and move it to Released (`track-task`, "At a release").
+    Then list the board again: In Beta and In next must be empty (except work merged into `next`
+    after the release started).
 11. **Confirm:** `gh release view vX.Y.Z` is Latest and not a draft; both public downloads' sha256
     match `dist/Legacy-Remote.zip` and `dist/Legacy-Remote-Full.zip`; the live site shows the new
     docs and picture.
-12. Tell the user it's out, with the release link, and that the app needs quitting and
+12. Only after steps 10 and 11, tell the user it's out, with the release link, and that the app needs quitting and
     reopening (and devices reloading) to run the new version.
