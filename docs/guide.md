@@ -406,8 +406,8 @@ strips; tap it again to bring them back.
   - Mackie Control doesn't send a plug-in's gain reduction, so the Compressor's, DeEsser 2's and
     the Adaptive Limiter's meters are worked out from the selected track's level and the
     settings: a guide to how hard they work, not a reading.
-  - **Tiles** shows the same settings one by one, as plain knobs and buttons, and **Graph** goes
-    back.
+  - **Controls** (Ctrl on a small screen) shows the same settings one by one, as plain knobs and
+    buttons, and **Graph** goes back.
   - On a phone the controls become compact rows, a page at a time.
 
   <img src="images/ipad-plugin-settings.png" alt="The Compressor laid out like Logic's window: Circuit Type buttons, the gain reduction meter and knobs" width="600">
