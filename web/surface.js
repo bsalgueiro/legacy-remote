@@ -590,7 +590,7 @@
     var g = s.g;
     var cls = 'mini' + (state.leds[ledKey('select', g)] ? ' selected' : '') +
       (state.leds[ledKey('mute', g)] ? ' muted' : '') +
-      (s.peak >= 12 ? ' clipped' : '') + (s.empty ? ' empty' : '');
+      (s.over ? ' clipped' : '') + (s.empty ? ' empty' : '');
     if (s.mini.className !== cls) {
       s.mini.className = cls;
     }
@@ -1581,14 +1581,15 @@
   var meterLoop = false;
   var meterLast = 0;
 
-  // Mackie Control's meter steps (1-12) in dB, as Logic sends them; 12 is 0 dB or more.
+  // Mackie Control's meter steps (1-12) in dB, as Logic sends them. Each is a range: Logic sends
+  // the top one (0, in yellow) from about -2 dB, so it isn't a clip; only Logic's overload is (a red C).
   var STEP_DB = [null, -60, -50, -40, -30, -20, -14, -10, -8, -6, -4, -2, 0];
 
   function renderPeak(s) {
     var db = STEP_DB[clamp(s.peak, 0, 12)];
     // over 0 dB: a C (Logic says only that it went over), even where a number doesn't fit
     setText(s.peakBox, s.over ? 'C' : (db === null || !s.peakText ? '' : String(db)));
-    var cls = 'peak' + (s.peak >= 12 ? ' over' : '');
+    var cls = 'peak' + (s.over ? ' over' : (s.peak >= 12 ? ' top' : ''));
     if (s.peakBox.className !== cls) {
       s.peakBox.className = cls;
       renderMini(s);
