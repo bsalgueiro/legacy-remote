@@ -589,6 +589,37 @@
       return t;
     }
 
+    // ----- lights side by side, one lit at a time (the Noise Gate's Open and Close) -----
+    // o: { labels: [...] }. set(i): the light lit, or -1 for none.
+    function lights(parent, o) {
+      var t = { parts: [] };
+      t.root = el('div', 'pu-lights', parent);
+      for (var n = 0; n < o.labels.length; n++) {
+        var part = el('span', 'pu-light', t.root);
+        setText(part, o.labels[n]);
+        el('i', null, part);
+        t.parts.push(part);
+      }
+      t.at = null;
+      t.set = function (i) {
+        if (i === t.at) {
+          return;
+        }
+        t.at = i;
+        for (var k = 0; k < t.parts.length; k++) {
+          t.parts[k].className = 'pu-light' + (k === i ? ' on' : '');
+        }
+      };
+      t.show = function (on) {
+        t.root.style.display = on ? 'block' : 'none';
+      };
+      t.layout = function (x, y, w, h) {
+        place(t.root, x, y + Math.max(0, Math.round((h - 18) / 2)), w, 18);
+        t.root.style.lineHeight = '18px';
+      };
+      return t;
+    }
+
     // ----- two or more choices side by side (Gate | Ducker, Split | Wide) -----
     // o: { label, choices: [...], long: [names in two lines, '\n' between] (when there's
     //      room), tiny: [short names] (compact, on a small screen), minW (narrower: more
@@ -794,7 +825,7 @@
       return m;
     }
 
-    return { knob: knob, toggle: toggle, title: title, choice: choice, slider: slider, meter: meter, vu: vu, look: look };
+    return { knob: knob, toggle: toggle, title: title, lights: lights, choice: choice, slider: slider, meter: meter, vu: vu, look: look };
   }
 
   // ---------- a whole plug-in, laid out like Logic's window ----------
@@ -846,6 +877,8 @@
    *          | { type: 'meter', title, lo, hi, every, level(get) -> dB or null,
    *              marker(get) -> dB or null, fromTop, color }
    *          | { type: 'title', text } (a group's name, over the row under it; not in the grid)
+   *          | { type: 'lights', labels: [...], lit(get, inDb) -> which is lit, or -1
+   *              (follows the track's meter; not in the grid) }
    *          | { type: 'gap' }
    * A knob's mark: { at: value, text } shown beside the ring; a toggle's bare: no name
    * of its own beside the others (a title names them), only in the grid.
@@ -1057,6 +1090,8 @@
         } });
       } else if (c.type === 'title') {
         w = ui.title(parent, { text: c.text });
+      } else if (c.type === 'lights') {
+        w = ui.lights(parent, { labels: c.labels });
       } else if (c.type === 'vu') {
         w = ui.vu(parent, { title: c.title });
       } else if (c.type === 'meter') {
@@ -1138,6 +1173,10 @@
           e.w.set(gr === null || gr === undefined ? null : gr, c.curve ? c.curve(num) : null);
           continue;
         }
+        if (c.type === 'lights') {
+          e.w.set(c.lit ? c.lit(num, inDb()) : -1);
+          continue;
+        }
         if (c.type !== 'meter') {
           continue;
         }
@@ -1186,7 +1225,7 @@
     var hasMeters = false, hasVu = false;
     for (k = 0; k < all.length; k++) {
       hasVu = hasVu || all[k].c.type === 'vu';
-      hasMeters = hasMeters || all[k].c.type === 'meter' || all[k].c.type === 'vu';
+      hasMeters = hasMeters || all[k].c.type === 'meter' || all[k].c.type === 'vu' || all[k].c.type === 'lights';
     }
 
     // ----- life cycle -----
@@ -1330,7 +1369,7 @@
         for (i = 0; i < all.length; i++) {
           var t = all[i].c.type;
           all[i].w.grid = true;
-          if (t === 'meter' || t === 'gap' || t === 'vu' || t === 'title' || hidden(all[i].c)) {
+          if (t === 'meter' || t === 'gap' || t === 'vu' || t === 'title' || t === 'lights' || hidden(all[i].c)) {
             all[i].w.show(false);
           } else if (all[i].c.fullRow) {
             // a row of its own, at the top (the Compressor's Circuit Type)

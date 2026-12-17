@@ -704,6 +704,11 @@ html.dark, .dark body { background: #262626; }
 .pu.grid .pu-value { font-size: 12px; }
 .pu-more { cursor: pointer; font-size: 12px; text-transform: none; }
 .pu-title { font-size: 12px; }
+.pu-lights { position: absolute; text-align: center; white-space: nowrap; overflow: hidden; }
+.pu-light { display: inline-block; margin: 0 9px; color: #a9b7c7; font-size: 11px; }
+.pu-light i { display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 3px;
+              background: #3a4a5c; vertical-align: 1px; }
+.pu-light.on i { background: #9bf0c3; box-shadow: 0 0 5px #9bf0c3; }
 .pu-gain .pu-section { border-left: none; }   /* one group, as in Logic */
 .pu-gain .pu-value { color: #9bf0c3; }
 .pu-gain .pu-button { font-size: 12px; }
