@@ -219,7 +219,8 @@
 
   // Scrolling of the rail. visible = strips shown: the empty ones at the end
   // (no track in Logic) are hidden.
-  var view = { stripW: 100, viewW: 0, ovH: 30, switched: 0, growTimer: null, offset: 0, visible: 0, compact: false, hideTimer: null, emptyTimer: null };
+  var view = { stripW: 100, viewW: 0, ovH: 30, switched: 0, growTimer: null, offset: 0, visible: 0, compact: false, hideTimer: null, emptyTimer: null,
+              lost: false, lostTimer: null };
 
   // ---------- helpers ----------
 
@@ -1614,7 +1615,7 @@
     }
     ui.status.className = cls;
     setText(ui.statusText, text);
-    ui.paused.style.display = state.bridge && state.paused ? 'block' : 'none';
+    renderShade();
     if (ui.emptyHint) {
       updateEmpty();
     }
@@ -1786,8 +1787,38 @@
     }
   }
 
-  // Paused on the Mac: the page still follows Logic, under a shade that takes every
-  // touch. (The bridge ignores the page meanwhile; this only shows it.)
+  // The shade over the page, which takes every touch: Paused on the Mac, or the
+  // connection to the Mac lost. Lost, it waits a moment, so a quick reconnect (or
+  // the page opening) doesn't flash it; it goes as soon as the page is back.
+  var LOST_DELAY = 1500;
+  function renderShade() {
+    var lost = !state.bridge;
+    if (!lost) {
+      clearTimeout(view.lostTimer);
+      view.lostTimer = null;
+      view.lost = false;
+    } else if (!view.lost && !view.lostTimer) {
+      view.lostTimer = setTimeout(function () {
+        view.lostTimer = null;
+        if (!state.bridge) {
+          view.lost = true;
+          endTouches();
+          renderShade();
+        }
+      }, LOST_DELAY);
+    }
+    var show = view.lost || (state.bridge && state.paused);
+    if (show) {
+      setText(ui.shadeTitle, view.lost ? 'Connection Lost' : 'Paused on the Mac');
+      setText(ui.shadeText, view.lost ?
+        'Trying to reach Legacy Remote on the Mac again. Check that it\u2019s open and on the same network.' :
+        'The controls work again once Legacy Remote resumes the devices there.');
+    }
+    ui.paused.style.display = show ? 'block' : 'none';
+  }
+
+  // Paused on the Mac: the page still follows Logic, under the shade. (The bridge
+  // ignores the page meanwhile; this only shows it.)
   function setPaused(on) {
     if (on && !state.paused) {
       endTouches();
@@ -2586,8 +2617,8 @@
     pluginView.setEq(ui.eq);
     ui.paused = el('div', 'paused', document.body);
     var pausedBox = el('div', 'paused-box', ui.paused);
-    setText(el('b', null, pausedBox), 'Paused on the Mac');
-    setText(el('div', null, pausedBox), 'The controls work again once Legacy Remote resumes the devices there.');
+    ui.shadeTitle = el('b', null, pausedBox);
+    ui.shadeText = el('div', null, pausedBox);
     bindPointer(ui.paused, function () {
       return { start: function () {}, move: function () {}, end: function () {} };
     });
