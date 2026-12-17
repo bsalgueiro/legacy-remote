@@ -565,7 +565,8 @@ html.dark, .dark body { background: #262626; }
   background-position: 0 100%;
 }
 
-/* the highest level since the last reset, just over the meter (green, red at 0 dB); under
+/* the highest level since the last reset, just over the meter (green, yellow at the top step,
+   a red C once Logic says the track went over 0 dB); under
    the fader cap, which passes over it at the top of its travel on phones */
 .peak {
   position: absolute;
@@ -579,6 +580,7 @@ html.dark, .dark body { background: #262626; }
   cursor: pointer;
 }
 .peak { color: #4bd963; font-weight: bold; }
+.peak.top { color: #e6d23a; }
 .peak.over { color: #e5413b; }
 .strip.empty .peak { opacity: 0.3; }
 .btn.b-auto .svg-icon { display: inline-block; vertical-align: middle; }
