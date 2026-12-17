@@ -237,6 +237,21 @@ for longer faders.
 Buttons light up to match Logic. A blinking button means Logic is waiting for something, for
 example record armed.
 
+### Timeline
+
+Tap the bar position in the top bar to open the timeline: a ruler of bars and beats slides open
+over the top of the strips, with the playhead as a line in the middle. While the song plays, the
+ruler glides along with it.
+
+- **Drag or flick** the ruler to look around; it doesn't move the playhead.
+- **Tap a bar** and the playhead goes there. Mackie Control has no "go to bar", so the page turns
+  Logic's jog wheel a step at a time until Logic shows that bar; it takes a moment for a far bar.
+- Tap the bar position again to close it.
+
+Logic doesn't tell a controller the time signature, so the ruler learns the beats in a bar as the
+song goes by. The timeline needs the position in bars and beats: if Logic shows SMPTE time, the
+ruler says so, and a tap on its note switches Logic back to bars and beats.
+
 ### Tempo
 
 The green number beside the bar position is the project's tempo. Tap it to change it: **+** and
@@ -293,7 +308,8 @@ Each strip shows, from top to bottom:
   [automation mode](#automation), and arm it to record.
 - **Fader**, with the track's meter beside it and the dB scale on the meter's left. The meter's
   colours stay in place: green, yellow near 0 dB and red only at the top. The box over the meter
-  holds the loudest peak, red when the track clipped; tap it to clear every track's, as in Logic. While you touch the
+  holds the loudest peak: a yellow `0` at the top step, and a red `C` only when Logic says the
+  track clipped; tap it to clear every track's, as in Logic. While you touch the
   fader, it shows the level in dB, e.g. `-7,6`. On a short fader, such as a phone held sideways,
   the scale names only a few marks.
 - **Track name**: tap it to select the track. The selected track's strip is lighter, with its name

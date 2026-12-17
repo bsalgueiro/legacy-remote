@@ -47,7 +47,7 @@ Old device (browser)  ⇄  Wi-Fi  ⇄  Bridge on your Mac  ⇄  virtual MIDI  �
 - Plug-ins view: the selected track's plug-ins like Logic's channel strip, with on/off; the Channel EQ as a graph, and the Compressor, Noise Gate, DeEsser 2, Adaptive Limiter and Gain laid out like their windows in Logic; other plug-ins as knobs and buttons; Full Screen for the open plug-in
 - Transport: go to beginning, rewind, fast-forward, stop, play, record, cycle, click, Low Latency Monitoring Mode
 - dB scale beside the meters
-- Timecode / bar display
+- Timecode / bar display; tap the bar position for a timeline of bars, and tap a bar to move the playhead there
 - The project's tempo: tap it to change it with + and −, type it, or tap it in time with Tap
 - Several devices connected at once, kept in sync
 - Grey or Dark theme, chosen on the Mac for every device
