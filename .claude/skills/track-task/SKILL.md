@@ -1,6 +1,6 @@
 ---
 name: track-task
-description: Create and move Legacy Remote tickets on the GitHub project board (issue per fix or feature, Status from Ideas to Released, Release field, Docs Out of Date and Website labels). Use when starting a fix or feature, when its branch is merged into next, at a release, when the user asks to note an idea, or to see what's open.
+description: Create and move Legacy Remote tickets on the GitHub project board (issue per fix or feature, Status from Ideas to Released, Release field, Docs Out of Date and Website labels). Use when starting a fix or feature, when its branch is merged into next (after it was tested on dev), at a release, when the user asks to note an idea, or to see what's open.
 ---
 
 # Track a task on the board
@@ -24,7 +24,7 @@ Status options:
 |-------------|------------|--------------------------------------------------|
 | Ideas       | `f470fbcb` | The user mentions something for later            |
 | To Do       | `87896000` | Decided, not started                             |
-| In Progress | `2931156b` | Work started on its branch                       |
+| In Progress | `2931156b` | Work started on its branch, or tried on `dev`    |
 | In next     | `d06eb126` | The branch is merged into `next`                 |
 | Released    | `93133c46` | In `main` and out in a release (or live on site) |
 
@@ -60,7 +60,8 @@ id=$(gh project item-list 1 --owner bsalgueiro --limit 200 --format json \
 gh project item-edit --project-id $P --id $id --field-id $STATUS --single-select-option-id <option id>
 ```
 
-- Merged into `next`: **In next**.
+- Merged into `dev` to be tried: stays **In Progress**.
+- Merged into `next` (once it works on `dev`): **In next**.
 - Its change leaves the guide, a README, the protocol or a picture behind: add the label
   `gh issue edit N --add-label "Docs Out of Date"`. Remove it when the docs catch up.
 

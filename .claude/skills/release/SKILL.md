@@ -49,8 +49,9 @@ GitHub also lists its own "Source code" files on every release; they can't be re
    --deep --strict` and `lipo -archs`.
 7. **Commit and tag** on `main`: commit "Version X.Y.Z: <what's new>", `git tag vX.Y.Z`,
    push `main` and the tag, then merge `main` into `next` and push `next`, so `next` has the
-   version bump. Delete the branches that went out (`git branch --merged main`), here and on
-   GitHub, but never `main`, `next` or `beta-builds`.
+   version bump, and merge `next` into `dev`. Delete the branches that went out
+   (`git branch --merged main`), here and on GitHub, but never `main`, `next`, `dev` or
+   `beta-builds`. `dev` is never part of a release: only `next` goes into `main`.
 8. **Notes.** Write them in the scratchpad, in the style of the last release
    (`gh release view --json body -q .body`): the download paragraph (the app, then the full
    download for the Terminal version), then **New**, **Fixed**,

@@ -95,6 +95,11 @@ The full step-by-step guide, with how to use every control and troubleshooting, 
 3. **Scan the QR code** in the app's window with your device. If it can't scan, open the address and type
    the **pairing code** (once per device). Then add it to the Home Screen (Safari: Share → Add to Home Screen) so it opens full-screen like an app.
 
+## For developers
+
+How it's put together, how to run it from source and try it on the simulated Logic, the checks,
+and how a change goes from its branch to a release: **[docs/developers.md](docs/developers.md)**.
+
 ## Not affiliated with Apple
 
 Legacy Remote is an independent open-source project. Logic Pro and Logic Remote are trademarks of Apple Inc.
