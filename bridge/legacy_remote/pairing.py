@@ -41,12 +41,13 @@ def is_local_address(address):
     return any(ip in net for net in _LOCAL_NETWORKS if net.version == ip.version)
 
 
-def default_store_path():
+def default_store_path(folder="Legacy Remote"):
+    """Where paired devices are kept. Legacy Remote Beta Features uses its own folder."""
     if sys.platform == "darwin":
         base = os.path.expanduser("~/Library/Application Support")
     else:
         base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    return os.path.join(base, "Legacy Remote", "devices.json")
+    return os.path.join(base, folder, "devices.json")
 
 
 def _hash(token):

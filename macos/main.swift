@@ -185,12 +185,57 @@ enum Links {
     static let download = URL(string: "https://github.com/bsalgueiro/legacy-remote/releases/latest/download/Legacy-Remote.zip")!
     static let whatsNew = URL(string: "https://github.com/bsalgueiro/legacy-remote/releases/latest")!
     static let latest = URL(string: "https://api.github.com/repos/bsalgueiro/legacy-remote/releases/latest")!
+    /// Beta Features builds are pre-releases tagged "beta-<build>", which "latest" never returns.
+    static let releases = URL(string: "https://api.github.com/repos/bsalgueiro/legacy-remote/releases?per_page=30")!
+    static func betaRelease(_ build: String) -> URL {
+        URL(string: "https://github.com/bsalgueiro/legacy-remote/releases/tag/beta-\(build)")!
+    }
+}
+
+/// The stable app, or Legacy Remote Beta Features, built from the `next` branch with
+/// `macos/build.sh --beta`. The beta has its own bundle id (so its own settings and Accessibility
+/// entry), and its bridge its own port, MIDI port names and paired devices, so both can run at once.
+enum Edition {
+    private static let info = Bundle.main.infoDictionary ?? [:]
+    static let isBeta = info["LegacyRemoteBeta"] as? Bool ?? false
+    static let name = info["CFBundleName"] as? String ?? "Legacy Remote"
+    static let version = info["CFBundleShortVersionString"] as? String ?? "0"
+    static let build = info["CFBundleVersion"] as? String ?? "0"
+    static let betaPort = "8766"
+    static var bridgeArguments: [String] {
+        isBeta ? ["--port", betaPort, "--name", name, "--data-folder", name, "--beta"] : []
+    }
+    /// The amber of the BETA band on its icon and the stamp on its pages.
+    static let amber = NSColor(srgbRed: 0xf5 / 255.0, green: 0xa6 / 255.0, blue: 0x23 / 255.0, alpha: 1)
+
+    /// A small amber "BETA" pill, next to the name in the window.
+    static func pill() -> NSView {
+        let label = NSTextField(labelWithString: "BETA")
+        label.font = .systemFont(ofSize: 10, weight: .bold)
+        label.textColor = NSColor(white: 0.11, alpha: 1)
+        label.translatesAutoresizingMaskIntoConstraints = false
+        let pill = NSView()
+        pill.wantsLayer = true
+        pill.layer?.backgroundColor = amber.cgColor
+        pill.layer?.cornerRadius = 4
+        pill.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: 6),
+            label.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -6),
+            label.topAnchor.constraint(equalTo: pill.topAnchor, constant: 2),
+            label.bottomAnchor.constraint(equalTo: pill.bottomAnchor, constant: -2)])
+        return pill
+    }
 }
 
 /// Asks GitHub for the number of the latest release. It only looks: the user downloads it.
+/// The beta compares build numbers with the newest "beta-<build>" pre-release instead.
 enum Updates {
-    static let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+    static let current = Edition.isBeta ? Edition.build : Edition.version
     private static let defaults = UserDefaults.standard
+
+    /// How a version is shown: "0.4.1", or "Build 812" for the beta.
+    static func label(_ version: String) -> String { Edition.isBeta ? "Build \(version)" : version }
 
     static var automatic: Bool {
         get { defaults.object(forKey: "checkForUpdates") as? Bool ?? true }
@@ -216,15 +261,35 @@ enum Updates {
 
     /// "v0.3.0" -> "0.3.0"; nil for anything that isn't a version.
     static func version(from data: Data?) -> String? {
+        if Edition.isBeta { return betaBuild(from: data) }
         guard let data = data, let release = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let tag = release["tag_name"] as? String,
               tag.range(of: "^v?[0-9]+(\\.[0-9]+){1,3}$", options: .regularExpression) != nil else { return nil }
         return tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
     }
 
+    /// The highest build among the "beta-<build>" releases, as "812" ("0" if there are none yet).
+    static func betaBuild(from data: Data?) -> String? {
+        guard let data = data, let releases = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
+            return nil
+        }
+        let builds = releases.compactMap { release -> Int? in
+            guard let tag = release["tag_name"] as? String, tag.hasPrefix("beta-"),
+                  release["draft"] as? Bool != true else { return nil }
+            return Int(tag.dropFirst(5))
+        }
+        return String(builds.max() ?? 0)
+    }
+
+    static var download: URL {
+        guard Edition.isBeta, let build = available else { return Links.download }
+        return Links.betaRelease(build)
+    }
+
     /// `done` gets false on the main thread if GitHub couldn't be reached.
     static func check(_ done: @escaping (Bool) -> Void) {
-        let request = URLRequest(url: Links.latest, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        let url = Edition.isBeta ? Links.releases : Links.latest
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         URLSession.shared.dataTask(with: request) { data, _, _ in
             let latest = version(from: data)
             DispatchQueue.main.async {
@@ -346,20 +411,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func startBridge() {
         guard let python = findPython() else {
-            fail("Python 3 is needed", "Legacy Remote runs on Python 3, which comes with Apple's free "
-                + "Command Line Tools. Install them, then open Legacy Remote again.", install: true)
+            fail("Python 3 is needed", "\(Edition.name) runs on Python 3, which comes with Apple's free "
+                + "Command Line Tools. Install them, then open \(Edition.name) again.", install: true)
             return
         }
         bridge.onEvent = { [weak self] in self?.handle($0) }
         bridge.onExit = { [weak self] code in
             guard let self = self, !self.failed else { return }
             self.fail("The bridge stopped", "It ended unexpectedly (code \(code)). Choose Window → Log "
-                + "for details, or quit and open Legacy Remote again.")
+                + "for details, or quit and open \(Edition.name) again.")
         }
         // "open 'Legacy Remote.app' --args --extenders 15" works as on the command line.
         let extra = Array(CommandLine.arguments.dropFirst()).filter { !$0.hasPrefix("-psn") }
         do {
-            try bridge.start(python: python, arguments: ["--theme", DeviceColors.saved.rawValue]
+            try bridge.start(python: python, arguments: Edition.bridgeArguments + ["--theme", DeviceColors.saved.rawValue]
                 + (UserDefaults.standard.bool(forKey: "devicesPaused") ? ["--paused"] : []) + extra)
         } catch {
             fail("The bridge couldn't start", error.localizedDescription)
@@ -377,8 +442,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             askPermission()
         case "error":
             if event["in_use"] as? Bool == true {
-                fail("Legacy Remote is already running", "Its network port is taken. If you started the "
-                    + "bridge in Terminal, stop it there (Ctrl+C), then open Legacy Remote again.")
+                fail("\(Edition.name) is already running", "Its network port is taken. If you started the "
+                    + "bridge in Terminal, stop it there (Ctrl+C), then open \(Edition.name) again.")
             } else {
                 fail("The bridge couldn't start", event["text"] as? String ?? "")
             }
@@ -497,7 +562,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         qrView.image = shown.flatMap { QRCode.image($0, side: 176) }
             ?? NSImage(systemSymbolName: "qrcode", accessibilityDescription: nil)
         qrView.setAccessibilityLabel(hidden ? "QR code, hidden"
-            : link == nil ? "No QR code" : "QR code that opens Legacy Remote on a device")
+            : link == nil ? "No QR code" : "QR code that opens \(Edition.name) on a device")
     }
 
     @objc private func toggleCode() {
@@ -597,7 +662,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         alert.informativeText = paired == 0 ? "The current code stops working."
             : "The current code stops working, and "
                 + (paired == 1 ? "your paired device is" : "all \(paired) paired devices are")
-                + " disconnected. To use Legacy Remote again, a device needs the new code."
+                + " disconnected. To use \(Edition.name) again, a device needs the new code."
         alert.addButton(withTitle: "New Code")
         alert.addButton(withTitle: "Cancel")
         if alert.runModal() == .alertFirstButtonReturn { bridge.send(["cmd": "new_code"]) }
@@ -606,7 +671,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func openGuide() { NSWorkspace.shared.open(Links.guide) }
     @objc private func openWebsite() { NSWorkspace.shared.open(Links.website) }
     @objc private func openProject() { NSWorkspace.shared.open(Links.project) }
-    @objc private func openDownload() { NSWorkspace.shared.open(Links.download) }
+    @objc private func openDownload() { NSWorkspace.shared.open(Updates.download) }
     @objc private func openWhatsNew() { NSWorkspace.shared.open(Links.whatsNew) }
 
     @objc private func showAbout() {
@@ -631,9 +696,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // MARK: New versions
 
     private func showVersion() {
-        versionLabel.stringValue = "Version \(Updates.current)"
+        versionLabel.stringValue = "Version \(Edition.version)" + (Edition.isBeta ? " (Build \(Edition.build))" : "")
         updateButton.isHidden = Updates.available == nil
-        if let newer = Updates.available { asLink(updateButton, "\(newer) is available…") }
+        if let newer = Updates.available { asLink(updateButton, "\(Updates.label(newer)) is available…") }
         fitWindow()
     }
 
@@ -659,8 +724,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self?.offerUpdate()
                 return
             } else {
-                alert.messageText = "Legacy Remote is up to date"
-                alert.informativeText = "\(Updates.current) is the latest version."
+                alert.messageText = "\(Edition.name) is up to date"
+                alert.informativeText = "\(Updates.label(Updates.current)) is the latest version."
             }
             NSApp.activate(ignoringOtherApps: true)
             alert.runModal()
@@ -671,16 +736,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func offerUpdate() {
         guard let newer = Updates.available else { return }
         let alert = NSAlert()
-        alert.messageText = "Legacy Remote \(newer) is available"
-        alert.informativeText = "You have \(Updates.current). Download saves the new version as a ZIP in your "
-            + "Downloads folder. Quit this version before you open the new one."
+        alert.messageText = "\(Edition.name) \(Updates.label(newer)) is available"
+        // The beta's Download opens its pre-release page, where what's new is too.
+        alert.informativeText = "You have \(Updates.label(Updates.current)). "
+            + (Edition.isBeta ? "Download opens its page on GitHub."
+                              : "Download saves the new version as a ZIP in your Downloads folder.")
+            + " Quit this version before you open the new one."
         alert.addButton(withTitle: "Download")
-        alert.addButton(withTitle: "What's New")
+        if !Edition.isBeta { alert.addButton(withTitle: "What's New") }
         alert.addButton(withTitle: "Later")
         NSApp.activate(ignoringOtherApps: true)
         switch alert.runModal() {
         case .alertFirstButtonReturn: openDownload()
-        case .alertSecondButtonReturn: openWhatsNew()
+        case .alertSecondButtonReturn where !Edition.isBeta: openWhatsNew()
         default: break
         }
     }
@@ -706,7 +774,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             scroll.documentView = logView
             let log = NSWindow(contentRect: scroll.frame, styleMask: [.titled, .closable, .resizable],
                                backing: .buffered, defer: false)
-            log.title = "Legacy Remote Log"
+            log.title = "\(Edition.name) Log"
             log.contentView = scroll
             log.isReleasedWhenClosed = false
             log.center()
@@ -735,9 +803,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let icon = NSImageView(image: NSApp.applicationIconImage)
         icon.widthAnchor.constraint(equalToConstant: 56).isActive = true
         icon.heightAnchor.constraint(equalToConstant: 56).isActive = true
-        let title = NSTextField(labelWithString: "Legacy Remote")
+        let title = NSTextField(labelWithString: Edition.name)
         title.font = .systemFont(ofSize: 20, weight: .bold)
-        let titles = NSStackView(views: [title, stateLabel])
+        // The beta shows its name and an amber BETA pill, so it can't be taken for the stable app.
+        let nameRow = NSStackView(views: Edition.isBeta ? [title, Edition.pill()] : [title])
+        nameRow.spacing = 8
+        nameRow.alignment = .centerY
+        let titles = NSStackView(views: [nameRow, stateLabel])
         titles.orientation = .vertical
         titles.alignment = .leading
         titles.spacing = 2
@@ -781,7 +853,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         removeButton.target = self
         removeButton.action = #selector(openPermissionSettings)
         asLink(removeButton, removeButton.title)
-        removeButton.toolTip = "Opens System Settings → Privacy & Security → Accessibility, where you can turn Legacy Remote off"
+        removeButton.toolTip = "Opens System Settings → Privacy & Security → Accessibility, where you can turn \(Edition.name) off"
         removeButton.isHidden = true
         let permission = NSStackView(views: [permissionLabel, permissionButton, removeButton])
         permission.spacing = 12
@@ -872,7 +944,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 380),
                           styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
-        window.title = "Legacy Remote"
+        window.title = Edition.name
         window.contentView = stack
         window.isReleasedWhenClosed = false     // closing it leaves the bridge and the menu bar icon
         showVersion()
@@ -905,16 +977,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         pauseItems = (0..<2).map { _ in item("Pause Devices", #selector(togglePause), target: self) }
         automaticItem = item("Check Automatically", #selector(toggleAutomaticUpdates), target: self)
         automaticItem.state = Updates.automatic ? .on : .off
-        add("Legacy Remote", [
-            item("About Legacy Remote", #selector(showAbout), target: self),
+        add(Edition.name, [
+            item("About \(Edition.name)", #selector(showAbout), target: self),
             item("Check for Updates…", #selector(checkForUpdates), target: self),
             automaticItem,
             .separator(),
             pauseItems[0],
             item("New Pairing Code…", #selector(newCode), target: self),
             .separator(),
-            item("Hide Legacy Remote", #selector(NSApplication.hide(_:)), "h"),
-            item("Quit Legacy Remote", #selector(NSApplication.terminate(_:)), "q")])
+            item("Hide \(Edition.name)", #selector(NSApplication.hide(_:)), "h"),
+            item("Quit \(Edition.name)", #selector(NSApplication.terminate(_:)), "q")])
         for (index, choice) in Appearance.allCases.enumerated() {
             let entry = item(choice.title, #selector(chooseAppearance(_:)), target: self)
             entry.tag = index
@@ -926,7 +998,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         add("Edit", [item("Copy", #selector(NSText.copy(_:)), "c"),
                      item("Select All", #selector(NSText.selectAll(_:)), "a"),
                      .separator(), appearance])
-        add("Window", [item("Legacy Remote", #selector(showWindow), "1", target: self),
+        add("Window", [item(Edition.name, #selector(showWindow), "1", target: self),
                        item("Log", #selector(showLog), "l", target: self),
                        item("Close", #selector(NSWindow.performClose(_:)), "w")])
         add("Help", [item("Legacy Remote Guide", #selector(openGuide), target: self),
@@ -934,18 +1006,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                      item("Project on GitHub", #selector(openProject), target: self),
                      .separator(),
                      item("Check for Updates…", #selector(checkForUpdates), target: self),
-                     item("About Legacy Remote", #selector(showAbout), target: self)])
+                     item("About \(Edition.name)", #selector(showAbout), target: self)])
         NSApp.mainMenu = main
 
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        let image = NSImage(systemSymbolName: "slider.vertical.3", accessibilityDescription: "Legacy Remote")
+        statusItem = NSStatusBar.system.statusItem(
+            withLength: Edition.isBeta ? NSStatusItem.variableLength : NSStatusItem.squareLength)
+        let image = NSImage(systemSymbolName: "slider.vertical.3", accessibilityDescription: Edition.name)
         image?.isTemplate = true
         statusItem.button?.image = image
+        if Edition.isBeta {
+            // "β" next to the faders: two icons in the menu bar when both apps run.
+            statusItem.button?.imagePosition = .imageLeading
+            statusItem.button?.title = "β"
+        }
         let menu = NSMenu()
         for entry in [menuState, menuCode, .separator(), pauseItems[1], .separator(),
-                      item("Show Legacy Remote", #selector(showWindow), target: self),
+                      item("Show \(Edition.name)", #selector(showWindow), target: self),
                       item("Check for Updates…", #selector(checkForUpdates), target: self), .separator(),
-                      item("Quit Legacy Remote", #selector(NSApplication.terminate(_:)))] {
+                      item("Quit \(Edition.name)", #selector(NSApplication.terminate(_:)))] {
             menu.addItem(entry)
         }
         statusItem.menu = menu
