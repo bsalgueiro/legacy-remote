@@ -1306,6 +1306,8 @@ def meters(bridge, t):
         level = int(7 + 4 * abs(math.sin(t * 2.3 + g * 0.9)))
         if CLIP[0] and g == 2:
             level = min(12, int(7 + 5.5 * abs(math.sin(t * 1.1))))   # Mackie's top step: 0 dB
+            if level == 12:
+                bridge.handle_midi([0xD0, (ch << 4) | 0x0E], unit)  # and over it: overload
         bridge.handle_midi([0xD0, (ch << 4) | level], unit)
 
 

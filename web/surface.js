@@ -1586,7 +1586,8 @@
 
   function renderPeak(s) {
     var db = STEP_DB[clamp(s.peak, 0, 12)];
-    setText(s.peakBox, db === null || !s.peakText ? '' : String(db));
+    // over 0 dB: a C (Logic says only that it went over), even where a number doesn't fit
+    setText(s.peakBox, s.over ? 'C' : (db === null || !s.peakText ? '' : String(db)));
     var cls = 'peak' + (s.peak >= 12 ? ' over' : '');
     if (s.peakBox.className !== cls) {
       s.peakBox.className = cls;
@@ -1598,6 +1599,7 @@
     for (var g = 0; g < ui.strips.length; g++) {
       if (ui.strips[g].peakBox) {
         ui.strips[g].peak = 0;
+        ui.strips[g].over = false;
         renderPeak(ui.strips[g]);
       }
     }
@@ -2088,6 +2090,15 @@
             s.peak = ev.v;
             renderPeak(s);
           }
+        }
+        break;
+      case 'over':
+        // Over 0 dB: Logic doesn't say by how much (its levels stop at 0 dB), so a C
+        s = stripFor(ev);
+        if (s && s.peakBox && !s.over) {
+          s.over = true;
+          s.peak = 12;
+          renderPeak(s);
         }
         break;
       case 'tc':

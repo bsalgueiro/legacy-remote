@@ -64,8 +64,12 @@ class MackieTest(unittest.TestCase):
     def test_meter(self):
         self.s.from_logic([0xD0, 0x3C])
         self.assertEqual(self.s.meters[3], 12)
-        self.s.from_logic([0xD0, 0x3E])   # overload flag is ignored
+        self.s.from_logic([0xD0, 0x3E])   # overload: passed on, the level stays
         self.assertEqual(self.s.meters[3], 12)
+        self.assertIn({"t": "over", "ch": 3}, self.events)
+        self.events.clear()
+        self.s.from_logic([0xD0, 0x3F])   # overload cleared by Logic: the page keeps its own
+        self.assertEqual(self.events, [])
 
     def test_client_events(self):
         c = self.s.client_event

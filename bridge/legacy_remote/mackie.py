@@ -215,8 +215,15 @@ class MackieSurface(object):
     def _meter(self, data):
         ch = data >> 4
         level = data & 0x0F
-        if ch >= STRIPS or level > 0x0C:
-            return  # 0xE / 0xF are overload set/clear; the page shows clipping from level 12
+        if ch >= STRIPS:
+            return
+        if level == 0x0E:
+            # Overload: the track went over 0 dB (the levels stop at 0 dB). The page keeps it
+            # until its peaks are reset, so Logic clearing it (0xF) isn't passed on.
+            self._emit({"t": "over", "ch": ch})
+            return
+        if level > 0x0C:
+            return
         self.meters[ch] = level
         self._emit({"t": "meter", "ch": ch, "v": level})
 

@@ -104,7 +104,8 @@ only the latest value per item is sent.
 | `{"t":"led","name":"mute","ch":2,"v":1}` | Button light: `v` 0 off, 1 on, 2 blinking; `ch` is `null` for global buttons, and for `smpte` and `beats`, the position display's lights |
 | `{"t":"lcd","lines":["...","..."]}` | The two 56-character display lines (7 characters per strip) |
 | `{"t":"vpot","ch":0,"v":23}` | Raw V-Pot LED ring value from Logic |
-| `{"t":"meter","ch":0,"v":9}` | Level meter 0–12 (12 = clip); the page should let it fall on its own |
+| `{"t":"meter","ch":0,"v":9}` | Level meter 0–12 (12 = 0 dB, the top); the page should let it fall on its own |
+| `{"t":"over","ch":0}` | The track went over 0 dB (Logic's overload); the page keeps it until its peaks are reset |
 | `{"t":"tc","text":"  1. 1. 1.  1"}` | Timecode / bars display |
 | `{"t":"inputs","v":{"24":["Reverb"]}}` | Which tracks each bus goes to (bus number → names). The bridge reads them from Logic's track Input view when a page presses Send, at most every 30 seconds, and holds the displays back meanwhile. Also in `state` |
 | `{"t":"names","u":0,"v":"Kick   Snare  …"}` | A unit's track names, 7 characters each, as the Volume view shows them, without the messages Logic writes over them for a moment ("Solo"). Use these rather than `lcd`'s first line |

@@ -78,7 +78,7 @@ def _event_key(event):
     """Key used to coalesce events: a newer event with the same key replaces the older one."""
     kind = event["t"]
     unit = event.get("u", 0)
-    if kind in ("fader", "vpot", "meter"):
+    if kind in ("fader", "vpot", "meter", "over"):
         return "%s:%s:%s" % (kind, unit, event["ch"])
     if kind == "led":
         return "led:%s:%s:%s" % (unit, event["name"], event["ch"])
