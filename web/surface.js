@@ -64,6 +64,7 @@
   ];
   var ZERO_DB = 12443;       // the fader at 0 dB (in DB_POINTS)
   var RULER_MARKS = [6, 3, 0, -3, -6, -10, -15, -20, -30, -40, -60, -Infinity];
+  var RULER_SHORT = [0, -60, -20, 6, -10, -40];   // the ones a short fader names, in order
 
   var TRANSPORT = [
     { name: 'rtz', icons: ['i-bar', 'i-rew'], press: returnToZero },
@@ -2201,10 +2202,30 @@
     c.font = '10px "Helvetica Neue", Helvetica, Arial, sans-serif';
     c.textAlign = 'right';
     c.textBaseline = 'middle';
+    function markY(db) {
+      return Math.round(RULER_PAD + (1 - dbToValue(db) / FADER_MAX) * trackH) + 0.5;
+    }
+    // A short fader (a phone on its side) names only a few marks, 0 dB first, well apart;
+    // the others keep their marks without a number.
+    var named = null;
+    if (trackH < 120) {
+      named = {};
+      var taken = [];
+      for (var k = 0; k < RULER_SHORT.length; k++) {
+        var ky = markY(RULER_SHORT[k]), apart = true;
+        for (var t = 0; t < taken.length; t++) {
+          apart = apart && Math.abs(ky - taken[t]) >= 14;
+        }
+        if (apart) {
+          named[RULER_SHORT[k]] = true;
+          taken.push(ky);
+        }
+      }
+    }
     var lastY = -100;
     for (var i = 0; i < RULER_MARKS.length; i++) {
       var db = RULER_MARKS[i];
-      var y = Math.round(RULER_PAD + (1 - dbToValue(db) / FADER_MAX) * trackH) + 0.5;
+      var y = markY(db);
       var zero = db === 0;
       c.strokeStyle = zero ? '#ffffff' : '#969696';
       c.lineWidth = 1;
@@ -2212,7 +2233,7 @@
       c.moveTo(width - (zero ? 6 : 4), y);
       c.lineTo(width, y);
       c.stroke();
-      if (labels && y - lastY >= 10) {
+      if (labels && (named ? named[db] : y - lastY >= 10)) {
         c.fillStyle = zero ? '#ffffff' : '#d0d0d0';
         c.fillText(dbLabel(db), width - RULER_TICKS - 1, y);
         lastY = y;
