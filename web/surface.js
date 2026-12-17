@@ -626,6 +626,17 @@
       }
     } else {
       s.vpot = el('div', 'vpot', s.root);
+      // As the plug-ins' knobs: a ring filled from the top to the pan, the face inside it
+      // (drawn on a canvas; without one, the plain knob as before).
+      s.ring = document.createElement('canvas');
+      if (s.ring.getContext) {
+        s.ring.className = 'vpot-ring';
+        s.vpot.appendChild(s.ring);
+        s.face = el('div', 'vpot-face', s.vpot);
+        s.vpot.className += ' ringed';
+      } else {
+        s.ring = null;
+      }
       s.pointer = el('div', 'pointer', s.vpot);
       // The knob's value (the pan), shown above it only while it is held here: in a layer of
       // its own over the page, so that the strips don't clip it under the overview.
@@ -1492,7 +1503,44 @@
       setTransform(s.pointer, 'rotate(' + angle + 'deg)');   // glides there (style.css)
     }
     var pressed = / pressed/.test(s.vpot.className);
-    s.vpot.className = 'vpot' + (center ? ' center' : '') + (pressed ? ' pressed' : '');
+    s.vpot.className = 'vpot' + (s.ring ? ' ringed' : '') + (center ? ' center' : '') +
+      (pressed ? ' pressed' : '');
+    drawRing(s, pos ? angle : null);
+  }
+
+  // The pan knob's ring: dark, with a gap at the bottom, green from the top to the pan
+  // (angle, degrees from the top; null: no pan). Centred, a short green mark at the top.
+  var RING_TRACK = '#1c1c1c';
+  var RING_TRACK_DARK = '#3a3a3a';     // the Dark theme: lighter, or it disappears
+  var RING_FILL = '#4bd963';
+  function drawRing(s, angle) {
+    if (!s.ring || !s.ringSize) {
+      return;
+    }
+    var ratio = window.devicePixelRatio || 1;
+    var size = s.ringSize, w = s.ringW;
+    var c = s.ring.getContext('2d');
+    c.setTransform(ratio, 0, 0, ratio, 0, 0);
+    c.clearRect(0, 0, size, size);
+    var cx = size / 2, r = size / 2 - w / 2;
+    var top = -Math.PI / 2, deg = Math.PI / 180;
+    c.lineWidth = w;
+    c.strokeStyle = document.documentElement.className === 'dark' ? RING_TRACK_DARK : RING_TRACK;
+    c.beginPath();
+    c.arc(cx, cx, r, top - 135 * deg, top + 135 * deg, false);
+    c.stroke();
+    if (angle === null) {
+      return;
+    }
+    var from = top + Math.min(angle, 0) * deg, to = top + Math.max(angle, 0) * deg;
+    if (Math.abs(angle) < 3) {
+      from = top - 3 * deg;     // centred: a short mark at the top
+      to = top + 3 * deg;
+    }
+    c.strokeStyle = RING_FILL;
+    c.beginPath();
+    c.arc(cx, cx, r, from, to, false);
+    c.stroke();
   }
 
   // Logic's ring has only 11 steps, so the pointer would jump 27 degrees at a time. In the
@@ -1837,6 +1885,10 @@
       if (pluginView) {
         pluginView.redraw();
       }
+      for (var g = 0; g < ui.strips.length; g++) {
+        ui.strips[g].vpotDrawn = null;     // the pan rings' colours go with the theme
+      }
+      renderVpots();
     }
   }
 
@@ -2256,6 +2308,22 @@
     }
     if (!master) {
       place(s.vpot, (SW - d.knob) / 2, d.knobTop, d.knob, d.knob);
+      if (s.ring && s.ringSize !== d.knob) {
+        var ratio = window.devicePixelRatio || 1;
+        var ringW = Math.max(2, Math.round(d.knob / 9));
+        s.ringSize = d.knob;
+        s.ringW = ringW;
+        s.ring.width = Math.round(d.knob * ratio);
+        s.ring.height = Math.round(d.knob * ratio);
+        place(s.ring, 0, 0, d.knob, d.knob);
+        var inset = ringW + Math.max(1, Math.round(ringW / 2));   // a gap between ring and face
+        place(s.face, inset, inset, d.knob - 2 * inset, d.knob - 2 * inset);
+        // the pointer from the middle to the face's edge
+        s.pointer.style.top = (inset + 1) + 'px';
+        s.pointer.style.height = (d.knob / 2 - inset - 1) + 'px';
+        s.vpotDrawn = null;
+        renderVpot(s);
+      }
       layoutButtons(s.buttons, STRIP_BUTTONS, SW, d);
     } else {
       layoutButtons(s.buttons, ALL_BUTTONS, SW, d);
