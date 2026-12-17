@@ -22,6 +22,8 @@ The control page shown on the device, served by the bridge.
 | `limit.js` | The Adaptive Limiter laid out like Logic's window, with its meters |
 | `gain.js` | The Gain plug-in laid out like Logic's window |
 | `tempo.js` | The tempo in the top bar, its keypad and tap tempo |
+| `timeline.js` | The timeline: a ruler of bars opened from the bar position, which moves the playhead with the jog wheel (tested by `node tools/test_display.js`) |
+| `automation.js` | The AUTO button: the automation modes, and asking on the device before Write |
 | `icon.png` | Home-screen icon (drawn in `tools/icon.svg`, rebuilt by `tools/make_icon.sh`) |
 
 ## Controls
