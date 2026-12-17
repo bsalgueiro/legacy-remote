@@ -2379,7 +2379,8 @@
         peakW = Math.round(Math.min(SW - 10, 20));
         peakX = Math.round((SW - peakW) / 2);
       }
-      place(s.peakBox, peakX, trackTop - peakH - 2, peakW, peakH);
+      // a little above the meter's top, but not into the buttons
+      place(s.peakBox, peakX, Math.max(d.faderTop, trackTop - peakH - 6), peakW, peakH);
       s.peakBox.style.lineHeight = peakH + 'px';
       s.peakBox.style.fontSize = (narrow ? 8 : Math.round(peakH * 0.72)) + 'px';
       s.peakText = peakW >= 14;     // a number only where one fits
