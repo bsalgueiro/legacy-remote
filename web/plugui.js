@@ -264,8 +264,19 @@
           c.fillStyle = C.dim;
           c.textBaseline = 'top';
           c.textAlign = 'center';
-          c.fillText(k.lo, cx + Math.cos(A0) * r * 0.75, cy + r + 2);
-          c.fillText(k.hi, cx - Math.cos(A0) * r * 0.75, cy + r + 2);
+          var lx = cx + Math.cos(A0) * r * 0.75, hx = cx - Math.cos(A0) * r * 0.75;
+          var lw = c.measureText(k.lo).width, hw = c.measureText(k.hi).width;
+          if (lx + lw / 2 + 4 > hx - hw / 2) {
+            // long names (the Compressor's Mix: Input, Output) would run into each other:
+            // each from the middle outwards, under its own side
+            c.textAlign = 'right';
+            c.fillText(k.lo, cx - 3, cy + r + 2);
+            c.textAlign = 'left';
+            c.fillText(k.hi, cx + 3, cy + r + 2);
+          } else {
+            c.fillText(k.lo, lx, cy + r + 2);
+            c.fillText(k.hi, hx, cy + r + 2);
+          }
         }
         if (k.mark && H >= 50 && W >= 2 * r + 24) {
           // a value marked just outside the knob (Gain's 0)
