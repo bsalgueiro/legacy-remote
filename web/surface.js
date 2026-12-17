@@ -2172,14 +2172,17 @@
     return (db > 0 ? '+' : '') + db;
   }
 
-  // Draws the scale once per size into an image that every strip reuses.
+  // Draws the scale once per size into an image that every strip reuses: the marks at its
+  // right edge (next to the meter), the labels right-aligned before them where they fit.
   // Returns { url, w, h } or null when the browser has no canvas.
-  function rulerImage(trackH, width, capHalf) {
+  var RULER_TICKS = 7;     // px of marks
+  var RULER_LABELS = 20;   // px of labels ("-60", "+6")
+  function rulerImage(trackH, width) {
     width = Math.floor(width);
     if (width < 6) {
       return null;
     }
-    var key = Math.round(trackH) + 'x' + width + 'x' + Math.round(capHalf);
+    var key = Math.round(trackH) + 'x' + width;
     if (rulerCache.hasOwnProperty(key)) {
       return rulerCache[key];
     }
@@ -2194,10 +2197,9 @@
     canvas.height = h * ratio;
     var c = canvas.getContext('2d');
     c.scale(ratio, ratio);
-    // Labels only if they fit beside the fader cap.
-    var labels = width - capHalf >= 15;
+    var labels = width >= RULER_TICKS + RULER_LABELS;
     c.font = '10px "Helvetica Neue", Helvetica, Arial, sans-serif';
-    c.textAlign = 'left';       // just past the fader cap, close to the fader
+    c.textAlign = 'right';
     c.textBaseline = 'middle';
     var lastY = -100;
     for (var i = 0; i < RULER_MARKS.length; i++) {
@@ -2207,12 +2209,12 @@
       c.strokeStyle = zero ? '#ffffff' : '#969696';
       c.lineWidth = 1;
       c.beginPath();
-      c.moveTo(0, y);
-      c.lineTo(zero ? 8 : 5, y);
+      c.moveTo(width - (zero ? 6 : 4), y);
+      c.lineTo(width, y);
       c.stroke();
       if (labels && y - lastY >= 10) {
         c.fillStyle = zero ? '#ffffff' : '#d0d0d0';
-        c.fillText(dbLabel(db), Math.round(capHalf) + 3, y);
+        c.fillText(dbLabel(db), width - RULER_TICKS - 1, y);
         lastY = y;
       }
     }
@@ -2339,11 +2341,20 @@
     // fader: track runs between the centres of the cap's highest and lowest positions
     var trackTop = top + d.capH / 2;
     var trackH = d.bottomEdge - d.capH / 2 - trackTop;
-    var cx = SW / 2 + (master ? 0 : 5);
+    // Left to right, centred on the strip as one group: the scale (labels where they fit,
+    // then marks), the meter, the fader. The master has no meter.
+    var meterW = master ? 0 : d.meterW;
+    var meterGap = master ? 2 : 5;          // between the meter and the fader cap
+    var rest = 1 + meterW + meterGap + d.capW;
+    var rulerW = SW - 6 >= RULER_TICKS + RULER_LABELS + rest ? RULER_TICKS + RULER_LABELS :
+      RULER_TICKS;
+    var groupX = Math.round((SW - rulerW - rest) / 2);
+    var meterX = groupX + rulerW + 1;
+    var cx = Math.round(meterX + meterW + meterGap + d.capW / 2);
     place(s.track, cx - 1.5, trackTop, 3, trackH);
-    var ruler = rulerImage(trackH, SW - cx - 5, d.capW / 2 - 3);
+    var ruler = rulerImage(trackH, rulerW);
     if (ruler) {
-      place(s.ruler, cx + 3, trackTop - RULER_PAD, ruler.w, trackH + 2 * RULER_PAD);
+      place(s.ruler, groupX, trackTop - RULER_PAD, ruler.w, trackH + 2 * RULER_PAD);
       if (s.rulerUrl !== ruler.url) {
         s.rulerUrl = ruler.url;
         s.ruler.style.backgroundImage = 'url(' + ruler.url + ')';
@@ -2358,7 +2369,6 @@
       // the same margin on each side; on narrow strips (phones) centred on the strip, where
       // its number fits. The fader cap passes over it at the very top of its travel. The
       // meter beside the fader, its gradient as tall as the meter.
-      var meterX = Math.round(cx - d.capW / 2 - 4 - d.meterW);
       var peakW, peakX;
       if (!narrow) {
         var side = Math.max(6, Math.ceil((26 - d.meterW) / 2));
