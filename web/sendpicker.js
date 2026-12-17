@@ -16,7 +16,7 @@
 
   var BUSES = 256;
   var HEAD_H = 40;
-  var SWITCH = 0;      // in the list of buses: the row for the other ones, or back
+  var SWITCH = 0;      // in the list of buses: the row for the other ones
   var GROUP = 32;      // buses in a group of the others (rows -1, -2...: groups 1, 2...)
   var MOVED = 8;       // px a finger moves before a tap becomes a scroll
   var MOST_W = 250;    // px, the pop-up's widest
@@ -69,6 +69,10 @@
 
     var none = button(box, 'No Send', function () { choose('--'); });
     var cancel = button(box, 'Cancel', function () { close(); });
+    // Back to the buses with a track, or to the groups: over the list, so it doesn't
+    // scroll away
+    var back = button(box, '‹ Back', function () { list(level === 1 ? 0 : 1); });
+    var hasBack = false;
 
     // Tapping beside the pop-up closes it.
     host.bindPointer(shade, function () {
@@ -130,7 +134,7 @@
 
     function tapRow(n) {
       if (n === SWITCH) {
-        list(level === 1 ? 0 : 1);
+        list(1);
       } else if (n < 0) {
         list(2, -n - 1);
       } else {
@@ -185,10 +189,15 @@
       // As tall as the list needs, up to the panel's height. A list that scrolls ends half
       // way through a row, so it shows there's more.
       var listH = order.length * rowH;
-      var h = Math.min(size.h - 16, HEAD_H + listH + gap);
-      if (h < HEAD_H + listH + gap) {
-        var whole = Math.floor((h - HEAD_H - gap) / rowH - 0.5);
-        h = HEAD_H + gap + Math.max(1, whole + 0.5) * rowH;
+      var top = HEAD_H + (hasBack ? rowH : 0);
+      // The groups and a group: the same size, as big as fits, so the pop-up and its Back
+      // stay put going in and out (else Back moves from under the finger)
+      var need = level > 0 ? HEAD_H + rowH + (GROUP + 1) * rowH : top + listH;
+      var h = Math.min(size.h - 16, need + gap);
+      if (h < need + gap) {
+        var head = level > 0 ? HEAD_H + rowH : top;
+        var whole = Math.floor((h - head - gap) / rowH - 0.5);
+        h = head + gap + Math.max(1, whole + 0.5) * rowH;
       }
       var bx = (size.w - w) / 2, by = (size.h - h) / 2;
       if (anchor) {
@@ -216,8 +225,13 @@
       host.setText(title, 'Send ' + (send + 1) + (x > 84 ? ' to' : ''));
       title.style.lineHeight = HEAD_H + 'px';
       listW = w;
-      clipH = h - HEAD_H - gap;
-      host.place(clip, 0, HEAD_H, listW, clipH);
+      back.style.display = hasBack ? 'block' : 'none';
+      if (hasBack) {
+        host.place(back, gap, HEAD_H, listW - 2 * gap, rowH - gap);
+        back.style.lineHeight = (rowH - gap - 2) + 'px';
+      }
+      clipH = h - top - gap;
+      host.place(clip, 0, top, listW, clipH);
       host.place(items, 0, 0, listW, listH);
       for (var i = 0; i < Math.max(order.length, rows.length); i++) {
         if (!rows[i]) {
@@ -231,9 +245,9 @@
         host.place(b, gap, i * rowH, listW - 2 * gap, rowH - gap);
         var bus = 'Bus ' + n, name, named = false, here = current === bus;
         // a row that opens more buses (Other Buses, a group) has an arrow at its right
-        var opens = n < 0 || (n === SWITCH && level === 0);
+        var opens = n < 0 || n === SWITCH;
         if (n === SWITCH) {
-          name = level === 0 ? 'Other Buses' : '‹ Back';
+          name = 'Other Buses';
         } else if (n < 0) {
           name = 'Buses ' + ((-n - 1) * GROUP + 1) + '–' + (-n * GROUP);
           here = groupOf(current) === -n - 1;     // the group the send is in
@@ -283,13 +297,14 @@
       } else if (level === 2) {
         group = g === undefined ? group : g;
       }
+      hasBack = level === 2 || named.length > 0;
       if (level === 1) {
-        order = named.length ? [SWITCH] : [];
+        order = [];
         for (n = 0; n < BUSES / GROUP; n++) {
           order.push(-n - 1);
         }
       } else if (level === 2) {
-        order = [SWITCH];
+        order = [];
         for (n = group * GROUP + 1; n <= Math.min(BUSES, (group + 1) * GROUP); n++) {
           order.push(n);
         }
@@ -299,6 +314,7 @@
           named.push(+m[1]);
         }
         order = named.concat(rest.length ? [SWITCH] : []);
+        hasBack = false;
       }
       render();
       scrollToCurrent();
