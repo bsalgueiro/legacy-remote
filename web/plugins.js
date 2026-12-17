@@ -78,6 +78,11 @@
     host.setText(next, '▶');
     var modeBtn = host.el('div', 'btn plugins-mode', head);   // a Compressor: curve or tiles
     host.setText(modeBtn, 'Tiles');
+    var fullBtn = host.el('div', 'btn plugins-full', head);  // over the whole strips area, or back
+    for (var corner = 0; corner < 4; corner++) {
+      host.el('i', 'c' + corner, fullBtn);                   // four corners, drawn in style.css
+    }
+    var full = false;
     var body = host.el('div', 'plugins-body', root);
     var note = host.el('div', 'plugins-note', body);
     var spinner = host.el('div', 'plugins-spinner', body);   // while Logic gets there
@@ -256,6 +261,21 @@
       tilesWanted = !tilesWanted;
       render();
     });
+    onTap(fullBtn, function () {
+      setFull(!full);
+    });
+
+    // Full screen: the view takes the whole area of the strips (the host lays it out).
+    function setFull(on) {
+      if (on !== full) {
+        full = on;
+        fullBtn.className = 'btn plugins-full' + (on ? ' is-full' : '');   // not 'on': no lit button
+        root.className = root.className.replace(/ full/g, '') + (on ? ' full' : '');
+        if (host.fullScreen) {
+          host.fullScreen(on);
+        }
+      }
+    }
 
     function knob(item, down) {
       host.send({ t: 'btn', name: 'vpot', u: item.u, ch: item.ch, down: down });
@@ -958,8 +978,8 @@
     }
 
     // The head: ‹ Plug-ins, the power button (a plug-in opened from the list), the
-    // title, then (a Compressor) Graph/Tiles and ◀ ▶. The list has no ‹ Plug-ins:
-    // the title starts at the left.
+    // title, then (a Compressor) Graph/Tiles, ◀ ▶ and Full Screen. The list has no
+    // ‹ Plug-ins: the title starts at the left.
     function placeHead(withMode, withPages, withBack, withPower) {
       var w = size.w, key = w + ':' + withMode + ':' + withPages + ':' + withBack + ':' + withPower;
       if (key === headKey || !w) {
@@ -967,6 +987,8 @@
       }
       headKey = key;
       var bh = HEAD_H - 8, right = w;
+      host.place(fullBtn, right - (bh + GAP), 4, bh, bh);
+      right -= bh + GAP;
       if (withPages) {
         host.place(next, right - (44 + GAP), 4, 44, bh);
         host.place(prev, right - 2 * (44 + GAP), 4, 44, bh);
@@ -1022,6 +1044,9 @@
       } else {
         changed();
       }
+      if (!on) {
+        setFull(false);
+      }
       setVisible(root, on);
       host.shown(on);
       render();
@@ -1045,6 +1070,10 @@
 
       isShown: function () {
         return shown;
+      },
+
+      isFull: function () {
+        return shown && full;
       },
 
       // A track was selected on this device: it's the one in use.
