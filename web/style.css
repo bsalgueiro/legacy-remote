@@ -681,9 +681,8 @@ html.dark, .dark body { background: #262626; }
 }
 .mini .level.hot { background: #f0c330; }
 .mini .level.clip { background: #e5413b; }
-/* Mute and Solo light the top of the bar, as their buttons light */
-.mini.muted .mini-bar { border-top: 3px solid #3d9bf0; }
-.mini.soloed .mini-bar { border-top: 3px solid #f0c330; }
+/* a red cap once the track has clipped (until the peaks are reset) */
+.mini.clipped .mini-bar { border-top: 3px solid #e5413b; }
 .mini.muted .level { opacity: 0.45; }
 .mini-num {
   position: absolute;
@@ -692,6 +691,10 @@ html.dark, .dark body { background: #262626; }
   white-space: nowrap;
 }
 .mini-num.selected { color: #fff; font-weight: bold; }
+/* Mute and Solo light the track number, as their buttons light */
+.mini-num span { padding: 0 2px; border-radius: 2px; }
+.mini-num.muted span { background: #3d9bf0; color: #fff; }
+.mini-num.soloed span { background: #f0c330; color: #1c1c1c; }
 /* the strips that aren't on screen */
 .ov-shade { position: absolute; top: 0; display: none; background: rgba(0, 0, 0, 0.3); }
 .all-label { position: absolute; color: #b0b0b0; font-weight: bold; text-align: center; }

@@ -578,7 +578,9 @@
 
   var AUTO_LEDS = { read_off: true, touch: true, latch: true, write: true };
 
-  // A strip in the overview: the selected one lighter, muted ones blue, soloed ones yellow.
+  // A strip in the overview: the selected one lighter; Mute and Solo light its number, as
+  // their buttons light (blue, yellow); a red cap on its bar once it has clipped, until the
+  // peaks are reset.
   function renderMini(s) {
     if (!s.mini) {
       return;
@@ -586,11 +588,12 @@
     var g = s.g;
     var cls = 'mini' + (state.leds[ledKey('select', g)] ? ' selected' : '') +
       (state.leds[ledKey('mute', g)] ? ' muted' : '') +
-      (state.leds[ledKey('solo', g)] ? ' soloed' : '') + (s.empty ? ' empty' : '');
+      (s.peak >= 12 ? ' clipped' : '') + (s.empty ? ' empty' : '');
     if (s.mini.className !== cls) {
       s.mini.className = cls;
     }
-    var numCls = 'mini-num' + (state.leds[ledKey('select', g)] ? ' selected' : '');
+    var numCls = 'mini-num' + (state.leds[ledKey('select', g)] ? ' selected' : '') +
+      (state.leds[ledKey('solo', g)] ? ' soloed' : (state.leds[ledKey('mute', g)] ? ' muted' : ''));
     if (s.miniNum.className !== numCls) {
       s.miniNum.className = numCls;
     }
@@ -667,7 +670,7 @@
       s.miniBar = el('div', 'mini-bar', s.mini);
       s.miniLevel = el('div', 'level', s.miniBar);
       s.miniNum = el('div', 'mini-num', ui.ovStrips);
-      setText(s.miniNum, String(g + 1));
+      setText(el('span', '', s.miniNum), String(g + 1));
       renderMini(s);
     }
     s.ruler = el('div', 'ruler', s.root);
@@ -1586,6 +1589,7 @@
     var cls = 'peak' + (s.peak >= 12 ? ' over' : '');
     if (s.peakBox.className !== cls) {
       s.peakBox.className = cls;
+      renderMini(s);
     }
   }
 
