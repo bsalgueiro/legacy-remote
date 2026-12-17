@@ -28,6 +28,15 @@
   var STILL_MAX = 4;        // jogs in a row that move nothing: give up
   var FRICTION = 0.93;      // a flick's speed kept each frame
   var FRAME = 16;           // ms
+  var GLIDE = 33;           // ms a frame while the ruler glides with the song (30 a second)
+  var SAMPLE_WAIT = 40;     // ms after the display changed before it's read for the glide
+  var OPEN_MS = 180;        // the ruler slides down from under the top bar this fast
+  var SLIDE_MS = 260;       // and along to a bar at most this long
+
+  // Fast at first, gentle at the end (0-1 -> 0-1)
+  function easeOut(f) {
+    return 1 - (1 - f) * (1 - f) * (1 - f);
+  }
 
   function clamp(v, lo, hi) {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -73,7 +82,7 @@
     var box = host.el('div', 'timeline', document.body);
     var cv = host.el('canvas', 'timeline-ruler', box);
     var ctx = cv.getContext ? cv.getContext('2d') : null;
-    var note = host.el('div', 'timeline-note', box);
+    var note = host.el('div', 'timeline-note', document.body);
     var ratio = window.devicePixelRatio || 1;
     var open = false;
     var W = 0, H = 0, barPx = BAR_PX;
@@ -86,6 +95,33 @@
     var seek = null;          // going to a bar: { bar, since, timer, sent, from, still }
     var perBar = 16;          // jog ticks a bar (learnt)
     var noteText = '';
+    var reveal = 0;           // how far the ruler is down (0-1), while it slides
+    var openTimer = null;
+    var slideTimer = null;    // the ruler sliding along to a bar
+    var area = { top: 0, h: 0, w: 0 };
+    // Gliding with the song: Logic sends the position only now and then (a few times a
+    // second), so in between the ruler moves at the song's pace, from the last position.
+    var lastPos = null;       // the last position read, in bars...
+    var lastAt = 0;           // ...and when
+    var rate = 0;             // bars a ms, while playing
+    var head = null;          // where the playhead is drawn: lastPos, moved on at the rate
+    var glideTimer = null;
+    var glideAt = 0;          // when the last frame was drawn
+    var sampleTimer = null;
+    var changedAt = 0;        // when the display last changed (its digits come within a few ms)
+    // the browser's own frames where it has them (smoother), else a timer
+    var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame;
+    var caf = window.cancelAnimationFrame || window.webkitCancelAnimationFrame;
+    function later(fn) {
+      return raf ? { f: raf(fn) } : { t: setTimeout(fn, GLIDE) };
+    }
+    function cancel(h) {
+      if (h && h.f !== undefined && caf) {
+        caf(h.f);
+      } else if (h) {
+        clearTimeout(h.t);
+      }
+    }
 
     shade.style.display = box.style.display = 'none';
 
@@ -107,6 +143,11 @@
         return;
       }
       var c = ctx;
+      // on the screen's own pixels (a Retina screen's are half as big), so a gliding ruler
+      // moves in small even steps
+      var snap = function (v) {
+        return Math.round(v * ratio) / ratio;
+      };
       c.setTransform(ratio, 0, 0, ratio, 0, 0);
       c.clearRect(0, 0, W, H);
       var mid = Math.round(W / 2);
@@ -124,20 +165,20 @@
       c.fillStyle = '#3a3a3a';
       c.fillRect(0, lineY, W, 1);
       for (var b = Math.max(1, Math.floor(left)); b <= Math.ceil(right); b++) {
-        var x = Math.round(mid + (b - view) * barPx) + 0.5;
+        var x = snap(mid + (b - view) * barPx);
         c.fillStyle = '#8a8a8a';
-        c.fillRect(x - 0.5, 6, 1, H - 6);
+        c.fillRect(x, 6, 1, H - 6);
         c.fillStyle = '#d8d8d8';
         c.fillText(String(b), x + 5, small ? 6 : 8);
         c.fillStyle = '#6a6a6a';
         for (var k = 1; k < BEATS; k++) {
-          var bx = Math.round(x + k * barPx / BEATS);
-          c.fillRect(bx - 0.5, H - (small ? 10 : 14), 1, small ? 10 : 14);
+          var bx = snap(x + k * barPx / BEATS);
+          c.fillRect(bx, H - (small ? 10 : 14), 1, small ? 10 : 14);
         }
       }
       // where the playhead is (white), when it isn't under the middle line
-      if (pos !== null) {
-        var px = Math.round(mid + (pos - view) * barPx) + 0.5;
+      if (head !== null) {
+        var px = snap(mid + (head - view) * barPx);
         if (px > -2 && px < W + 2) {
           c.fillStyle = '#ffffff';
           c.fillRect(px - 1, 0, 2, H);
@@ -230,14 +271,32 @@
       speed = 0;
     }
 
-    // Let go: to the bar nearest the middle line, the ruler sliding there first.
-    function settle() {
-      var bar = Math.max(1, Math.round(view));
-      view = bar;
-      draw();
+    function stopSlide() {
+      clearTimeout(slideTimer);
+      slideTimer = null;
+    }
+
+    // The ruler slides along until the bar is under the middle line, while the playhead
+    // goes there.
+    function slideTo(bar) {
+      stopSlide();
+      var from = view, t0 = now();
+      var ms = Math.min(SLIDE_MS, 120 + Math.abs(bar - from) * 40);
+      function step() {
+        var f = Math.min(1, (now() - t0) / ms);
+        view = from + (bar - from) * easeOut(f);
+        draw();
+        slideTimer = f < 1 ? setTimeout(step, FRAME) : null;
+      }
+      step();
       if (pos === null || Math.abs(pos - bar) > 1e-6) {
         goTo(bar);
       }
+    }
+
+    // Let go: to the bar nearest the middle line.
+    function settle() {
+      slideTo(Math.max(1, Math.round(view)));
     }
 
     function flick() {
@@ -257,6 +316,7 @@
       return {
         start: function (x) {
           stopFlick();
+          stopSlide();
           stopSeek();
           dragging = true;
           moved = false;
@@ -285,9 +345,7 @@
             // a tap: the bar it's in
             var r = cv.getBoundingClientRect();
             var bar = Math.floor(view + (startX - r.left - W / 2) / barPx);
-            view = Math.max(1, bar);
-            draw();
-            goTo(view);
+            slideTo(Math.max(1, bar));
             return;
           }
           if (now() - lastT < 80 && Math.abs(v) > 0.01) {
@@ -300,18 +358,54 @@
       };
     });
 
+    // The ruler as far down as it has slid: the box grows from under the top bar, with
+    // the ruler at its bottom, and the shade fades in with it.
+    function placeReveal() {
+      var h = Math.round(H * reveal);
+      host.place(box, 0, area.top, W, h);
+      host.place(cv, 0, h - H, W, H);
+      host.place(shade, 0, area.top + h, area.w, Math.max(0, area.h - h));
+      shade.style.opacity = String(reveal);
+      host.place(note, 0, area.top + h, W, 26);
+    }
+
+    function slideOpen(on) {
+      clearTimeout(openTimer);
+      var from = reveal, t0 = now();
+      function step() {
+        var f = Math.min(1, (now() - t0) / OPEN_MS);
+        reveal = from + ((on ? 1 : 0) - from) * easeOut(f);
+        placeReveal();
+        if (f < 1) {
+          openTimer = setTimeout(step, FRAME);
+        } else {
+          openTimer = null;
+          if (!on) {
+            shade.style.display = box.style.display = 'none';
+          }
+        }
+      }
+      step();
+    }
+
     function show(on) {
       open = on;
-      shade.style.display = box.style.display = on ? 'block' : 'none';
       if (on) {
+        shade.style.display = box.style.display = 'block';
         view = pos === null ? 1 : pos;
+        lastPos = head = pos;
+        lastAt = now();
         touchedAt = 0;
         layout();
         update();
       } else {
         stopFlick();
+        stopSlide();
         stopSeek();
+        cancel(glideTimer);
+        glideTimer = null;
       }
+      slideOpen(on);
       display.className = display.className.replace(/ open/g, '') + (on ? ' open' : '');
     }
 
@@ -326,19 +420,88 @@
       if (!open) {
         return;
       }
-      var a = host.area();
+      var a = area = host.area();
       var small = a.w < 600 || a.h < 360;
       H = small ? HEIGHT_SMALL : HEIGHT;
       W = a.w;
       barPx = small ? BAR_PX_SMALL : BAR_PX;
-      host.place(shade, 0, a.top + H, a.w, Math.max(0, a.h - H));
-      host.place(box, 0, a.top, W, H);
-      host.place(cv, 0, 0, W, H);
       cv.width = Math.round(W * ratio);
       cv.height = Math.round(H * ratio);
-      host.place(note, 0, H, W, 26);
+      placeReveal();
       note.style.lineHeight = '26px';
       draw();
+    }
+
+    function following() {
+      return !dragging && !flickTimer && !slideTimer && !seek && now() - touchedAt > FOLLOW_WAIT;
+    }
+
+    // Where the playhead is now: the last position, and while playing, as far on as the song
+    // has gone since (half a second at most, in case Logic stopped).
+    function estimate() {
+      if (lastPos === null) {
+        return null;
+      }
+      return host.playing() ? lastPos + rate * Math.min(now() - lastAt, 500) : lastPos;
+    }
+
+    // A new position from Logic: how fast the song goes, from the one before.
+    function sample() {
+      var p = read(), t = changedAt;
+      if (!p) {
+        lastPos = head = null;
+        rate = 0;
+        draw();
+        return;
+      }
+      var at = barsOf(p);
+      if (host.playing() && lastPos !== null && t > lastAt) {
+        var r = (at - lastPos) / (t - lastAt);
+        // a jump (a locate, a cycle back) isn't the song's pace
+        if (r >= 0 && at - lastPos < 2) {
+          rate = rate ? 0.85 * rate + 0.15 * r : r;
+        }
+      } else if (!host.playing()) {
+        rate = 0;
+      }
+      lastPos = at;
+      lastAt = t;
+      if (!glideTimer) {
+        glideAt = now();
+        glide();
+      }
+    }
+
+    // One frame: the playhead (and, following it, the ruler) moves on at the song's pace,
+    // and takes up any difference from what Logic said a little at a time, so a correction
+    // doesn't show as a jump. Again while the song plays or the ruler hasn't caught up.
+    function glide() {
+      cancel(glideTimer);
+      glideTimer = null;
+      if (!open) {
+        return;
+      }
+      var est = estimate(), t = now();
+      if (est === null) {
+        return;
+      }
+      var dt = Math.min(100, Math.max(0, t - glideAt));
+      glideAt = t;
+      var playing = host.playing();
+      if (head === null || Math.abs(est - head) > 1) {
+        head = est;                                   // a jump (a locate): there at once
+      } else {
+        head += (playing ? rate * dt : 0) + (est - head) * Math.min(1, dt / (playing ? 250 : 80));
+      }
+      if (following()) {
+        // with the playhead: exactly, once it has caught up (else it would trail behind)
+        var gap = Math.abs(head - view);
+        view = gap > 2 || gap < 0.1 ? head : view + (head - view) * Math.min(1, dt / 60);
+      }
+      draw();
+      if (playing || Math.abs(est - head) > 1e-4 || (following() && Math.abs(head - view) > 1e-4)) {
+        glideTimer = later(glide);
+      }
     }
 
     // The position changed (or the page laid out again).
@@ -353,10 +516,10 @@
       } else if (p && noteText.indexOf('Show the position') === 0) {
         setNote('');
       }
-      if (p && !dragging && !flickTimer && !seek && now() - touchedAt > FOLLOW_WAIT) {
-        view = pos;
-      }
-      draw();
+      // read it once its digits have all come (see below), for the glide
+      changedAt = now();
+      clearTimeout(sampleTimer);
+      sampleTimer = setTimeout(sample, SAMPLE_WAIT);
       if (seek && seek.timer) {
         // Logic moved: the next step soon. Not at once: the display's digits come one by
         // one, and halfway through they make a position that isn't there.
