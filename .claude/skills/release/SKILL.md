@@ -48,7 +48,8 @@ GitHub also lists its own "Source code" files on every release; they can't be re
    `Start Legacy Remote.command`. Check each app is signed "Legacy Remote" (identifier
    io.github.bsalgueiro.legacy-remote, x86_64 and arm64): `codesign -dvv`, `codesign --verify
    --deep --strict` and `lipo -archs`.
-7. **Commit and tag** on `main`: commit "Version X.Y.Z: <what's new>", `git tag vX.Y.Z`,
+7. **Commit and tag** on `main`: commit "Version X.Y.Z: <what's new>" with
+   "Tickets: #…" (every ticket in the release) in the body, `git tag vX.Y.Z`,
    push `main` and the tag, then merge `main` into `next` and push `next`, so `next` has the
    version bump, and merge `next` into `dev`. Delete the branches that went out
    (`git branch --merged main`), here and on GitHub, but never `main`, `next`, `dev` or

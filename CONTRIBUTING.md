@@ -1,13 +1,14 @@
-# For developers
+# Contributing to Legacy Remote
 
 How Legacy Remote is put together, how I run and test it, and how a change goes from an idea
-to a release. For using it, see the [setup and user guide](guide.md).
+to a release. For using it, see the [setup and user guide](docs/guide.md).
 
 Contents:
 [What's where](#whats-where) ·
 [Running it from source](#running-it-from-source) ·
 [The rules that come first](#the-rules-that-come-first) ·
 [Checks](#checks) ·
+[Tickets and commits](#tickets-and-commits) ·
 [Branches: from a change to a release](#branches-from-a-change-to-a-release) ·
 [The beta](#the-beta) ·
 [The board](#the-board) ·
@@ -22,13 +23,13 @@ Device (browser)  ⇄  Wi-Fi  ⇄  bridge on the Mac  ⇄  virtual MIDI (Mackie 
 
 | Folder | What it is | More |
 |---|---|---|
-| `bridge/` | The bridge: Python 3, standard library only. It makes the MIDI ports, serves the page and passes messages between the devices and Logic. Its version is in `legacy_remote/__init__.py`. | [bridge/README.md](../bridge/README.md) |
-| `web/` | The page the devices open: plain ES5 JavaScript, HTML and CSS, no build step. | [web/README.md](../web/README.md) |
-| `macos/` | The Mac app (`main.swift`), a window and a menu bar icon around the bridge. | [macos/README.md](../macos/README.md) |
-| `docs/` | The website (GitHub Pages, from `main`), the guide, the protocol and this page. | [docs/README.md](README.md) |
+| `bridge/` | The bridge: Python 3, standard library only. It makes the MIDI ports, serves the page and passes messages between the devices and Logic. Its version is in `legacy_remote/__init__.py`. | [bridge/README.md](bridge/README.md) |
+| `web/` | The page the devices open: plain ES5 JavaScript, HTML and CSS, no build step. | [web/README.md](web/README.md) |
+| `macos/` | The Mac app (`main.swift`), a window and a menu bar icon around the bridge. | [macos/README.md](macos/README.md) |
+| `docs/` | The website (GitHub Pages, from `main`), the guide, the protocol. | [docs/README.md](docs/README.md) |
 | `tools/` | The demo, the pictures, the release and the JavaScript tests. | [Tools](#tools) |
 
-The messages between the page and the bridge are described in [protocol.md](protocol.md).
+The messages between the page and the bridge are described in [docs/protocol.md](docs/protocol.md).
 
 ## Running it from source
 
@@ -100,6 +101,24 @@ node tools/test_display.js && node tools/test_pair.js && node tools/test_tempo.j
 For anything in `web/`, I check the diff has no ES6 or flexbox, and try the page on the demo at a
 phone size (320×480) and tablet sizes. Then on real old devices, from `dev` (below).
 
+## Tickets and commits
+
+Every change has a ticket: an issue on the
+[project board](#the-board). If there isn't one for what you want to do, open one first.
+
+A commit message starts with its ticket's number on the board, so GitHub links the two, then a
+short summary in plain English, starting with the part of the app it's about ("Website:",
+"Strips:", "Plug-ins:"):
+
+```
+#57 Strips: pan knobs with a ring filled from the centre
+```
+
+A commit for several tickets starts with each one: `#42 #45 Strips: …`. Git treats a line
+starting with `#` as a comment when it opens an editor for the message, so I give the message
+with `git commit -m`, or use `--cleanup=whitespace`. Release commits are titled
+`Version X.Y.Z: <what's new>` and list their tickets in the body: `Tickets: #42, #45, #51`.
+
 ## Branches: from a change to a release
 
 ```
@@ -162,8 +181,10 @@ Each fix and feature is an issue on the
 |---|---|
 | Ideas | Kept for later |
 | To Do | Planned, with a size: my guess at the effort |
-| In Progress | Being worked on, on its branch, including while it's tried on `dev` |
-| In next | Merged into `next`, being tested in the beta build and waiting for the release |
+| In Progress | Being worked on, on its branch |
+| On dev | Merged into `dev`, being tried on the devices |
+| In next | Merged into `next`, not in a beta yet |
+| In Beta | In a published beta, waiting for the release |
 | Released | In the latest release |
 
 The label **Docs Out of Date** marks changes the guide, a README, the protocol or a picture
@@ -186,7 +207,7 @@ The label **Website** marks website-only work.
 
 ## Working with Claude Code
 
-I build Legacy Remote with Claude Code. [CLAUDE.md](../CLAUDE.md) holds the project's rules for
+I build Legacy Remote with Claude Code. [CLAUDE.md](CLAUDE.md) holds the project's rules for
 it: the ones above, and how it treats Logic and the Mac (it tries changes on the demo, and never
 changes a Logic project, permissions or sign-ins without asking). It also has skills for the jobs
 that come back often, in `.claude/skills/`:

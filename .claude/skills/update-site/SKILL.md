@@ -32,7 +32,7 @@ in its own worktree, never on `main` or `next`.
 2. Commit, then move `main` forward to it and push (fast-forward only, so nothing else goes in):
 
    ```bash
-   git commit -q -m "Website: <what changed, in plain words>
+   git commit -q -m "#<ticket> Website: <what changed, in plain words>
 
    <co-author line>"
    git push -q origin HEAD:main                    # refused if it isn't a fast-forward
