@@ -712,7 +712,6 @@ html.dark, .dark body { background: #262626; }
 .mini-num.soloed span { background: #f0c330; color: #1c1c1c; }
 /* the strips that aren't on screen */
 .ov-shade { position: absolute; top: 0; display: none; background: rgba(0, 0, 0, 0.6); }
-.all-label { position: absolute; color: #b0b0b0; font-weight: bold; text-align: center; }
 .master-box { position: absolute; background: #474747; border-left: 1px solid #1c1c1c; }
 
 /* ---------- fader scale (image drawn by surface.js) ---------- */

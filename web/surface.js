@@ -623,8 +623,6 @@
     }
     if (master) {
       s.name.appendChild(document.createTextNode('Master'));
-      s.all = el('div', 'all-label', s.root);
-      setText(s.all, 'ALL');
       s.buttons = [];
       for (var n = 0; n < ALL_BUTTONS.length; n++) {
         s.buttons.push(makeButton(s.root, ALL_BUTTONS[n], null));
@@ -2358,11 +2356,7 @@
       }
       layoutButtons(s.buttons, STRIP_BUTTONS, SW, d);
     } else {
-      layoutButtons(s.buttons, ALL_BUTTONS, SW, d);
-      s.all.style.display = 'block';
-      s.all.style.fontSize = d.fontPx + 'px';
-      place(s.all, 0, d.btnTop - d.nameH - 2, SW - 1, d.nameH);
-      s.all.style.lineHeight = d.nameH + 'px';
+      layoutButtons(s.buttons, ALL_BUTTONS, SW, d);   // no "All" over them: Solo isn't for all
     }
     // fader: track runs between the centres of the cap's highest and lowest positions
     var trackTop = top + d.capH / 2;
