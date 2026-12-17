@@ -2,7 +2,7 @@
  * Legacy Remote: a view for Logic's Noise Gate.
  *
  * Opened from the Plug-ins view (plugins.js) when the open plug-in is the Noise
- * Gate, in place of its tiles ("Tiles" shows those). It finds the settings it
+ * Gate, in place of its tiles ("Controls" shows them as plain knobs). It finds the settings it
  * knows by Logic's names and lays them out as Logic's window does (plugui.js),
  * in three parts: Gate or Ducker, Threshold, Reduction and Hysteresis; Attack,
  * Hold, Release and Lookahead; the side chain filter and Monitor. A drag turns a

@@ -2,7 +2,7 @@
  * The Plug-ins view: the selected track's plug-ins as tiles, and a plug-in's
  * settings as tiles you drag sideways. The Channel EQ opens as a graph
  * (eq.js); the Compressor, Noise Gate, DeEsser 2, Adaptive Limiter and Gain as
- * graphs and knobs (comp.js, gate.js, deess.js, limit.js, gain.js: see GRAPHS); "Tiles"
+ * graphs and knobs (comp.js, gate.js, deess.js, limit.js, gain.js: see GRAPHS); "Controls"
  * shows their settings as tiles.
  *
  * Logic shows all this on the Mackie displays; display.js readPlugin() says
@@ -83,8 +83,9 @@
     host.setText(prev, '◀');
     var next = host.el('div', 'btn', head);
     host.setText(next, '▶');
-    var modeBtn = host.el('div', 'btn plugins-mode', head);   // a Compressor: curve or tiles
-    host.setText(modeBtn, 'Tiles');
+    var modeBtn = host.el('div', 'btn plugins-mode', head);   // a Compressor: its view or every control
+    host.setText(modeBtn, 'Controls');
+    var MODE_W = 84, MODE_SHORT = 48;   // px; "Ctrl" where the head is narrow
     var fullBtn = host.el('div', 'btn plugins-full', head);  // over the whole strips area, or back
     for (var corner = 0; corner < 4; corner++) {
       host.el('i', 'c' + corner, fullBtn);                   // four corners, drawn in style.css
@@ -1031,7 +1032,7 @@
       setVisible(prev, pages > 1 && !graph && !curve);
       setVisible(next, pages > 1 && !graph && !curve);
       setVisible(modeBtn, drawn);
-      host.setText(modeBtn, curve ? 'Tiles' : 'Graph');
+      host.setText(modeBtn, curve ? (size.w < NARROW ? 'Ctrl' : 'Controls') : 'Graph');
       placeHead(drawn, pages > 1 && !graph && !curve, withBack, on !== null);
       var busy = !graph && !curve && !problem && (!!waiting || !kind);
       host.setText(note, graph || curve ? '' : problem ? problem : waiting === 'settings' ? 'Opening…' : waiting || !kind ? 'Loading…' :
@@ -1083,7 +1084,7 @@
     }
 
     // The head: ‹ Plug-ins, the power button (a plug-in opened from the list), the
-    // title, then (a Compressor) Graph/Tiles, ◀ ▶ and Full Screen. The list has no
+    // title, then (a Compressor) Graph/Controls, ◀ ▶ and Full Screen. The list has no
     // ‹ Plug-ins: the title starts at the left.
     function placeHead(withMode, withPages, withBack, withPower) {
       var w = size.w, key = w + ':' + withMode + ':' + withPages + ':' + withBack + ':' + withPower;
@@ -1100,8 +1101,9 @@
         right -= 2 * (44 + GAP);
       }
       if (withMode) {
-        host.place(modeBtn, right - (64 + GAP), 4, 64, bh);
-        right -= 64 + GAP;
+        var modeW = w < NARROW ? MODE_SHORT : MODE_W;
+        host.place(modeBtn, right - (modeW + GAP), 4, modeW, bh);
+        right -= modeW + GAP;
       }
       // A narrow head (a phone) keeps only the arrow of ‹ Plug-ins, so the title has room
       var backW = w < NARROW ? BACK_SHORT : BACK_W;
