@@ -394,15 +394,16 @@ html.dark, .dark body { background: #262626; }
   border-color: transparent;
 }
 .btn.plugins-full.pressed i { opacity: 0.5; }
-.plugins-full i { position: absolute; width: 6px; height: 6px; border: 0 solid #e0e0e0; }
-.plugins-full .c0 { left: 9px; top: 9px; border-width: 2px 0 0 2px; }
-.plugins-full .c1 { right: 9px; top: 9px; border-width: 2px 2px 0 0; }
-.plugins-full .c2 { left: 9px; bottom: 9px; border-width: 0 0 2px 2px; }
-.plugins-full .c3 { right: 9px; bottom: 9px; border-width: 0 2px 2px 0; }
-.plugins-full.is-full .c0 { left: 6px; top: 6px; border-width: 0 2px 2px 0; }
-.plugins-full.is-full .c1 { right: 6px; top: 6px; border-width: 0 0 2px 2px; }
-.plugins-full.is-full .c2 { left: 6px; bottom: 6px; border-width: 2px 2px 0 0; }
-.plugins-full.is-full .c3 { right: 6px; bottom: 6px; border-width: 2px 0 0 2px; }
+/* each corner 6px across with a clear gap between them, so they don't close into a square */
+.plugins-full i { position: absolute; width: 4px; height: 4px; border: 0 solid #e0e0e0; }
+.plugins-full .c0 { left: 8px; top: 8px; border-width: 2px 0 0 2px; }
+.plugins-full .c1 { right: 8px; top: 8px; border-width: 2px 2px 0 0; }
+.plugins-full .c2 { left: 8px; bottom: 8px; border-width: 0 0 2px 2px; }
+.plugins-full .c3 { right: 8px; bottom: 8px; border-width: 0 2px 2px 0; }
+.plugins-full.is-full .c0 { left: 7px; top: 7px; border-width: 0 2px 2px 0; }
+.plugins-full.is-full .c1 { right: 7px; top: 7px; border-width: 0 0 2px 2px; }
+.plugins-full.is-full .c2 { left: 7px; bottom: 7px; border-width: 2px 2px 0 0; }
+.plugins-full.is-full .c3 { right: 7px; bottom: 7px; border-width: 2px 0 0 2px; }
 .plugins-head, .plugins-body { position: absolute; }
 .plugins-back { font-size: 15px; }
 .plugins-back { padding-left: 18px; }
