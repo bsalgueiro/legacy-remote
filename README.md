@@ -35,7 +35,7 @@ Old device (browser)  ⇄  Wi-Fi  ⇄  Bridge on your Mac  ⇄  virtual MIDI  �
 - **Web surface** (`web/`): a lightweight page that runs on old browsers. Add it to the Home Screen for a full-screen, app-like experience.
 - **Logic Pro** sees the bridge as a **Mackie Control** surface.
 
-## Planned for v1
+## Features
 
 - 64 channel strips by default (up to 128 with `--extenders`): fader, pan, mute, solo, automation mode, record arm, track name (tap it to select the track), meter with a peak box
 - Double-tap a fader for 0 dB, or a pan knob to centre it
