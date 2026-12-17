@@ -10,6 +10,7 @@ var gate = require(path.join(__dirname, '..', 'web', 'gate.js'));
 var deess = require(path.join(__dirname, '..', 'web', 'deess.js'));
 var limit = require(path.join(__dirname, '..', 'web', 'limit.js'));
 var gain = require(path.join(__dirname, '..', 'web', 'gain.js'));
+var timeline = require(path.join(__dirname, '..', 'web', 'timeline.js'));
 
 var clock = 0;
 var touched = {};
@@ -837,6 +838,20 @@ test('Gain’s values are read and tidied', function () {
   // The fader's ends widen when Logic shows more than the guess.
   assert.deepStrictEqual(gain.range(gain.ROLES[0], 0), { lo: -50, hi: 50 });
   assert.deepStrictEqual(gain.range(gain.ROLES[0], -72.5), { lo: -80, hi: 50 });
+});
+
+// The timeline reads the bar position as the page shows it (mackie.py: a dot after a digit).
+test('timeline: bars and beats, not SMPTE time', function () {
+  assert.deepStrictEqual(timeline.parse(' 17. 2. 3.120'), { bar: 17, beat: 2, div: 3, tick: 120 });
+  assert.deepStrictEqual(timeline.parse('  1. 1. 1.  0'), { bar: 1, beat: 1, div: 1, tick: 0 });
+  assert.deepStrictEqual(timeline.parse('102. 4. 1.  1'), { bar: 102, beat: 4, div: 1, tick: 1 });
+  assert.strictEqual(timeline.parse(' 01.00.05.12'), null);     // SMPTE: minutes and seconds from 0
+  assert.strictEqual(timeline.parse(' 00.01.45.20'), null);
+  assert.strictEqual(timeline.parse(''), null);
+  assert.strictEqual(timeline.parse('    .  .  .   '), null);
+  assert.strictEqual(timeline.barsOf(timeline.parse(' 17. 1. 1.  0')), 17);
+  assert.strictEqual(timeline.barsOf(timeline.parse(' 17. 3. 1.  0')), 17.5);
+  assert.strictEqual(timeline.barsOf(timeline.parse(' 17. 2. 3.  0')), 17.375);
 });
 
 var failed = 0;

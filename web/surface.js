@@ -1779,6 +1779,7 @@
   var sendKnobs = null;
   var sendLevels = [];       // where its knobs are (fader positions)
   var tempo = null;
+  var timeline = null;     // the ruler under the bar position (timeline.js)
   var pluginView = null;
   var automation = null;   // the pop-up of automation modes (automation.js)
 
@@ -1959,6 +1960,7 @@
     }
     state.logic = !!ev.logic;
     setText(ui.timecode, ev.tc || '');
+    timeline.update();
     state.shownAssign = ev.assign;
     tempo.set(ev.tempo);
     state.inputs = ev.inputs || {};
@@ -2090,6 +2092,7 @@
         break;
       case 'tc':
         setText(ui.timecode, ev.text);
+        timeline.update();
         break;
       case 'names':
         rememberNames(ev.u, ev.v);
@@ -2581,6 +2584,7 @@
     var SH = boxH - view.ovH;
     var SW = Math.min(W / 9, MAX_STRIP_W);
     place(ui.stripsBox, 0, topH, W, boxH);
+    view.area = { top: topH, h: boxH, w: W };
     view.stripW = SW;
     // A phone on its side has little height under the strips for the plug-ins: there the
     // strips (without the master) go on the left, the plug-ins beside them.
@@ -2693,6 +2697,7 @@
     view.side = side;
     setOffset(offset);
     tempo.layout();
+    timeline.layout();
     renderAll();
   }
 
@@ -2719,6 +2724,22 @@
         layout();
       }
     }, ui.tempoText);
+    timeline = window.LR.createTimeline({
+      el: el,
+      place: place,
+      setText: setText,
+      bindPointer: bindPointer,
+      send: send,
+      playing: function () {
+        return !!state.leds.play;
+      },
+      smpte: function () {
+        return !!state.leds.smpte;
+      },
+      area: function () {
+        return view.area || { top: 0, h: window.innerHeight, w: window.innerWidth };
+      }
+    }, ui.timecode);
     ui.portsWarning = el('div', 'ports-warning', document.body);
     setText(ui.portsWarning, 'A MIDI device was plugged in or out, and Logic may now treat ' +
       'Legacy Remote as a keyboard: its buttons can play notes on a record-enabled track. ' +

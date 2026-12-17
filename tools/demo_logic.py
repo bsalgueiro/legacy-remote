@@ -65,6 +65,7 @@ class NoMidi(object):
                 track_view(BRIDGE[0], self.index, msg)
                 mute_solo(BRIDGE[0], self.index, msg)
                 transport(BRIDGE[0], self.index, msg)
+                jog(BRIDGE[0], self.index, msg)
                 automation(BRIDGE[0], self.index, msg)
 
 
@@ -77,6 +78,18 @@ SOLO_TEXT = [0]
 
 
 TRANSPORT_ON = {0x5E}     # Play, as set up at the start
+POSITION = [32.0]         # the playhead, in seconds from bar 1 (120 BPM, 4/4: 2 s a bar): bar 17
+JOG_STEP = 0.125          # a jog wheel tick moves it a sixteenth (a guess at Logic's)
+
+
+def jog(bridge, unit, msg):
+    """The jog wheel moves the playhead, as in Logic, never before bar 1."""
+    if msg[0] != 0xB0 or msg[1] != 0x3C or unit != 0:
+        return
+    steps = msg[2] & 0x0F
+    d = -steps if msg[2] & 0x40 else steps
+    POSITION[0] = max(0.0, POSITION[0] + d * JOG_STEP)
+    timecode(bridge, POSITION[0])
 
 
 def transport(bridge, unit, msg):
@@ -89,7 +102,10 @@ def transport(bridge, unit, msg):
         changed = {button: button not in TRANSPORT_ON}
     elif button == 0x5E:                     # Play
         changed = {0x5E: True}
-    elif button == 0x5D:                     # Stop
+    elif button == 0x5D:                     # Stop (twice: to the start, as |◀ does)
+        if 0x5E not in TRANSPORT_ON:
+            POSITION[0] = 0.0
+            timecode(bridge, POSITION[0])
         changed = {0x5E: False, 0x5F: False}
     else:
         return
@@ -1202,7 +1218,8 @@ def setup(bridge):
 
 
 def timecode(bridge, t):
-    bar = 17 + int(t / 2)
+    t += 1e-6                 # a position on a sixteenth stays on it
+    bar = 1 + int(t / 2)
     beat = int(t * 2) % 4 + 1
     sub = int(t * 8) % 4 + 1
     ticks = int(t * 240) % 240
@@ -1325,10 +1342,13 @@ async def main():
     if pairing:
         print("Pairing code: %s" % format_code(pairing.code))
     loop = asyncio.get_event_loop()
-    start = loop.time()
+    start = last = loop.time()
     while True:
         t = loop.time() - start
-        timecode(bridge, t)
+        if 0x5E in TRANSPORT_ON:      # the playhead moves only while playing
+            POSITION[0] += loop.time() - last
+        last = loop.time()
+        timecode(bridge, POSITION[0])
         meters(bridge, t)
         automation_play(bridge, t)
         await asyncio.sleep(0.1)

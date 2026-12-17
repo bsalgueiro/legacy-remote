@@ -101,7 +101,7 @@ only the latest value per item is sent.
 | `{"t":"state", ...}` | First message after connecting: the full current state (fields below) |
 | `{"t":"logic","on":true}` | Logic connected / disconnected |
 | `{"t":"fader","ch":0,"v":12000}` | Fader moved in Logic (or by another device) |
-| `{"t":"led","name":"mute","ch":2,"v":1}` | Button light: `v` 0 off, 1 on, 2 blinking; `ch` is `null` for global buttons |
+| `{"t":"led","name":"mute","ch":2,"v":1}` | Button light: `v` 0 off, 1 on, 2 blinking; `ch` is `null` for global buttons, and for `smpte` and `beats`, the position display's lights |
 | `{"t":"lcd","lines":["...","..."]}` | The two 56-character display lines (7 characters per strip) |
 | `{"t":"vpot","ch":0,"v":23}` | Raw V-Pot LED ring value from Logic |
 | `{"t":"meter","ch":0,"v":9}` | Level meter 0–12 (12 = clip); the page should let it fall on its own |

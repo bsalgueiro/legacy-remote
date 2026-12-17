@@ -955,3 +955,13 @@ html.dark, .dark body { background: #262626; }
 .pair-button[disabled] { opacity: 0.5; }
 .pair-message { min-height: 20px; margin-top: 16px; font-size: 15px; color: #b0b0b0; }
 .pair-error { color: #e5413b; }
+
+/* The timeline (timeline.js): a ruler over the top of the strips, under the bar position */
+#timecode { cursor: pointer; }
+#timecode.open { border-color: #f0f0f0; }
+.timeline-shade { position: absolute; z-index: 15; background: rgba(0, 0, 0, 0.35); }
+.timeline { position: absolute; z-index: 16; background: #1e1e1e; border-bottom: 1px solid #000;
+  -webkit-box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5); }
+.timeline-ruler { position: absolute; cursor: pointer; }
+.timeline-note { position: absolute; display: none; background: rgba(30, 30, 30, 0.92); color: #e0e0e0;
+  font-size: 13px; text-align: center; white-space: nowrap; overflow: hidden; }

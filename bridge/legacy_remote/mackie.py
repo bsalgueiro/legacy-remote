@@ -58,6 +58,9 @@ BUTTONS = {
     "user_a": 0x66, "user_b": 0x67,
 }
 
+# Lights without a button: what the position display shows, SMPTE time or bars and beats
+LIGHTS = {"smpte": 0x71, "beats": 0x72}
+
 FADER_TOUCH_NOTE = 0x68    # 0x68-0x6F strips, 0x70 master
 VPOT_CC = 0x10             # 0x10-0x17: V-Pot rotation (relative)
 VPOT_RING_CC = 0x30        # 0x30-0x37: V-Pot LED ring
@@ -68,6 +71,8 @@ TIMECODE_DIGITS = 10
 
 _NOTE_TO_BUTTON = {}
 for _name, _note in BUTTONS.items():
+    _NOTE_TO_BUTTON[_note] = (_name, None)
+for _name, _note in LIGHTS.items():
     _NOTE_TO_BUTTON[_note] = (_name, None)
 for _name, _first in STRIP_BUTTONS.items():
     for _ch in range(STRIPS):
