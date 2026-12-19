@@ -279,7 +279,8 @@ is the tall key on the right.
 ### Low Latency Mode and the tempo need your permission
 
 These two aren't part of Mackie Control, so Legacy Remote uses Logic's own menu and control bar, in
-the background. macOS has to allow that:
+the background. **Marker** works the same way (it uses Logic's Navigate menu), so it needs this
+permission too. macOS has to allow that:
 
 1. In the app's window, click **Allow…** (or tap **Low Lat** on your device), then **Open System
    Settings** in the message macOS shows.
@@ -290,7 +291,7 @@ This lets the app control other apps on your Mac. You can leave it off, and ever
 works. Both need Logic set to English.
 
 To take the permission back, click **Remove in Settings…** in the app's window and turn **Legacy
-Remote** off in the list. The tempo then disappears from your devices and **Low Lat** stops working,
+Remote** off in the list. The tempo and Marker then disappear from your devices and **Low Lat** stops working,
 until you click **Allow…** again.
 
 With the [Terminal version](#without-the-app), the permission goes to **Terminal** instead: turn it on
