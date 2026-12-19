@@ -230,9 +230,9 @@ for longer faders.
 | ■ | Stop |
 | ▶ | Play |
 | ● | Record |
-| Cycle | Cycle (loop) on or off |
-| Click | Metronome on or off |
-| Low Lat | Low Latency Monitoring Mode on or off ([needs your permission](#low-latency-mode-and-the-tempo-need-your-permission)) |
+| Cycle (two arrows in a loop) | Cycle (loop) on or off |
+| Metronome | The metronome (click) on or off |
+| Low Latency Mode (a gauge) | Low Latency Monitoring Mode on or off. It shows only once macOS allows it ([needs your permission](#low-latency-mode-and-the-tempo-need-your-permission)) |
 
 Buttons light up to match Logic. A blinking button means Logic is waiting for something, for
 example record armed.
@@ -279,18 +279,19 @@ is the tall key on the right.
 ### Low Latency Mode and the tempo need your permission
 
 These two aren't part of Mackie Control, so Legacy Remote uses Logic's own menu and control bar, in
-the background. macOS has to allow that:
+the background. **Marker** works the same way (it uses Logic's Navigate menu), so it needs this
+permission too. macOS has to allow that:
 
-1. In the app's window, click **Allow…** (or tap **Low Lat** on your device), then **Open System
+1. In the app's window, click **Allow…**, then **Open System
    Settings** in the message macOS shows.
 2. Turn on **Legacy Remote** in the list. The app's window changes to *Low Latency Mode and
    Tempo: Allowed*.
 
 This lets the app control other apps on your Mac. You can leave it off, and everything else still
-works. Both need Logic set to English.
+works. All three need Logic set to English.
 
 To take the permission back, click **Remove in Settings…** in the app's window and turn **Legacy
-Remote** off in the list. The tempo then disappears from your devices and **Low Lat** stops working,
+Remote** off in the list. The tempo, Marker and **Low Latency Mode** then disappear from your devices,
 until you click **Allow…** again.
 
 With the [Terminal version](#without-the-app), the permission goes to **Terminal** instead: turn it on
@@ -591,7 +592,7 @@ Legacy Remote and open it again: when it starts, it asks Logic for the position 
 **"Legacy Remote is already running".** It's open twice, or the Terminal version is running too. Quit
 one of them: look for the icon in the menu bar, or a Terminal window.
 
-**There's no tempo on the page, or Low Lat does nothing.** Check that the app's window says *Low
+**There's no tempo, Marker or Low Latency Mode button on the page.** Check that the app's window says *Low
 Latency Mode and Tempo: Allowed* ([how](#low-latency-mode-and-the-tempo-need-your-permission)), that Logic is in English,
 and that the tempo is showing in Logic's control bar.
 
