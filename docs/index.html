@@ -87,7 +87,8 @@
     background: #23262b; border: 1px solid #3a3e44; border-radius: 34px;
     box-shadow: 0 40px 80px rgba(0, 0, 0, 0.5);
   }
-  .tablet img { display: block; width: 760px; max-width: 100%; height: auto; border-radius: 10px; }
+  .steps .pairing { display: block; width: 100%; max-width: 760px; height: auto; margin-top: 14px; border-radius: 10px; }
+  .tablet img, .tablet video { display: block; width: 760px; max-width: 100%; height: auto; border-radius: 10px; }
   .phone {
     display: inline-block; padding: 10px; background: #23262b;
     border: 1px solid #3a3e44; border-radius: 30px; vertical-align: top;
@@ -488,8 +489,13 @@
 <header class="hero">
   <div class="wrap">
     <div class="stage"><div class="tablet">
-      <img src="images/ipad-landscape.png" width="1024" height="768"
-           alt="Legacy Remote on an iPad: channel strips with faders, knobs and mute/solo buttons, transport at the top">
+      <video class="hero-video" width="1024" height="768" autoplay muted loop playsinline preload="auto"
+             poster="images/hero-poster.jpg"
+             aria-label="Legacy Remote on an iPad, played by a finger: scrolling through the tracks, raising a fader, turning a knob, pressing Solo and Mute">
+        <source src="images/hero.mp4" type="video/mp4">
+        <img src="images/ipad-landscape.png" width="1024" height="768"
+             alt="Legacy Remote on an iPad: channel strips with faders, knobs and mute/solo buttons, transport at the top">
+      </video>
     </div></div>
     <h1>Your old device is a <em>Logic controller</em> too.</h1>
     <p class="lede">
@@ -741,6 +747,8 @@
         Older devices often can't scan: open the address displayed in the Mac app in their browser and
         type the pairing code.<br>
         Optionally, you can add the page to the Home Screen and use as an app - On iOS it hides the browser controls to get the full screen visualization.</p>
+        <img class="pairing" src="images/pairing.png" width="1200" height="520" loading="lazy"
+             alt="Pairing a phone: its camera on the QR code in the Mac app, the link opened, and the phone showing the channel strips">
       </li>
       <li>
         <h3>Allow Low Latency Mode, Tempo change and Marker <span class="muted">(optional)</span></h3>
@@ -844,6 +852,13 @@
   }
 
   if (reduce || !window.matchMedia('(hover: hover)').matches) return;
+
+  // The hero video stays still for those who asked for less motion.
+  var heroVideo = document.querySelector('.hero-video');
+  if (heroVideo && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    heroVideo.removeAttribute('autoplay');
+    heroVideo.pause();
+  }
 
   // Tilt the hero tablet a little toward the pointer.
   var hero = document.querySelector('.hero'), tablet = document.querySelector('.tablet');
